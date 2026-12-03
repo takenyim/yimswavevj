@@ -1,0 +1,3813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+  YimsWaveVJsystem — audio-reactive fluid simulation for live visuals.
+  A clean-room re-implementation inspired by swirl.ilililab.de.
+  Fluid solver follows the classic stable-fluids GPU approach
+  (as popularised by Pavel Dobryakov's MIT-licensed WebGL-Fluid-Simulation).
+  Single file, no dependencies.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>YimsWaveVJsystem</title>
+<style>
+    :root {
+        --canvas: #fdfcfc;
+        --ink: #201d1d;
+        --ink-deep: #0f0000;
+        --body: #424245;
+        --mute: #646262;
+        --ash: #9a9898;
+        --surface-soft: #f8f7f7;
+        --surface-card: #f1eeee;
+        --hairline: rgba(15, 0, 0, 0.12);
+        --hairline-strong: #646262;
+        --on-dark: #fdfcfc;
+        --on-dark-mute: #9a9898;
+        --danger: #ff3b30;
+        --success: #30d158;
+        --font-mono: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', SFMono-Regular,
+                     Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+        --xs: 4px; --sm: 8px; --md: 12px; --lg: 16px; --xl: 24px; --xxl: 32px;
+        --r-sm: 4px;
+    }
+
+    * { user-select: none; -webkit-user-select: none; box-sizing: border-box; }
+
+    html, body {
+        margin: 0; padding: 0; overflow: hidden;
+        background-color: #000;
+        font-family: var(--font-mono);
+    }
+    body {
+        position: fixed; inset: 0;
+        color: var(--on-dark);
+        font-size: 14px; line-height: 1.5;
+    }
+
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .ui { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+    .ui > * { pointer-events: auto; }
+
+    /* ---------- top chrome ---------- */
+    .title {
+        position: absolute; top: var(--xl); left: 28px;
+        font-weight: 700; font-size: 14px; color: var(--on-dark);
+    }
+    .modes, .filters {
+        position: absolute; right: 28px;
+        display: flex; gap: 0;
+        overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    }
+    .modes::-webkit-scrollbar, .filters::-webkit-scrollbar { display: none; }
+    .modes { top: var(--xl); left: 196px; }
+    .filters { top: 56px; left: 150px; }
+    .modes button:first-child, .filters button:first-child { margin-left: auto; }
+    .modes button, .filters button {
+        background: none; border: none;
+        border-bottom: 2px solid transparent;
+        color: var(--on-dark-mute);
+        font: 500 14px/1 var(--font-mono);
+        cursor: pointer; padding: 8px 16px; flex-shrink: 0;
+        transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .filters button { font-size: 12px; padding: 6px 10px; }
+    .modes button:hover, .filters button:hover { color: var(--on-dark); }
+    .modes button.active, .filters button.active {
+        color: var(--on-dark); border-bottom-color: var(--ash);
+    }
+
+    /* ---------- footer ---------- */
+    .footer-left, .footer-center, .mic-status {
+        position: absolute; bottom: var(--xl);
+        font-size: 12px; color: var(--on-dark-mute);
+    }
+    .footer-left { left: 28px; }
+    .footer-center { left: 50%; transform: translateX(-50%); }
+    .mic-status { right: 28px; display: flex; align-items: center; gap: var(--sm); }
+    .mic-dot::before { content: '[ ]'; }
+    .mic-dot.active { color: var(--success); }
+    .mic-dot.active::before { content: '[●]'; }
+
+    /* ---------- bracketed toggles ---------- */
+    .panel-toggle, .present-toggle {
+        position: absolute;
+        background: none; border: none;
+        color: var(--on-dark-mute);
+        font: 500 12px/1 var(--font-mono);
+        cursor: pointer; padding: 0; z-index: 6;
+        transition: color 0.15s ease, opacity 0.2s ease, bottom 0.25s ease;
+    }
+    .panel-toggle { top: 56px; left: 28px; }
+    .present-toggle { bottom: 60px; right: 28px; }
+    .panel-toggle:hover, .present-toggle:hover,
+    .panel-toggle.open { color: var(--on-dark); }
+    .panel-toggle::before { content: '[+] '; }
+    .panel-toggle.open::before { content: '[-] '; }
+    .present-toggle::before { content: '[+] '; }
+    .present-toggle.active::before { content: '[-] '; }
+
+    body.presenting .title, body.presenting .modes, body.presenting .filters,
+    body.presenting .panel-toggle, body.presenting .footer-left,
+    body.presenting .footer-center, body.presenting .mic-status,
+    body.presenting .panel { display: none !important; }
+    body.presenting .present-toggle { opacity: 0.25; bottom: 24px; }
+
+    .lang-toggle {
+        position: absolute; bottom: 88px; right: 28px;
+        display: flex; align-items: center; gap: 4px; z-index: 6;
+        font: 500 12px/1 var(--font-mono); color: var(--on-dark-mute);
+        transition: opacity 0.2s ease, bottom 0.25s ease;
+    }
+    .lang-opt { background: none; border: none; color: var(--on-dark-mute); font: inherit; padding: 0 2px; cursor: pointer; }
+    .lang-opt:hover, .lang-opt.active { color: var(--on-dark); }
+    body.presenting .lang-toggle { opacity: 0.25; bottom: 52px; }
+    body.presenting .lang-toggle:hover { opacity: 1; }
+
+    /* ---------- filter overlay (CSS post-processing over the canvas) ----------
+       All intensities scale with --filter-strength (0-100), the same
+       strength slider the original site exposes. */
+    .filter-overlay {
+        position: absolute; inset: 0; pointer-events: none; z-index: 1;
+        --filter-strength: 50;
+        --fs: calc(var(--filter-strength) / 100);
+        transition: backdrop-filter 0.25s ease, -webkit-backdrop-filter 0.25s ease,
+                    opacity 0.25s ease, background 0.25s ease;
+    }
+    .filter-overlay[data-filter="NONE"] {
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+        background: none; opacity: 0;
+    }
+    .filter-overlay[data-filter="FROST"] {
+        backdrop-filter: blur(calc(22px * var(--fs)))
+            brightness(calc(1 + 0.05 * var(--fs)))
+            saturate(calc(1 - 0.18 * var(--fs)))
+            contrast(calc(1 - 0.03 * var(--fs)));
+        -webkit-backdrop-filter: blur(calc(22px * var(--fs)))
+            brightness(calc(1 + 0.05 * var(--fs)))
+            saturate(calc(1 - 0.18 * var(--fs)))
+            contrast(calc(1 - 0.03 * var(--fs)));
+        background: linear-gradient(rgba(253,252,252,calc(0.07 * var(--fs))), rgba(253,252,252,calc(0.07 * var(--fs))));
+    }
+    .filter-overlay[data-filter="DREAM"] {
+        backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(-14deg * var(--fs)));
+        -webkit-backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(-14deg * var(--fs)));
+        animation: dream-hue 16s ease-in-out infinite;
+    }
+    @keyframes dream-hue {
+        0%, 100% {
+            backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(-14deg * var(--fs)));
+            -webkit-backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(-14deg * var(--fs)));
+        }
+        50% {
+            backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(16deg * var(--fs)));
+            -webkit-backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(16deg * var(--fs)));
+        }
+    }
+    .filter-overlay[data-filter="GRAIN"] {
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.8 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+        background-size: 240px 240px;
+        mix-blend-mode: screen;
+        opacity: calc(0.3 * var(--fs));
+        backdrop-filter: contrast(calc(1 + 0.08 * var(--fs)));
+        -webkit-backdrop-filter: contrast(calc(1 + 0.08 * var(--fs)));
+        animation: grain-jitter 0.7s steps(1, end) infinite;
+    }
+    @keyframes grain-jitter {
+        0%   { background-position: 0 0; }
+        20%  { background-position: -28px 14px; }
+        40%  { background-position: 16px -22px; }
+        60%  { background-position: -10px -32px; }
+        80%  { background-position: 26px 18px; }
+        100% { background-position: 0 0; }
+    }
+    .filter-overlay[data-filter="VIGNETTE"] {
+        background: radial-gradient(ellipse at center,
+            transparent 14%,
+            rgba(0,0,0,calc(0.35 * var(--fs))) 52%,
+            rgba(0,0,0,calc(0.95 * var(--fs))) 100%);
+        backdrop-filter: brightness(calc(1 + 0.05 * var(--fs))) saturate(calc(1 + 0.12 * var(--fs)));
+        -webkit-backdrop-filter: brightness(calc(1 + 0.05 * var(--fs))) saturate(calc(1 + 0.12 * var(--fs)));
+    }
+    /* Pop art: pushed saturation/contrast behind a halftone dot screen. */
+    .filter-overlay[data-filter="POP"] {
+        backdrop-filter: saturate(calc(1 + 1.6 * var(--fs)))
+            contrast(calc(1 + 0.6 * var(--fs)))
+            brightness(calc(1 + 0.06 * var(--fs)));
+        -webkit-backdrop-filter: saturate(calc(1 + 1.6 * var(--fs)))
+            contrast(calc(1 + 0.6 * var(--fs)))
+            brightness(calc(1 + 0.06 * var(--fs)));
+        background-image: radial-gradient(circle at 50% 50%,
+            rgba(15,0,0,calc(0.5 * var(--fs))) 18%, transparent 26%);
+        background-size: 6px 6px;
+    }
+    /* ASCII renders in the WebGL display pass, not as a CSS overlay —
+       the overlay stays transparent for it. */
+    .filter-overlay[data-filter="ASCII"] {
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+        background: none;
+    }
+    /* Matrix: green phosphor terminal with scanlines. */
+    .filter-overlay[data-filter="MATRIX"] {
+        backdrop-filter: sepia(calc(1 * var(--fs)))
+            hue-rotate(calc(85deg * var(--fs)))
+            saturate(calc(1 + 2.2 * var(--fs)))
+            contrast(calc(1 + 0.25 * var(--fs)))
+            brightness(calc(1 - 0.06 * var(--fs)));
+        -webkit-backdrop-filter: sepia(calc(1 * var(--fs)))
+            hue-rotate(calc(85deg * var(--fs)))
+            saturate(calc(1 + 2.2 * var(--fs)))
+            contrast(calc(1 + 0.25 * var(--fs)))
+            brightness(calc(1 - 0.06 * var(--fs)));
+        background: repeating-linear-gradient(0deg,
+            rgba(0,18,0,calc(0.25 * var(--fs))) 0 1px, transparent 1px 3px);
+    }
+    /* strength slider lives in the filter row, visible while a filter is on */
+    .filter-str { display: flex; align-items: center; padding: 0 12px; flex-shrink: 0; }
+    .filter-str[hidden] { display: none; }
+    .filter-str input {
+        -webkit-appearance: none; appearance: none;
+        width: 90px; height: 1px; background: var(--on-dark-mute);
+        outline: none; cursor: pointer;
+    }
+    .filter-str input::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 10px; height: 10px; border-radius: 0;
+        background: var(--on-dark); cursor: pointer; border: none;
+    }
+    .filter-str input::-moz-range-thumb {
+        width: 10px; height: 10px; border: none; border-radius: 0;
+        background: var(--on-dark); cursor: pointer;
+    }
+
+    /* ---------- settings panel ---------- */
+    .panel {
+        position: absolute; top: 0; left: 0; bottom: 0;
+        width: 320px;
+        background: var(--canvas); color: var(--ink);
+        padding: 92px 24px 24px;
+        overflow-y: auto;
+        transform: translateX(-100%);
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        z-index: 5;
+        border-right: 1px solid var(--hairline);
+        font-size: 14px;
+        scrollbar-width: thin; scrollbar-color: var(--ash) transparent;
+    }
+    .panel.open { transform: translateX(0); }
+    .panel-close {
+        position: absolute; top: 24px; right: 24px;
+        background: none; border: 1px solid var(--hairline); color: var(--mute);
+        width: 28px; height: 28px;
+        font: 500 16px/1 var(--font-mono); cursor: pointer;
+        border-radius: var(--r-sm);
+        display: flex; align-items: center; justify-content: center;
+    }
+    .panel-close:hover { color: var(--ink); border-color: var(--hairline-strong); background: var(--surface-card); }
+    .panel section { margin-bottom: var(--xxl); padding-bottom: var(--lg); border-bottom: 1px solid var(--hairline); }
+    .panel section:last-child { border-bottom: none; }
+    .panel h3 { font-size: 14px; font-weight: 700; color: var(--ink); margin: 0 0 var(--lg) 0; }
+    .ctrl { margin-bottom: var(--lg); color: var(--body); }
+    .ctrl-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sm); color: var(--ink); gap: var(--md); }
+    .ctrl-value { font-weight: 500; }
+    .ctrl input[type=range] {
+        -webkit-appearance: none; appearance: none;
+        width: 100%; height: 1px;
+        background: var(--hairline-strong);
+        outline: none; margin: 4px 0 0;
+    }
+    .ctrl input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 12px; height: 12px; border-radius: 0;
+        background: var(--ink); cursor: pointer; border: none;
+    }
+    .ctrl input[type=range]::-moz-range-thumb {
+        width: 12px; height: 12px; border: none; border-radius: 0;
+        background: var(--ink); cursor: pointer;
+    }
+    .ctrl select {
+        background: var(--surface-soft); color: var(--ink);
+        border: 1px solid var(--hairline);
+        padding: 6px 10px; font: 400 13px var(--font-mono);
+        cursor: pointer; border-radius: var(--r-sm); outline: none;
+    }
+    .ctrl select:focus { background: var(--canvas); border-color: var(--ink); }
+    .ctrl-button {
+        background: var(--ink); border: 1px solid var(--ink); color: var(--on-dark);
+        padding: 8px 16px; font: 500 13px/2 var(--font-mono);
+        cursor: pointer; width: 100%; margin-bottom: 6px;
+        border-radius: var(--r-sm);
+        transition: background 0.15s ease;
+    }
+    .ctrl-button:hover { background: var(--ink-deep); }
+
+    .bg-actions { display: flex; gap: 8px; }
+    .bg-actions .ctrl-button { flex: 1; padding: 4px 8px; }
+    .bg-color-input {
+        width: 42px; height: 24px; padding: 0; border: 1px solid var(--hairline);
+        background: none; cursor: pointer; border-radius: var(--r-sm);
+    }
+
+    /* ---------- presets ---------- */
+    .preset-save-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .preset-save-row input {
+        flex: 1; min-width: 0;
+        background: var(--surface-soft); color: var(--ink);
+        border: 1px solid var(--hairline);
+        padding: 6px 10px; font: 400 13px var(--font-mono);
+        border-radius: var(--r-sm); outline: none;
+    }
+    .preset-save-row input:focus { background: var(--canvas); border-color: var(--ink); }
+    .preset-save-row .ctrl-button { width: auto; margin-bottom: 0; padding: 4px 16px; line-height: 2; }
+    .preset-row {
+        display: flex; align-items: center; gap: 8px;
+        padding: 6px 0; border-bottom: 1px solid var(--hairline);
+        font-size: 13px;
+    }
+    .preset-row:last-child { border-bottom: none; }
+    .preset-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+    .preset-btn {
+        background: none; border: none; color: var(--mute);
+        font: 500 12px var(--font-mono); cursor: pointer; padding: 0 4px; flex-shrink: 0;
+    }
+    .preset-btn:hover { color: var(--ink); }
+    .preset-empty { font-size: 12px; color: var(--mute); }
+
+    /* ---------- source overlay ---------- */
+    .overlay {
+        position: absolute; inset: 0; z-index: 10;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: var(--xxl);
+        background: var(--canvas); color: var(--ink);
+        transition: opacity 0.4s ease;
+        padding: var(--xxl);
+    }
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+    .overlay h1 { font-size: 38px; font-weight: 700; margin: 0; color: var(--ink); }
+    .overlay p {
+        font-size: 14px; color: var(--body); margin: 0;
+        max-width: 480px; text-align: center; line-height: 1.6;
+    }
+    .source-buttons {
+        display: flex; flex-direction: column;
+        width: 480px; max-width: 88vw;
+        border-top: 1px solid var(--hairline);
+        border-bottom: 1px solid var(--hairline);
+    }
+    .src-btn {
+        background: none; border: none;
+        border-bottom: 1px solid var(--hairline);
+        color: var(--ink);
+        font-family: var(--font-mono); text-align: left;
+        padding: var(--md) 0; cursor: pointer;
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        grid-template-rows: auto auto;
+        column-gap: var(--sm); row-gap: 2px;
+    }
+    .src-btn:last-child { border-bottom: none; }
+    .src-btn::before {
+        content: '[+]';
+        grid-row: 1 / span 2;
+        color: var(--mute); font-weight: 500; font-size: 14px; line-height: 1.5;
+    }
+    .src-btn:hover::before { color: var(--ink); }
+    .src-btn .src-name { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 500; color: var(--ink); }
+    .src-btn .src-hint { grid-column: 2; grid-row: 2; font-size: 13px; color: var(--mute); line-height: 1.5; }
+    .overlay-hint {
+        font-size: 12px; color: var(--mute);
+        max-width: 480px; text-align: center; min-height: 18px; line-height: 1.6;
+    }
+    .overlay-hint.error { color: var(--danger); }
+
+    /* ---------- lane overlay + band monitor ---------- */
+    #lane-canvas {
+        position: absolute; inset: 0;
+        width: 100%; height: 100%;
+        display: block; pointer-events: none; z-index: 1;
+    }
+    #band-rows { margin-bottom: var(--lg); }
+    .band-row { display: flex; align-items: center; gap: var(--sm); margin-bottom: var(--sm); }
+    .band-name { width: 52px; flex-shrink: 0; font-size: 12px; color: var(--ink); }
+    .band-meter { flex: 0 0 42px; height: 8px; background: var(--surface-card); overflow: hidden; }
+    .band-fill { display: block; height: 100%; transform-origin: left center; transform: scaleX(0); }
+    .band-row.hot .band-name { color: var(--danger); }
+    .band-row.hot .band-fill { filter: brightness(1.9); }
+    .band-row input[type=color] {
+        flex: 0 0 22px; width: 22px; height: 22px;
+        padding: 0; border: 1px solid var(--hairline);
+        background: var(--surface-soft); border-radius: var(--r-sm);
+        cursor: pointer;
+    }
+    .band-row input[type=color]:hover { border-color: var(--hairline-strong); }
+    .band-row input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
+    .band-row input[type=color]::-webkit-color-swatch { border: none; }
+    .band-row input[type=color]::-moz-color-swatch { border: none; }
+    .band-row select {
+        flex: 1; min-width: 0;
+        background: var(--surface-soft); color: var(--ink);
+        border: 1px solid var(--hairline);
+        padding: 4px 6px; font: 400 12px var(--font-mono);
+        border-radius: var(--r-sm); outline: none; cursor: pointer;
+    }
+
+    /* ---------- device picker ---------- */
+    .device-picker { width: 520px; max-width: 88vw; display: flex; flex-direction: column; gap: var(--lg); }
+    .device-picker[hidden] { display: none; }
+    .source-buttons[hidden] { display: none; }
+    .device-picker-header { display: flex; align-items: center; gap: var(--lg); padding-bottom: var(--md); border-bottom: 1px solid var(--hairline); }
+    .device-picker-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+    .device-back {
+        background: var(--canvas); border: 1px solid var(--hairline-strong); color: var(--ink);
+        font: 500 13px/2 var(--font-mono); padding: 2px 16px; cursor: pointer; border-radius: var(--r-sm);
+    }
+    .device-back:hover { background: var(--surface-card); }
+    .device-list {
+        display: flex; flex-direction: column;
+        max-height: 50vh; overflow-y: auto;
+        border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+    }
+    .device-item {
+        background: none; border: none; border-bottom: 1px solid var(--hairline);
+        color: var(--ink); font-family: var(--font-mono); font-size: 14px; text-align: left;
+        padding: var(--md) 0 var(--md) var(--xxl); cursor: pointer; position: relative;
+    }
+    .device-item::before { content: '[+]'; position: absolute; left: 0; top: var(--md); color: var(--mute); font-weight: 500; }
+    .device-item:last-child { border-bottom: none; }
+    .device-item:hover::before { color: var(--ink); }
+    .device-picker-foot {
+        font-size: 12px; color: var(--mute); line-height: 1.6; text-align: center;
+        padding-top: var(--md); border-top: 1px solid var(--hairline);
+    }
+
+    /* ---------- band detail (accordion) ---------- */
+    .band-expand {
+        background: none; border: none; color: var(--mute);
+        font: 500 12px var(--font-mono); cursor: pointer;
+        padding: 0; width: 22px; flex-shrink: 0; text-align: left;
+    }
+    .band-expand::before { content: '[+]'; }
+    .band-expand.open::before { content: '[-]'; }
+    .band-expand:hover, .band-expand.open { color: var(--ink); }
+    .band-detail {
+        margin: 2px 0 12px 22px;
+        padding-left: 10px;
+        border-left: 1px solid var(--hairline);
+    }
+    .band-detail-sub { font-size: 12px; font-weight: 700; color: var(--ink); margin: 12px 0 6px; }
+    .mini-ctrl { margin-bottom: 8px; font-size: 12px; color: var(--body); }
+    .mini-ctrl-row { display: flex; justify-content: space-between; margin-bottom: 2px; color: var(--ink); }
+    .mini-ctrl-val { font-weight: 500; }
+    .mini-ctrl input[type=range] {
+        -webkit-appearance: none; appearance: none;
+        width: 100%; height: 1px; background: var(--hairline-strong); outline: none; margin: 2px 0 0;
+    }
+    .mini-ctrl input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 10px; height: 10px; border-radius: 0;
+        background: var(--ink); cursor: pointer; border: none;
+    }
+    .mini-ctrl input[type=range]::-moz-range-thumb {
+        width: 10px; height: 10px; border: none; border-radius: 0; background: var(--ink); cursor: pointer;
+    }
+    .mini-toggle {
+        display: flex; justify-content: space-between; align-items: center;
+        cursor: pointer; color: var(--ink); font-size: 12px; margin-bottom: 8px;
+    }
+    .mini-toggle input { display: none; }
+    .mini-toggle .dot { color: var(--mute); }
+    .mini-toggle .dot::before { content: '[ ]'; }
+    .mini-toggle input:checked + .dot { color: var(--ink); }
+    .mini-toggle input:checked + .dot::before { content: '[x]'; }
+    .mini-hz { display: flex; gap: 8px; margin-bottom: 8px; }
+    .mini-hz label { flex: 1; font-size: 11px; color: var(--mute); display: flex; flex-direction: column; gap: 2px; }
+    .mini-hz input {
+        width: 100%; background: var(--surface-soft); color: var(--ink);
+        border: 1px solid var(--hairline); padding: 4px 6px;
+        font: 400 12px var(--font-mono); border-radius: var(--r-sm); outline: none;
+    }
+
+    /* ---------- mobile ---------- */
+    @media (max-width: 720px) {
+        .title { top: 12px; left: 14px; font-size: 12px; }
+        .modes { top: 10px; left: 150px; right: 12px; }
+        .modes button { padding: 6px 8px; font-size: 12px; }
+        .filters { top: 40px; left: 14px; right: 12px; }
+        .filters button { padding: 6px 8px; font-size: 11px; }
+        .filters button:first-child { margin-left: 0; }
+        .panel-toggle { top: 72px; left: 14px; }
+        .panel-toggle.open { visibility: hidden; }
+        .footer-left, .footer-center { display: none; }
+        .mic-status { bottom: 38px; right: 14px; font-size: 11px; }
+        .lang-toggle { bottom: 14px; right: 14px; }
+        .present-toggle { bottom: 14px; left: 14px; right: auto; }
+        body.presenting .lang-toggle { bottom: 14px; }
+        body.presenting .present-toggle { bottom: 14px; left: 14px; }
+        .panel { width: 100%; max-width: 100%; padding: 84px 18px 24px; font-size: 15px; }
+        .panel-close { top: 16px; right: 16px; width: 36px; height: 36px; font-size: 20px; }
+        .ctrl input[type=range] { height: 2px; }
+        .ctrl input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; }
+        .ctrl input[type=range]::-moz-range-thumb { width: 20px; height: 20px; }
+        .overlay { gap: var(--lg); padding: var(--lg); }
+        .overlay h1 { font-size: 26px; }
+        .source-buttons { width: 100%; max-width: 100%; }
+        .src-btn { padding: 16px 0; }
+    }
+</style>
+</head>
+<body>
+    <canvas></canvas>
+    <div class="filter-overlay" id="filter-overlay" data-filter="NONE"></div>
+    <canvas id="lane-canvas"></canvas>
+
+    <div class="ui">
+        <div class="title">YimsWaveVJsystem</div>
+        <button class="panel-toggle" id="panel-toggle" data-i18n="Settings">Settings</button>
+
+        <div class="modes" id="modes">
+            <button data-mode="BANDS" class="active" data-i18n="Bands">Bands</button>
+            <button data-mode="SMOKE" data-i18n="Smoke">Smoke</button>
+            <button data-mode="INK" data-i18n="Ink">Ink</button>
+            <button data-mode="RAINBOW" data-i18n="Rainbow">Rainbow</button>
+            <button data-mode="VORTEX" data-i18n="Vortex">Vortex</button>
+            <button data-mode="PULSE" data-i18n="Pulse">Pulse</button>
+            <button data-mode="NEBULA" data-i18n="Nebula">Nebula</button>
+            <button data-mode="TIDE" data-i18n="Tide">Tide</button>
+            <button data-mode="MIX" data-i18n="Mix">Mix</button>
+            <button data-mode="RANDOM" data-i18n="Random">Random</button>
+        </div>
+
+        <div class="filters" id="filters">
+            <button data-filter="NONE" class="active" data-i18n="None">None</button>
+            <button data-filter="FROST" data-i18n="Frost">Frost</button>
+            <button data-filter="DREAM" data-i18n="Dream">Dream</button>
+            <button data-filter="GRAIN" data-i18n="Grain">Grain</button>
+            <button data-filter="VIGNETTE" data-i18n="Vignette">Vignette</button>
+            <button data-filter="POP" data-i18n="Pop">Pop</button>
+            <button data-filter="ASCII" data-i18n="ASCII">ASCII</button>
+            <button data-filter="MATRIX" data-i18n="Matrix">Matrix</button>
+            <span class="filter-str" id="filter-str" hidden>
+                <input type="range" min="0" max="100" step="1" data-config="FILTER_STRENGTH" data-i18n-title="Filter strength" title="Filter strength">
+            </span>
+        </div>
+
+        <div class="footer-left">52&deg;30'N 13&deg;24'E</div>
+        <div class="footer-center">+ 2026</div>
+        <div class="mic-status">
+            <span id="mic-label">OFF</span>
+            <span class="mic-dot" id="mic-dot"></span>
+        </div>
+
+        <div class="lang-toggle">
+            <button class="lang-opt active" data-lang="en" type="button">EN</button>
+            <span>|</span>
+            <button class="lang-opt" data-lang="zh" type="button">中</button>
+        </div>
+        <button class="present-toggle" id="present-toggle" type="button" data-i18n="present">present</button>
+    </div>
+
+    <aside class="panel" id="panel">
+        <button class="panel-close" id="panel-close" type="button" aria-label="Close">&times;</button>
+
+        <section>
+            <h3 data-i18n="Simulation">Simulation</h3>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Flow speed">Flow speed</span><span class="ctrl-value" data-value="FLOW_SPEED"></span></div>
+                <input type="range" min="0.1" max="3" step="0.05" data-config="FLOW_SPEED">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Exposure">Exposure</span><span class="ctrl-value" data-value="EXPOSURE"></span></div>
+                <input type="range" min="0" max="2" step="0.05" data-config="EXPOSURE">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Contrast">Contrast</span><span class="ctrl-value" data-value="CONTRAST"></span></div>
+                <input type="range" min="0.4" max="2" step="0.05" data-config="CONTRAST">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Sim resolution">Sim resolution</span>
+                    <select data-config="SIM_RESOLUTION">
+                        <option value="64">64</option>
+                        <option value="128" selected>128</option>
+                        <option value="256">256</option>
+                    </select>
+                </div>
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Dye resolution">Dye resolution</span>
+                    <select data-config="DYE_RESOLUTION">
+                        <option value="256">256</option>
+                        <option value="512" selected>512</option>
+                        <option value="1024">1024</option>
+                    </select>
+                </div>
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Splat radius">Splat radius</span><span class="ctrl-value" data-value="SPLAT_RADIUS"></span></div>
+                <input type="range" min="0.05" max="1" step="0.01" data-config="SPLAT_RADIUS">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Vorticity">Vorticity</span><span class="ctrl-value" data-value="CURL"></span></div>
+                <input type="range" min="0" max="50" step="1" data-config="CURL">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Dye fade">Dye fade</span><span class="ctrl-value" data-value="DENSITY_DISSIPATION"></span></div>
+                <input type="range" min="0" max="2" step="0.05" data-config="DENSITY_DISSIPATION">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Flow fade">Flow fade</span><span class="ctrl-value" data-value="VELOCITY_DISSIPATION"></span></div>
+                <input type="range" min="0" max="1" step="0.02" data-config="VELOCITY_DISSIPATION">
+            </div>
+        </section>
+
+        <section>
+            <h3 data-i18n="Audio">Audio</h3>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Input gain">Input gain</span><span class="ctrl-value" data-value="MIC_GAIN"></span></div>
+                <input type="range" min="0.2" max="3" step="0.1" data-config="MIC_GAIN">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Beat sensitivity">Beat sensitivity</span><span class="ctrl-value" data-value="BEAT_SENS"></span></div>
+                <input type="range" min="0" max="1" step="0.05" data-config="BEAT_SENS">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Silence stop (s)">Silence stop (s)</span><span class="ctrl-value" data-value="SLEEP_DELAY"></span></div>
+                <input type="range" min="0.5" max="10" step="0.5" data-config="SLEEP_DELAY">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Volume">Volume</span><span class="ctrl-value" data-value="VOLUME"></span></div>
+                <input type="range" min="0" max="1" step="0.01" data-config="VOLUME">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Compression">Compression</span><span class="ctrl-value" data-value="COMPRESSION"></span></div>
+                <input type="range" min="0" max="100" step="1" data-config="COMPRESSION">
+            </div>
+        </section>
+
+        <section>
+            <h3 data-i18n="Art">Art</h3>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Hue shift">Hue shift</span><span class="ctrl-value" data-value="HUE_SHIFT"></span></div>
+                <input type="range" min="0" max="1" step="0.01" data-config="HUE_SHIFT">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Saturation">Saturation</span><span class="ctrl-value" data-value="SATURATION"></span></div>
+                <input type="range" min="0" max="1.5" step="0.05" data-config="SATURATION">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Intensity">Intensity</span><span class="ctrl-value" data-value="INTENSITY"></span></div>
+                <input type="range" min="0.2" max="2" step="0.05" data-config="INTENSITY">
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Background color">Background color</span>
+                    <input type="color" class="bg-color-input" data-config="BG_COLOR" data-i18n-title="Background color" title="Background color">
+                </div>
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Background image">Background image</span></div>
+                <div class="bg-actions">
+                    <button class="ctrl-button" id="bg-import" type="button" data-i18n="Import image">Import image</button>
+                    <button class="ctrl-button" id="bg-clear" type="button" data-i18n="Clear">Clear</button>
+                </div>
+                <div class="bg-actions">
+                    <button class="ctrl-button" id="bg-extract" type="button" data-i18n="Extract band colors">Extract band colors</button>
+                </div>
+                <input type="file" id="bg-file" accept="image/*" hidden>
+            </div>
+        </section>
+
+        <section>
+            <h3 data-i18n="Bands">Bands</h3>
+            <div id="band-rows"></div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Lane count">Lane count</span>
+                    <select data-config="LANE_COUNT">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                        <option value="6">6</option>
+                        <option value="7" selected>7</option>
+                        <option value="8">8</option>
+                    </select>
+                </div>
+            </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Lane spill (rows)">Lane spill (rows)</span><span class="ctrl-value" data-value="LANE_LEASH"></span></div>
+                <input type="range" min="0" max="6" step="0.5" data-config="LANE_LEASH">
+            </div>
+        </section>
+
+        <section>
+            <h3 data-i18n="Presets">Presets</h3>
+            <div class="preset-save-row">
+                <input type="text" id="preset-name" maxlength="40" data-i18n-ph="Preset name" placeholder="Preset name">
+                <button class="ctrl-button" id="preset-save" type="button" data-i18n="Save">Save</button>
+            </div>
+            <div id="preset-list"></div>
+        </section>
+
+        <section>
+            <h3 data-i18n="Actions">Actions</h3>
+            <button class="ctrl-button" id="back-sources" type="button" data-i18n="Back to sources">Back to sources</button>
+            <button class="ctrl-button" id="reset-settings" type="button" data-i18n="Reset settings">Reset settings</button>
+        </section>
+    </aside>
+
+    <div class="overlay" id="overlay">
+        <h1>YimsWaveVJsystem</h1>
+        <p data-i18n="Audio-reactive fluid simulation. Choose a source to begin.">Audio-reactive fluid simulation. Choose a source to begin.</p>
+        <div class="source-buttons">
+            <button class="src-btn" data-source="mic">
+                <span class="src-name" data-i18n="Microphone">Microphone</span>
+                <span class="src-hint" data-i18n="Use the default system microphone">Use the default system microphone</span>
+            </button>
+            <button class="src-btn" data-source="interface">
+                <span class="src-name" data-i18n="Audio interface / instrument">Audio interface / instrument</span>
+                <span class="src-hint" data-i18n="Pick a specific input device">Pick a specific input device</span>
+            </button>
+            <button class="src-btn" data-source="midi">
+                <span class="src-name" data-i18n="MIDI instrument">MIDI instrument</span>
+                <span class="src-hint" data-i18n="Electronic drums, digital piano, keyboard">Electronic drums, digital piano, keyboard</span>
+            </button>
+            <button class="src-btn" data-source="display">
+                <span class="src-name" data-i18n="Browser tab / system audio">Browser tab / system audio</span>
+                <span class="src-hint" data-i18n="Pick a tab or share your screen with audio">Pick a tab or share your screen with audio</span>
+            </button>
+            <button class="src-btn" data-source="file">
+                <span class="src-name" data-i18n="Audio file">Audio file</span>
+                <span class="src-hint" data-i18n="MP3, WAV, OGG — plays on loop">MP3, WAV, OGG — plays on loop</span>
+            </button>
+        </div>
+        <input type="file" id="file-input" accept="audio/*" hidden>
+
+        <div class="device-picker" id="device-picker" hidden>
+            <div class="device-picker-header">
+                <button class="device-back" id="device-back" type="button" data-i18n="[←] Back">[&larr;] Back</button>
+                <span class="device-picker-title" id="device-picker-title" data-i18n="Choose audio input">Choose audio input</span>
+            </div>
+            <div class="device-list" id="device-list"></div>
+            <div class="device-picker-foot" id="device-picker-foot"></div>
+        </div>
+
+        <div class="overlay-hint" id="overlay-hint"></div>
+    </div>
+
+<script>
+'use strict';
+
+/* ================================================================
+   Config
+   ================================================================ */
+const DEFAULTS = {
+    SIM_RESOLUTION: 128,
+    DYE_RESOLUTION: 512,
+    DENSITY_DISSIPATION: 1.0,
+    VELOCITY_DISSIPATION: 0.2,
+    PRESSURE: 0.8,
+    PRESSURE_ITERATIONS: 20,
+    CURL: 30,
+    SPLAT_RADIUS: 0.25,
+    SPLAT_FORCE: 6000,
+    MIC_GAIN: 1.0,
+    BEAT_SENS: 0.5,
+    SLEEP_DELAY: 2,
+    VOLUME: 0.8,
+    COMPRESSION: 25,
+    FILTER_STRENGTH: 50,
+    FLOW_SPEED: 1,
+    LANE_COUNT: 7,
+    LANE_LEASH: 3,
+    HUE_SHIFT: 0,
+    SATURATION: 1,
+    INTENSITY: 1,
+    EXPOSURE: 1,
+    CONTRAST: 1,
+    BG_COLOR: '#000000',
+};
+let config = Object.assign({}, DEFAULTS);
+
+let currentMode = 'BANDS';
+let currentFilter = 'NONE';
+let currentLang = 'en';
+
+const STORAGE_KEY = 'yimswavevj-v1';
+const LEGACY_STORAGE_KEY = 'swirl-core-v1';   // pre-rename settings, read once as fallback
+const PRESETS_KEY = 'yimswavevj-presets-v1';
+
+/* ================================================================
+   WebGL context
+   ================================================================ */
+const canvas = document.getElementsByTagName('canvas')[0];
+
+function getWebGLContext (canvas) {
+    const params = { alpha: false, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: false };
+    let gl = canvas.getContext('webgl2', params);
+    const isWebGL2 = !!gl;
+    if (!isWebGL2)
+        gl = canvas.getContext('webgl', params) || canvas.getContext('experimental-webgl', params);
+
+    let halfFloat = null;
+    let supportLinearFiltering = null;
+    if (isWebGL2) {
+        gl.getExtension('EXT_color_buffer_float');
+        supportLinearFiltering = gl.getExtension('OES_texture_float_linear');
+    } else {
+        halfFloat = gl.getExtension('OES_texture_half_float');
+        supportLinearFiltering = gl.getExtension('OES_texture_half_float_linear');
+    }
+
+    let halfFloatTexType = isWebGL2 ? gl.HALF_FLOAT : (halfFloat && halfFloat.HALF_FLOAT_OES);
+    let formatRGBA = null, formatRG = null, formatR = null;
+
+    if (halfFloatTexType != null) {
+        if (isWebGL2) {
+            formatRGBA = getSupportedFormat(gl, gl.RGBA16F, gl.RGBA, halfFloatTexType);
+            formatRG   = getSupportedFormat(gl, gl.RG16F, gl.RG, halfFloatTexType);
+            formatR    = getSupportedFormat(gl, gl.R16F, gl.RED, halfFloatTexType);
+        } else {
+            formatRGBA = getSupportedFormat(gl, gl.RGBA, gl.RGBA, halfFloatTexType);
+            formatRG = formatRGBA;
+            formatR = formatRGBA;
+        }
+    }
+    if (formatRGBA == null) {           // last resort: plain bytes
+        halfFloatTexType = gl.UNSIGNED_BYTE;
+        formatRGBA = { internalFormat: gl.RGBA, format: gl.RGBA };
+        formatRG = formatRGBA;
+        formatR = formatRGBA;
+    }
+
+    return {
+        gl,
+        ext: {
+            formatRGBA, formatRG, formatR,
+            halfFloatTexType,
+            supportLinearFiltering: !!supportLinearFiltering,
+        },
+    };
+}
+
+function getSupportedFormat (gl, internalFormat, format, type) {
+    if (!supportRenderTextureFormat(gl, internalFormat, format, type)) {
+        switch (internalFormat) {
+            case gl.R16F:  return getSupportedFormat(gl, gl.RG16F, gl.RG, type);
+            case gl.RG16F: return getSupportedFormat(gl, gl.RGBA16F, gl.RGBA, type);
+            default: return null;
+        }
+    }
+    return { internalFormat, format };
+}
+
+function supportRenderTextureFormat (gl, internalFormat, format, type) {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, 4, 4, 0, format, type, null);
+
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(texture);
+    return ok;
+}
+
+const { gl, ext } = getWebGLContext(canvas);
+if (!ext.supportLinearFiltering)
+    config.SIM_RESOLUTION = Math.min(config.SIM_RESOLUTION, 96);
+
+/* ================================================================
+   Shader plumbing
+   ================================================================ */
+function compileShader (type, source, keywords) {
+    if (keywords && keywords.length)
+        source = keywords.map(k => '#define ' + k + '\n').join('') + source;
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        console.error('Shader compile error: ' + gl.getShaderInfoLog(shader));
+    return shader;
+}
+
+function createProgram (vertexShader, fragmentShader) {
+    const program = gl.createProgram();
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.bindAttribLocation(program, 0, 'aPosition');
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        console.error('Program link error: ' + gl.getProgramInfoLog(program));
+    return program;
+}
+
+function getUniforms (program) {
+    const uniforms = {};
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i++) {
+        const name = gl.getActiveUniform(program, i).name;
+        uniforms[name] = gl.getUniformLocation(program, name);
+    }
+    return uniforms;
+}
+
+class Program {
+    constructor (vertexShader, fragmentShader) {
+        this.program = createProgram(vertexShader, fragmentShader);
+        this.uniforms = getUniforms(this.program);
+    }
+    bind () { gl.useProgram(this.program); }
+}
+
+/* ================================================================
+   Shaders (GLSL ES 1.00 — works on WebGL1 and WebGL2)
+   ================================================================ */
+const baseVertexShader = compileShader(gl.VERTEX_SHADER, `
+    precision highp float;
+    attribute vec2 aPosition;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform vec2 texelSize;
+    void main () {
+        vUv = aPosition * 0.5 + 0.5;
+        vL = vUv - vec2(texelSize.x, 0.0);
+        vR = vUv + vec2(texelSize.x, 0.0);
+        vT = vUv + vec2(0.0, texelSize.y);
+        vB = vUv - vec2(0.0, texelSize.y);
+        gl_Position = vec4(aPosition, 0.0, 1.0);
+    }
+`);
+
+const copyShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTexture;
+    void main () {
+        gl_FragColor = texture2D(uTexture, vUv);
+    }
+`);
+
+const clearShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform float value;
+    void main () {
+        gl_FragColor = value * texture2D(uTexture, vUv);
+    }
+`);
+
+const splatShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTarget;
+    uniform float aspectRatio;
+    uniform vec3 color;
+    uniform vec2 point;
+    uniform float radius;
+    uniform float laneTag;
+    void main () {
+        vec2 p = vUv - point.xy;
+        p.x *= aspectRatio;
+        float falloff = exp(-dot(p, p) / radius);
+        vec3 splat = falloff * color;
+        vec4 base = texture2D(uTarget, vUv);
+        // dye alpha carries the home-lane tag (lane center y); 1.0 = free
+        float a = laneTag < 0.0 ? base.a : mix(base.a, laneTag, min(1.0, falloff * 1.5));
+        gl_FragColor = vec4(base.rgb + splat, a);
+    }
+`);
+
+const advectionShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uSource;
+    uniform vec2 texelSize;
+    uniform vec2 dyeTexelSize;
+    uniform float dt;
+    uniform float dissipation;
+
+    vec4 bilerp (sampler2D sam, vec2 uv, vec2 tsize) {
+        vec2 st = uv / tsize - 0.5;
+        vec2 iuv = floor(st);
+        vec2 fuv = fract(st);
+        vec4 a = texture2D(sam, (iuv + vec2(0.5, 0.5)) * tsize);
+        vec4 b = texture2D(sam, (iuv + vec2(1.5, 0.5)) * tsize);
+        vec4 c = texture2D(sam, (iuv + vec2(0.5, 1.5)) * tsize);
+        vec4 d = texture2D(sam, (iuv + vec2(1.5, 1.5)) * tsize);
+        return mix(mix(a, b, fuv.x), mix(c, d, fuv.x), fuv.y);
+    }
+
+    void main () {
+    #ifdef MANUAL_FILTERING
+        vec2 coord = vUv - dt * bilerp(uVelocity, vUv, texelSize).xy * texelSize;
+        vec4 result = bilerp(uSource, coord, dyeTexelSize);
+    #else
+        vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
+        vec4 result = texture2D(uSource, coord);
+    #endif
+        float decay = 1.0 + dissipation * dt;
+        // alpha is the lane tag riding with the dye — dissipate color only
+        gl_FragColor = vec4(result.rgb / decay, result.a);
+    }
+`, ext.supportLinearFiltering ? null : ['MANUAL_FILTERING']);
+
+/* Background layer: the imported image rides the same velocity field as
+   the dye. uRestore mixes back toward the pristine image every frame —
+   near 0 while music plays, higher in silence, so a quiet room slowly
+   settles back to the clean picture. */
+const bgAdvectShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uSource;
+    uniform sampler2D uPristine;
+    uniform vec2 texelSize;
+    uniform float dt;
+    uniform float uRestore;
+    uniform float uImgAspect;
+    uniform float uCanvasAspect;
+
+    vec4 bilerp (sampler2D sam, vec2 uv, vec2 tsize) {
+        vec2 st = uv / tsize - 0.5;
+        vec2 iuv = floor(st);
+        vec2 fuv = fract(st);
+        vec4 a = texture2D(sam, (iuv + vec2(0.5, 0.5)) * tsize);
+        vec4 b = texture2D(sam, (iuv + vec2(1.5, 0.5)) * tsize);
+        vec4 c = texture2D(sam, (iuv + vec2(0.5, 1.5)) * tsize);
+        vec4 d = texture2D(sam, (iuv + vec2(1.5, 1.5)) * tsize);
+        return mix(mix(a, b, fuv.x), mix(c, d, fuv.x), fuv.y);
+    }
+
+    void main () {
+    #ifdef MANUAL_FILTERING
+        vec2 coord = vUv - dt * bilerp(uVelocity, vUv, texelSize).xy * texelSize;
+        vec3 adv = bilerp(uSource, coord, texelSize).rgb;
+    #else
+        vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
+        vec3 adv = texture2D(uSource, coord).rgb;
+    #endif
+        vec2 st = vUv - 0.5;
+        if (uCanvasAspect > uImgAspect) st.y *= uImgAspect / uCanvasAspect;
+        else st.x *= uCanvasAspect / uImgAspect;
+        vec3 pri = texture2D(uPristine, st + 0.5).rgb;
+        gl_FragColor = vec4(mix(adv, pri, uRestore), 1.0);
+    }
+`, ext.supportLinearFiltering ? null : ['MANUAL_FILTERING']);
+
+const divergenceShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform sampler2D uVelocity;
+    void main () {
+        float L = texture2D(uVelocity, vL).x;
+        float R = texture2D(uVelocity, vR).x;
+        float T = texture2D(uVelocity, vT).y;
+        float B = texture2D(uVelocity, vB).y;
+        vec2 C = texture2D(uVelocity, vUv).xy;
+        if (vL.x < 0.0) { L = -C.x; }
+        if (vR.x > 1.0) { R = -C.x; }
+        if (vT.y > 1.0) { T = -C.y; }
+        if (vB.y < 0.0) { B = -C.y; }
+        float div = 0.5 * (R - L + T - B);
+        gl_FragColor = vec4(div, 0.0, 0.0, 1.0);
+    }
+`);
+
+const curlShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform sampler2D uVelocity;
+    void main () {
+        float L = texture2D(uVelocity, vL).y;
+        float R = texture2D(uVelocity, vR).y;
+        float T = texture2D(uVelocity, vT).x;
+        float B = texture2D(uVelocity, vB).x;
+        float vorticity = R - L - T + B;
+        gl_FragColor = vec4(0.5 * vorticity, 0.0, 0.0, 1.0);
+    }
+`);
+
+const vorticityShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform sampler2D uVelocity;
+    uniform sampler2D uCurl;
+    uniform float curl;
+    uniform float dt;
+    void main () {
+        float L = texture2D(uCurl, vL).x;
+        float R = texture2D(uCurl, vR).x;
+        float T = texture2D(uCurl, vT).x;
+        float B = texture2D(uCurl, vB).x;
+        float C = texture2D(uCurl, vUv).x;
+
+        vec2 force = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
+        force /= length(force) + 0.0001;
+        force *= curl * C;
+        force.y *= -1.0;
+
+        vec2 velocity = texture2D(uVelocity, vUv).xy;
+        velocity += force * dt;
+        velocity = min(max(velocity, -1000.0), 1000.0);
+        gl_FragColor = vec4(velocity, 0.0, 1.0);
+    }
+`);
+
+const pressureShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform sampler2D uPressure;
+    uniform sampler2D uDivergence;
+    void main () {
+        float L = texture2D(uPressure, vL).x;
+        float R = texture2D(uPressure, vR).x;
+        float T = texture2D(uPressure, vT).x;
+        float B = texture2D(uPressure, vB).x;
+        float divergence = texture2D(uDivergence, vUv).x;
+        float pressure = (L + R + B + T - divergence) * 0.25;
+        gl_FragColor = vec4(pressure, 0.0, 0.0, 1.0);
+    }
+`);
+
+const gradientSubtractShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform sampler2D uPressure;
+    uniform sampler2D uVelocity;
+    void main () {
+        float L = texture2D(uPressure, vL).x;
+        float R = texture2D(uPressure, vR).x;
+        float T = texture2D(uPressure, vT).x;
+        float B = texture2D(uPressure, vB).x;
+        vec2 velocity = texture2D(uVelocity, vUv).xy;
+        velocity.xy -= vec2(R - L, T - B);
+        gl_FragColor = vec4(velocity, 0.0, 1.0);
+    }
+`);
+
+/* Lane confinement (BANDS mode): dye alpha stores the home-lane center
+   (a y in 0..1) stamped at splat time; alpha ≥ 0.98 means untagged/free.
+   Dye farther than uLeash lane-heights from home fades to nothing, so a
+   band's ink can wander at most LANE_LEASH lanes above/below its lane. */
+const laneConfineShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform float uLanes;
+    uniform float uLeash;
+    uniform float uFeather;
+    void main () {
+        vec4 c = texture2D(uTexture, vUv);
+        if (c.a >= 0.98 || c.a <= 0.0) { gl_FragColor = c; return; }
+        float d = abs(vUv.y - c.a) * uLanes;
+        float f = 1.0 - smoothstep(uLeash - uFeather, uLeash, d);
+        gl_FragColor = vec4(c.rgb * f, c.a);
+    }
+`);
+
+const displayShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    varying vec2 vL;
+    varying vec2 vR;
+    varying vec2 vT;
+    varying vec2 vB;
+    uniform sampler2D uTexture;
+    uniform sampler2D uBg;
+    uniform vec3 uBgColor;
+    uniform float uHasBg;
+    uniform float uDyeFade;
+    uniform float uExposure;
+    uniform float uContrast;
+    uniform vec2 texelSize;
+    void main () {
+        vec3 c = texture2D(uTexture, vUv).rgb;
+        vec3 lc = texture2D(uTexture, vL).rgb;
+        vec3 rc = texture2D(uTexture, vR).rgb;
+        vec3 tc = texture2D(uTexture, vT).rgb;
+        vec3 bc = texture2D(uTexture, vB).rgb;
+
+        float dx = length(rc) - length(lc);
+        float dy = length(tc) - length(bc);
+
+        vec3 n = normalize(vec3(dx, dy, length(texelSize)));
+        vec3 l = vec3(0.0, 0.0, 1.0);
+
+        float diffuse = clamp(dot(n, l) + 0.7, 0.7, 1.0);
+        c *= diffuse * uDyeFade;
+
+        c += uBgColor + texture2D(uBg, vUv).rgb * uHasBg;
+        c *= uExposure;
+        c = (c - 0.5) * uContrast + 0.5;
+
+        gl_FragColor = vec4(c, 1.0);
+    }
+`);
+
+/* ASCII filter: each screen cell samples the dye brightness and draws
+   one glyph from the atlas (dark → bright ramp). */
+const asciiShader = compileShader(gl.FRAGMENT_SHADER, `
+    precision highp float;
+    precision highp sampler2D;
+    varying vec2 vUv;
+    uniform sampler2D uTexture;
+    uniform sampler2D uGlyphs;
+    uniform sampler2D uBg;
+    uniform vec3 uBgColor;
+    uniform float uHasBg;
+    uniform float uDyeFade;
+    uniform float uExposure;
+    uniform float uContrast;
+    uniform vec2 uResolution;
+    uniform float uCell;
+    uniform float uCount;
+    void main () {
+        vec2 frag = vUv * uResolution;
+        vec2 cellCenter = (floor(frag / uCell) + 0.5) * uCell / uResolution;
+        vec3 col = texture2D(uTexture, cellCenter).rgb * uDyeFade;
+        col += uBgColor + texture2D(uBg, cellCenter).rgb * uHasBg;
+        col *= uExposure;
+        col = max((col - 0.5) * uContrast + 0.5, 0.0);
+        float lum = clamp(dot(col, vec3(0.299, 0.587, 0.114)) * 1.7, 0.0, 1.0);
+        float idx = floor(lum * (uCount - 1.0) + 0.5);
+        vec2 inCell = fract(frag / uCell);
+        float g = texture2D(uGlyphs, vec2((idx + inCell.x) / uCount, 1.0 - inCell.y)).r;
+        gl_FragColor = vec4(col * 1.5 * g, 1.0);
+    }
+`);
+
+/* ================================================================
+   Fullscreen quad
+   ================================================================ */
+const blit = (() => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 1, 1, 1, 1, -1]), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+
+    return (target, clear = false) => {
+        if (target == null) {
+            gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        } else {
+            gl.viewport(0, 0, target.width, target.height);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+        }
+        if (clear) {
+            gl.clearColor(0.0, 0.0, 0.0, 1.0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    };
+})();
+
+/* ================================================================
+   Programs
+   ================================================================ */
+const copyProgram            = new Program(baseVertexShader, copyShader);
+const clearProgram           = new Program(baseVertexShader, clearShader);
+const splatProgram           = new Program(baseVertexShader, splatShader);
+const advectionProgram       = new Program(baseVertexShader, advectionShader);
+const bgAdvectProgram        = new Program(baseVertexShader, bgAdvectShader);
+const divergenceProgram      = new Program(baseVertexShader, divergenceShader);
+const curlProgram            = new Program(baseVertexShader, curlShader);
+const vorticityProgram       = new Program(baseVertexShader, vorticityShader);
+const pressureProgram        = new Program(baseVertexShader, pressureShader);
+const gradientSubtractProgram = new Program(baseVertexShader, gradientSubtractShader);
+const laneConfineProgram     = new Program(baseVertexShader, laneConfineShader);
+const displayProgram         = new Program(baseVertexShader, displayShader);
+const asciiProgram           = new Program(baseVertexShader, asciiShader);
+
+/* ================================================================
+   Framebuffers
+   ================================================================ */
+let dye, velocity, divergence, curl, pressure;
+let bgLayer;                       // advected copy of the imported background image
+let bgPristine = null;             // untouched upload, restore source (texture)
+let bgSourceCanvas = null;         // CPU copy, used for band-color extraction
+let bgImgAspect = 1;
+let hasBgImage = false;
+let bgSilence = 0;                 // smoothed 0..1 "room is quiet" signal
+
+function createFBO (w, h, internalFormat, format, type, param) {
+    gl.activeTexture(gl.TEXTURE0);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, param);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, param);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
+
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0.0, 0.0, 0.0, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    return {
+        texture, fbo,
+        width: w, height: h,
+        texelSizeX: 1.0 / w,
+        texelSizeY: 1.0 / h,
+        attach (id) {
+            gl.activeTexture(gl.TEXTURE0 + id);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            return id;
+        },
+    };
+}
+
+function createDoubleFBO (w, h, internalFormat, format, type, param) {
+    let fbo1 = createFBO(w, h, internalFormat, format, type, param);
+    let fbo2 = createFBO(w, h, internalFormat, format, type, param);
+    return {
+        width: w, height: h,
+        texelSizeX: fbo1.texelSizeX,
+        texelSizeY: fbo1.texelSizeY,
+        get read ()  { return fbo1; },
+        set read (v) { fbo1 = v; },
+        get write ()  { return fbo2; },
+        set write (v) { fbo2 = v; },
+        swap () { const t = fbo1; fbo1 = fbo2; fbo2 = t; },
+    };
+}
+
+function getResolution (resolution) {
+    let aspect = gl.drawingBufferWidth / gl.drawingBufferHeight;
+    if (aspect < 1) aspect = 1.0 / aspect;
+    const min = Math.round(resolution);
+    const max = Math.round(resolution * aspect);
+    if (gl.drawingBufferWidth > gl.drawingBufferHeight)
+        return { width: max, height: min };
+    return { width: min, height: max };
+}
+
+function initFramebuffers () {
+    const simRes = getResolution(config.SIM_RESOLUTION);
+    const dyeRes = getResolution(config.DYE_RESOLUTION);
+    const texType = ext.halfFloatTexType;
+    const rgba = ext.formatRGBA;
+    const rg = ext.formatRG;
+    const r = ext.formatR;
+    const filtering = ext.supportLinearFiltering ? gl.LINEAR : gl.NEAREST;
+
+    gl.disable(gl.BLEND);
+
+    dye = createDoubleFBO(dyeRes.width, dyeRes.height, rgba.internalFormat, rgba.format, texType, filtering);
+    velocity = createDoubleFBO(simRes.width, simRes.height, rg.internalFormat, rg.format, texType, filtering);
+    divergence = createFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
+    curl = createFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
+    pressure = createDoubleFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
+    bgLayer = createDoubleFBO(dyeRes.width, dyeRes.height, rgba.internalFormat, rgba.format, texType, filtering);
+    if (hasBgImage) redrawBackground();
+}
+
+/* ================================================================
+   Simulation step
+   ================================================================ */
+function step (dt) {
+    gl.disable(gl.BLEND);
+
+    curlProgram.bind();
+    gl.uniform2f(curlProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(curlProgram.uniforms.uVelocity, velocity.read.attach(0));
+    blit(curl);
+
+    vorticityProgram.bind();
+    gl.uniform2f(vorticityProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(vorticityProgram.uniforms.uVelocity, velocity.read.attach(0));
+    gl.uniform1i(vorticityProgram.uniforms.uCurl, curl.attach(1));
+    gl.uniform1f(vorticityProgram.uniforms.curl, config.CURL);
+    gl.uniform1f(vorticityProgram.uniforms.dt, dt);
+    blit(velocity.write);
+    velocity.swap();
+
+    divergenceProgram.bind();
+    gl.uniform2f(divergenceProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(divergenceProgram.uniforms.uVelocity, velocity.read.attach(0));
+    blit(divergence);
+
+    clearProgram.bind();
+    gl.uniform1i(clearProgram.uniforms.uTexture, pressure.read.attach(0));
+    gl.uniform1f(clearProgram.uniforms.value, config.PRESSURE);
+    blit(pressure.write);
+    pressure.swap();
+
+    pressureProgram.bind();
+    gl.uniform2f(pressureProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(pressureProgram.uniforms.uDivergence, divergence.attach(0));
+    for (let i = 0; i < config.PRESSURE_ITERATIONS; i++) {
+        gl.uniform1i(pressureProgram.uniforms.uPressure, pressure.read.attach(1));
+        blit(pressure.write);
+        pressure.swap();
+    }
+
+    gradientSubtractProgram.bind();
+    gl.uniform2f(gradientSubtractProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(gradientSubtractProgram.uniforms.uPressure, pressure.read.attach(0));
+    gl.uniform1i(gradientSubtractProgram.uniforms.uVelocity, velocity.read.attach(1));
+    blit(velocity.write);
+    velocity.swap();
+
+    advectionProgram.bind();
+    gl.uniform2f(advectionProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    if (!ext.supportLinearFiltering)
+        gl.uniform2f(advectionProgram.uniforms.dyeTexelSize, velocity.texelSizeX, velocity.texelSizeY);
+    const velocityId = velocity.read.attach(0);
+    gl.uniform1i(advectionProgram.uniforms.uVelocity, velocityId);
+    gl.uniform1i(advectionProgram.uniforms.uSource, velocityId);
+    gl.uniform1f(advectionProgram.uniforms.dt, dt);
+    gl.uniform1f(advectionProgram.uniforms.dissipation, config.VELOCITY_DISSIPATION);
+    blit(velocity.write);
+    velocity.swap();
+
+    if (!ext.supportLinearFiltering)
+        gl.uniform2f(advectionProgram.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
+    gl.uniform1i(advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
+    gl.uniform1i(advectionProgram.uniforms.uSource, dye.read.attach(1));
+    gl.uniform1f(advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION);
+    blit(dye.write);
+    dye.swap();
+
+    if (currentMode === 'BANDS') {
+        const leash = Math.max(0, config.LANE_LEASH);
+        laneConfineProgram.bind();
+        gl.uniform1i(laneConfineProgram.uniforms.uTexture, dye.read.attach(0));
+        gl.uniform1f(laneConfineProgram.uniforms.uLanes, Math.max(1, Math.min(8, Math.round(config.LANE_COUNT))));
+        gl.uniform1f(laneConfineProgram.uniforms.uLeash, 0.5 + leash);
+        gl.uniform1f(laneConfineProgram.uniforms.uFeather, Math.min(1, Math.max(0.15, leash)));
+        blit(dye.write);
+        dye.swap();
+    }
+
+    if (hasBgImage) advectBackground(dt);
+}
+
+/* Background image plumbing: pristine texture in, per-frame advection
+   with silence-restore, full redraw on import / resize. */
+function bindBgAdvectUniforms (dt, restore) {
+    bgAdvectProgram.bind();
+    gl.uniform2f(bgAdvectProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
+    gl.uniform1i(bgAdvectProgram.uniforms.uVelocity, velocity.read.attach(0));
+    gl.uniform1i(bgAdvectProgram.uniforms.uSource, bgLayer.read.attach(1));
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, bgPristine);
+    gl.uniform1i(bgAdvectProgram.uniforms.uPristine, 2);
+    gl.uniform1f(bgAdvectProgram.uniforms.dt, dt);
+    gl.uniform1f(bgAdvectProgram.uniforms.uRestore, restore);
+    gl.uniform1f(bgAdvectProgram.uniforms.uImgAspect, bgImgAspect);
+    gl.uniform1f(bgAdvectProgram.uniforms.uCanvasAspect, canvas.width / canvas.height);
+}
+
+function redrawBackground () {
+    if (!bgPristine || !bgLayer) return;
+    bindBgAdvectUniforms(0, 1);
+    blit(bgLayer.write);
+    bgLayer.swap();
+}
+
+function advectBackground (dt) {
+    let lvl = 0;
+    for (let i = 0; i < NUM_BANDS; i++) lvl += audio.bands[i].level;
+    lvl /= NUM_BANDS;
+    const quiet = 1 - Math.min(1, Math.max(0, (lvl - 0.03) / 0.15));
+    bgSilence += (quiet - bgSilence) * Math.min(1, dt * 2.5);
+    const restore = Math.min(1, 0.06 * bgSilence * dt * 60);
+    // freeze advection as silence sets in, so idle flows can't keep
+    // stirring the picture — it settles back to the pristine image
+    bindBgAdvectUniforms(dt * (1 - bgSilence), restore);
+    blit(bgLayer.write);
+    bgLayer.swap();
+}
+
+function bgColorRGB () {
+    return hexToRgb(config.BG_COLOR) || { r: 0, g: 0, b: 0 };
+}
+
+/* With a background image installed, silence fades the dye out entirely
+   so the clean picture shows through; no image → dye always full. */
+function dyeFadeNow () {
+    return hasBgImage ? 1 - bgSilence : 1;
+}
+
+function render () {
+    if (currentFilter === 'ASCII') { renderAscii(); return; }
+    displayProgram.bind();
+    gl.uniform2f(displayProgram.uniforms.texelSize, dye.texelSizeX, dye.texelSizeY);
+    gl.uniform1i(displayProgram.uniforms.uTexture, dye.read.attach(0));
+    const bg = bgColorRGB();
+    gl.uniform1i(displayProgram.uniforms.uBg, bgLayer.read.attach(1));
+    gl.uniform3f(displayProgram.uniforms.uBgColor, bg.r, bg.g, bg.b);
+    gl.uniform1f(displayProgram.uniforms.uHasBg, hasBgImage ? 1 : 0);
+    gl.uniform1f(displayProgram.uniforms.uDyeFade, dyeFadeNow());
+    gl.uniform1f(displayProgram.uniforms.uExposure, config.EXPOSURE);
+    gl.uniform1f(displayProgram.uniforms.uContrast, config.CONTRAST);
+    blit(null);
+}
+
+/* ASCII filter: the dye field re-drawn as a grid of characters, glyph
+   picked by cell brightness. Strength slider = character density. */
+const ASCII_GLYPHS = ' .:-=+*#%@';
+
+function makeGlyphTexture () {
+    const n = ASCII_GLYPHS.length, s = 32;
+    const c = document.createElement('canvas');
+    c.width = n * s; c.height = s;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 26px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < n; i++) ctx.fillText(ASCII_GLYPHS[i], i * s + s / 2, s / 2 + 1);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    return tex;
+}
+const glyphTexture = makeGlyphTexture();
+
+function renderAscii () {
+    asciiProgram.bind();
+    gl.uniform1i(asciiProgram.uniforms.uTexture, dye.read.attach(0));
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
+    gl.uniform1i(asciiProgram.uniforms.uGlyphs, 1);
+    const bg = bgColorRGB();
+    gl.uniform1i(asciiProgram.uniforms.uBg, bgLayer.read.attach(2));
+    gl.uniform3f(asciiProgram.uniforms.uBgColor, bg.r, bg.g, bg.b);
+    gl.uniform1f(asciiProgram.uniforms.uHasBg, hasBgImage ? 1 : 0);
+    gl.uniform1f(asciiProgram.uniforms.uDyeFade, dyeFadeNow());
+    gl.uniform1f(asciiProgram.uniforms.uExposure, config.EXPOSURE);
+    gl.uniform1f(asciiProgram.uniforms.uContrast, config.CONTRAST);
+    gl.uniform2f(asciiProgram.uniforms.uResolution, canvas.width, canvas.height);
+    const fs = config.FILTER_STRENGTH / 100;
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    gl.uniform1f(asciiProgram.uniforms.uCell, Math.max(5, Math.round((22 - 15 * fs) * dpr)));
+    gl.uniform1f(asciiProgram.uniforms.uCount, ASCII_GLYPHS.length);
+    blit(null);
+}
+
+/* ================================================================
+   Splats
+   ================================================================ */
+function correctRadius (radius) {
+    const aspect = canvas.width / canvas.height;
+    if (aspect > 1) radius *= aspect;
+    return radius;
+}
+
+function splat (x, y, dx, dy, color, radiusScale = 1, laneTag = 1.0) {
+    splatProgram.bind();
+    gl.uniform1i(splatProgram.uniforms.uTarget, velocity.read.attach(0));
+    gl.uniform1f(splatProgram.uniforms.aspectRatio, canvas.width / canvas.height);
+    gl.uniform2f(splatProgram.uniforms.point, x, y);
+    gl.uniform3f(splatProgram.uniforms.color, dx, dy, 0.0);
+    gl.uniform1f(splatProgram.uniforms.radius, correctRadius(config.SPLAT_RADIUS / 100.0 * radiusScale));
+    gl.uniform1f(splatProgram.uniforms.laneTag, laneTag);
+    blit(velocity.write);
+    velocity.swap();
+
+    gl.uniform1i(splatProgram.uniforms.uTarget, dye.read.attach(0));
+    const ac = applyArt(color);
+    gl.uniform3f(splatProgram.uniforms.color, ac.r, ac.g, ac.b);
+    blit(dye.write);
+    dye.swap();
+}
+
+/* ================================================================
+   Colors
+   ================================================================ */
+function HSVtoRGB (h, s, v) {
+    h = ((h % 1) + 1) % 1;
+    let r, g, b;
+    const i = Math.floor(h * 6);
+    const f = h * 6 - i;
+    const p = v * (1 - s);
+    const q = v * (1 - f * s);
+    const t = v * (1 - (1 - f) * s);
+    switch (i % 6) {
+        case 0: r = v; g = t; b = p; break;
+        case 1: r = q; g = v; b = p; break;
+        case 2: r = p; g = v; b = t; break;
+        case 3: r = p; g = q; b = v; break;
+        case 4: r = t; g = p; b = v; break;
+        case 5: r = v; g = p; b = q; break;
+    }
+    return { r, g, b };
+}
+
+function scaleColor (c, k) { return { r: c.r * k, g: c.g * k, b: c.b * k }; }
+
+function rgbToHsv (r, g, b) {
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d > 0) {
+        if (max === r) h = ((g - b) / d + 6) % 6;
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h /= 6;
+    }
+    return { h, s: max === 0 ? 0 : d / max, v: max };
+}
+
+function hexToRgb (hex) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+    if (!m) return null;
+    return { r: parseInt(m[1], 16) / 255, g: parseInt(m[2], 16) / 255, b: parseInt(m[3], 16) / 255 };
+}
+
+function rgbToHex (c) {
+    const q = v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
+    return '#' + q(c.r) + q(c.g) + q(c.b);
+}
+
+/* Global art pipeline applied to every dye color at splat time:
+   hue rotation (SVG feColorMatrix approximation), then saturation,
+   then intensity. */
+function applyArt (c) {
+    const a = config.HUE_SHIFT * Math.PI * 2;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    let r = (0.213 + cos * 0.787 - sin * 0.213) * c.r + (0.715 - cos * 0.715 - sin * 0.715) * c.g + (0.072 - cos * 0.072 + sin * 0.928) * c.b;
+    let g = (0.213 - cos * 0.213 + sin * 0.143) * c.r + (0.715 + cos * 0.285 + sin * 0.140) * c.g + (0.072 - cos * 0.072 - sin * 0.283) * c.b;
+    let b = (0.213 - cos * 0.213 - sin * 0.787) * c.r + (0.715 - cos * 0.715 + sin * 0.715) * c.g + (0.072 + cos * 0.928 + sin * 0.072) * c.b;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const s = config.SATURATION;
+    r = lum + (r - lum) * s;
+    g = lum + (g - lum) * s;
+    b = lum + (b - lum) * s;
+    const k = config.INTENSITY;
+    return { r: Math.max(0, r * k), g: Math.max(0, g * k), b: Math.max(0, b * k) };
+}
+
+/* ================================================================
+   Audio analysis
+   ================================================================ */
+/* Frequency bands tuned to instrument families: kick, bass, snare body,
+   melodic mids, vocal presence, hi-hats, cymbal air. */
+const BANDS = [
+    { name: 'Kick',  zh: '底鼓', lo: 30,   hi: 80,    hue: 0.00 },
+    { name: 'Bass',  zh: '贝斯', lo: 80,   hi: 200,   hue: 0.07 },
+    { name: 'Snare', zh: '军鼓', lo: 200,  hi: 500,   hue: 0.60 },
+    { name: 'Mid',   zh: '旋律', lo: 500,  hi: 1500,  hue: 0.35 },
+    { name: 'Vocal', zh: '人声', lo: 1500, hi: 3500,  hue: 0.50 },
+    { name: 'Hat',   zh: '踩镲', lo: 3500, hi: 7000,  hue: 0.13 },
+    { name: 'Air',   zh: '镲片', lo: 7000, hi: 14000, hue: 0.75 },
+];
+const NUM_BANDS = BANDS.length;
+
+/* Per-band user tuning: frequency edges, gain, onset sensitivity,
+   envelope attack/release (ms), enable, dye color. Editable in the panel. */
+function bandDefaultColor (i) { return rgbToHex(HSVtoRGB(BANDS[i].hue, 1, 1)); }
+function makeDefaultBandCfg () {
+    return BANDS.map((b, i) => ({ lo: b.lo, hi: b.hi, gain: 1, sens: 0.5, attack: 33, release: 250, on: true, color: bandDefaultColor(i) }));
+}
+let bandCfg = makeDefaultBandCfg();
+
+/* Band dye tint: effects pass their own saturation/value shading, the
+   band's picked color scales it (hue + saturation + value all follow
+   the picker, so a dark pick really renders dark). hOff lets effects
+   fan out sibling hues (firework sparks, comet shifts). */
+function bandTint (i, s, v, hOff = 0) {
+    const rgb = hexToRgb(bandCfg[i].color) || { r: 1, g: 1, b: 1 };
+    const c = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    return HSVtoRGB(c.h + hOff, s * c.s, v * c.v);
+}
+
+const audio = {
+    ctx: null,
+    analyser: null,
+    freq: null,
+    comp: null,           // DynamicsCompressorNode, always in the analysis path
+    master: null,         // monitor gain → destination (Volume slider)
+    sourceNode: null,     // current MediaStream/Element source
+    micStream: null,
+    fileEl: null,
+    midiAccess: null,
+    midiActive: false,
+    midiPending: new Float32Array(NUM_BANDS),   // note strengths waiting for the next frame
+    // per band: smoothed level 0..1, onset flag, onset strength, energy history
+    bands: BANDS.map(() => ({ level: 0, onset: false, strength: 0, hist: [], lastOnset: -1 })),
+    level: 0,
+    active: false,
+};
+
+function ensureAudioGraph () {
+    if (audio.ctx) return;
+    audio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    audio.analyser = audio.ctx.createAnalyser();
+    audio.analyser.fftSize = 2048;
+    audio.analyser.smoothingTimeConstant = 0.55;
+    audio.freq = new Uint8Array(audio.analyser.frequencyBinCount);
+    // every source runs through the compressor into the analyser:
+    // source → comp → analyser; audible sources also comp → master → out
+    audio.comp = audio.ctx.createDynamicsCompressor();
+    audio.comp.connect(audio.analyser);
+    audio.master = audio.ctx.createGain();
+    audio.master.gain.value = config.VOLUME;
+    audio.master.connect(audio.ctx.destination);
+    applyCompressor();
+}
+
+/* One-knob compressor: 0 = transparent, 100 = heavy leveling. */
+function applyCompressor () {
+    if (!audio.comp) return;
+    const a = config.COMPRESSION / 100;
+    audio.comp.threshold.value = -4 - 40 * a;
+    audio.comp.ratio.value = 1 + 11 * a;
+    audio.comp.knee.value = 6 + 18 * a;
+    audio.comp.attack.value = 0.004;
+    audio.comp.release.value = 0.25;
+}
+
+/* Monitoring (hearing the source through the speakers) is only wanted
+   for file playback — the mic would feed back and a shared tab already
+   plays its own sound. */
+function setMonitor (on) {
+    if (!audio.comp) return;
+    try { audio.comp.disconnect(audio.master); } catch (e) {}
+    if (on) audio.comp.connect(audio.master);
+}
+
+function disconnectSource () {
+    if (audio.sourceNode) { try { audio.sourceNode.disconnect(); } catch (e) {} audio.sourceNode = null; }
+    if (audio.micStream) { audio.micStream.getTracks().forEach(t => t.stop()); audio.micStream = null; }
+    if (audio.fileEl) { audio.fileEl.pause(); URL.revokeObjectURL(audio.fileEl.src); audio.fileEl = null; }
+    if (audio.midiAccess) { audio.midiAccess.inputs.forEach(inp => { inp.onmidimessage = null; }); audio.midiAccess = null; }
+    setMonitor(false);
+    audio.midiActive = false;
+    audio.midiPending.fill(0);
+    setMicStatus(false);
+}
+
+async function startMic (deviceId) {
+    ensureAudioGraph();
+    await audio.ctx.resume();
+    const stream = await navigator.mediaDevices.getUserMedia({
+        audio: Object.assign(
+            { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+            deviceId ? { deviceId: { exact: deviceId } } : {}),
+    });
+    disconnectSource();
+    audio.micStream = stream;
+    audio.sourceNode = audio.ctx.createMediaStreamSource(stream);
+    audio.sourceNode.connect(audio.comp);   // analysed only, never monitored: no feedback
+    setMonitor(false);
+    audio.active = true;
+    setMicStatus(true);
+}
+
+function startFile (file) {
+    ensureAudioGraph();
+    audio.ctx.resume();
+    const el = new Audio();
+    el.src = URL.createObjectURL(file);
+    el.loop = true;
+    disconnectSource();
+    audio.fileEl = el;
+    audio.sourceNode = audio.ctx.createMediaElementSource(el);
+    audio.sourceNode.connect(audio.comp);
+    setMonitor(true);                        // file sources are audible (Volume slider)
+    el.play();
+    audio.active = true;
+    setMicStatus(true);
+}
+
+/* Browser tab / system audio via screen capture. Needs a secure
+   context; the shared content must include an audio track. */
+async function startDisplay () {
+    ensureAudioGraph();
+    await audio.ctx.resume();
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const audioTrack = stream.getAudioTracks()[0];
+    if (!audioTrack) {
+        stream.getTracks().forEach(tr => tr.stop());
+        throw new Error('no-audio');
+    }
+    disconnectSource();
+    audio.micStream = stream;               // stopped together on disconnect
+    audio.sourceNode = audio.ctx.createMediaStreamSource(new MediaStream([audioTrack]));
+    audio.sourceNode.connect(audio.comp);
+    setMonitor(false);                      // the tab itself is already audible
+    audioTrack.addEventListener('ended', () => disconnectSource());   // user clicked "stop sharing"
+    audio.active = true;
+    setMicStatus(true);
+}
+
+/* MIDI: notes drive the bands directly, no FFT involved. GM drum
+   notes map to drum bands; melodic notes fall into the band that
+   contains their pitch. */
+const DRUM_MAP = {
+    35: 0, 36: 0,                           // kick
+    41: 1, 43: 1, 45: 1, 47: 1, 48: 1, 50: 1,   // toms → bass band
+    38: 2, 40: 2,                           // snare
+    42: 5, 44: 5, 46: 5,                    // hi-hats
+    49: 6, 51: 6, 52: 6, 55: 6, 57: 6,      // cymbals
+};
+function bandOfHz (hz) {
+    for (let i = 0; i < NUM_BANDS; i++)
+        if (hz >= bandCfg[i].lo && hz < bandCfg[i].hi) return i;
+    return hz < bandCfg[0].lo ? 0 : NUM_BANDS - 1;
+}
+function startMIDI (access, inputId) {
+    disconnectSource();
+    audio.midiAccess = access;
+    audio.midiActive = true;
+    audio.active = true;
+    access.inputs.forEach(inp => {
+        inp.onmidimessage = (inp.id === inputId) ? onMidiMessage : null;
+    });
+    setMicStatus(true);
+}
+function onMidiMessage (e) {
+    const status = e.data[0] & 0xf0;
+    const note = e.data[1], vel = e.data[2];
+    if (status === 0x90 && vel > 0) midiNoteOn(note, vel);
+}
+function midiNoteOn (note, vel) {
+    let band = DRUM_MAP[note];
+    if (band === undefined)
+        band = bandOfHz(440 * Math.pow(2, (note - 69) / 12));
+    const s = vel / 127;
+    audio.midiPending[band] = Math.max(audio.midiPending[band], s);
+}
+
+function binOf (hz) {
+    const nyquist = audio.ctx.sampleRate / 2;
+    return Math.max(0, Math.min(audio.analyser.frequencyBinCount - 1,
+        Math.round(hz / nyquist * audio.analyser.frequencyBinCount)));
+}
+
+function updateAudio (dt, now) {
+    audio.bands.forEach(b => { b.onset = false; });
+
+    /* MIDI path: note events set onsets directly; levels decay with
+       each band's release time. */
+    if (audio.midiActive) {
+        let sum = 0;
+        for (let i = 0; i < NUM_BANDS; i++) {
+            const b = audio.bands[i], cfg = bandCfg[i];
+            if (audio.midiPending[i] > 0 && cfg.on) {
+                b.onset = true;
+                b.strength = audio.midiPending[i];
+                b.lastOnset = now;
+                b.level = Math.min(1, Math.max(b.level, audio.midiPending[i]));
+            }
+            audio.midiPending[i] = 0;
+            b.level *= Math.exp(-dt * 1000 / (Math.max(50, cfg.release) * 2));
+            if (!cfg.on) b.level = 0;
+            sum += b.level;
+        }
+        audio.level += (sum / NUM_BANDS - audio.level) * (1 - Math.exp(-dt * 10));
+        return;
+    }
+
+    if (!audio.active || !audio.analyser) {
+        audio.bands.forEach(b => { b.level = Math.max(0, b.level - dt * 0.8); });
+        audio.level = Math.max(0, audio.level - dt * 0.8);
+        return;
+    }
+
+    audio.analyser.getByteFrequencyData(audio.freq);
+    let levelSum = 0;
+
+    for (let i = 0; i < NUM_BANDS; i++) {
+        const band = audio.bands[i];
+        const cfg = bandCfg[i];
+        if (!cfg.on) { band.level = Math.max(0, band.level - dt); continue; }
+
+        const lo = binOf(cfg.lo);
+        const hi = Math.max(lo + 1, binOf(cfg.hi));
+        let sum = 0;
+        for (let b = lo; b < hi; b++) sum += audio.freq[b];
+        const e = Math.min(1, (sum / (hi - lo) / 255) * cfg.gain * config.MIC_GAIN);
+
+        // envelope with per-band attack / release (ms)
+        const tc = Math.max(1, e > band.level ? cfg.attack : cfg.release);
+        const k = 1 - Math.exp(-dt * 1000 / tc);
+        band.level += (e - band.level) * k;
+
+        // onset: energy jumps above the recent average
+        const h = band.hist;
+        const avg = h.length ? h.reduce((a, v) => a + v, 0) / h.length : 0;
+        const effSens = Math.min(1, config.BEAT_SENS * cfg.sens * 2);
+        const mult = 1.7 - 0.55 * effSens;
+        if (e > 0.07 && e > avg * mult && e - avg > 0.03 && now - band.lastOnset > 0.1) {
+            band.onset = true;
+            band.strength = Math.min(1, (e - avg) * 3);
+            band.lastOnset = now;
+        }
+        h.push(e);
+        if (h.length > 12) h.shift();
+
+        levelSum += band.level * (i < 2 ? 1.6 : 1.0);
+    }
+    const lvl = levelSum / (NUM_BANDS + 1.2);
+    audio.level += (lvl - audio.level) * (1 - Math.exp(-dt * 10));
+}
+
+/* ================================================================
+   Modes (choreographed splats driven by the audio bands)
+   ================================================================ */
+let simTime = 0;
+
+const halton = (i, base) => {
+    let f = 1, r = 0;
+    while (i > 0) { f /= base; r += f * (i % base); i = Math.floor(i / base); }
+    return r;
+};
+
+function makeRigState () {
+    return {
+        dropIndex: 0,
+        ambientTimer: 0,
+        rainbowP: 0, rainbowPrev: null,
+        vortexAngle: 0, vortexHue: 0.62,
+        pulseList: [], pulseHue: 0.0,
+        smokeT: 0,
+        nebulaP: 0,
+        tideP: 0,
+        randMode: null, randUntil: 0,
+    };
+}
+let rig = makeRigState();
+
+function kickStrength () {
+    let s = 0;
+    if (audio.bands[0].onset) s = Math.max(s, audio.bands[0].strength);
+    if (audio.bands[1].onset) s = Math.max(s, audio.bands[1].strength);
+    return s;
+}
+
+const RIGS = {
+    /* Soft pale smoke rising from below; kicks punch bright bursts. */
+    SMOKE: {
+        config: { CURL: 25, DENSITY_DISSIPATION: 1.1, VELOCITY_DISSIPATION: 0.2, SPLAT_RADIUS: 0.3 },
+        update (dt, t) {
+            rig.smokeT += dt;
+            const lvl = audio.level;
+            const hue = 0.55 + 0.12 * Math.sin(t * 0.05);
+            const ex = 0.5 + 0.28 * Math.sin(rig.smokeT * 0.4) * Math.cos(rig.smokeT * 0.17);
+            const lift = 260 + lvl * 1100;
+            const c = HSVtoRGB(hue, 0.14, 0.05 + lvl * 0.1);
+            splat(ex, 0.04, (Math.random() - 0.5) * 160, lift * (0.7 + 0.3 * Math.sin(t * 0.9)), c, 1.2);
+            splat(1 - ex, 0.04, (Math.random() - 0.5) * 160, lift * (0.6 + 0.4 * Math.cos(t * 0.7)), scaleColor(c, 0.7), 1.0);
+
+            const s = kickStrength();
+            if (s > 0) {
+                const bright = HSVtoRGB(hue + 0.08, 0.25, 0.5 + s * 0.5);
+                splat(ex, 0.06, (Math.random() - 0.5) * 400, 900 + 1500 * s, bright, 2.2);
+                for (let k = 0; k < 4; k++)
+                    splat(ex + (Math.random() - 0.5) * 0.1, 0.08,
+                          (Math.random() - 0.5) * 900, 300 + Math.random() * 700,
+                          scaleColor(bright, 0.4), 0.8);
+            }
+        },
+    },
+
+    /* Ink drops on a dark pond — onsets drop ink, pressure spreads it. */
+    INK: {
+        config: { CURL: 8, DENSITY_DISSIPATION: 0.12, VELOCITY_DISSIPATION: 0.55, SPLAT_RADIUS: 0.4 },
+        update (dt) {
+            const palette = [0.0, 0.6, 0.13, 0.78, 0.35];
+            let anyOnset = false, strongest = 0, band = 0;
+            for (let i = 0; i < NUM_BANDS; i++) {
+                if (audio.bands[i].onset) {
+                    anyOnset = true;
+                    if (audio.bands[i].strength > strongest) { strongest = audio.bands[i].strength; band = i; }
+                }
+            }
+            if (anyOnset) {
+                const i = rig.dropIndex++;
+                const x = 0.15 + 0.7 * halton(i + 1, 2);
+                const y = 0.15 + 0.7 * halton(i + 1, 3);
+                const hue = palette[(band + i) % palette.length];
+                const c = HSVtoRGB(hue, 0.85, 0.35 + strongest * 0.55);
+                splat(x, y, (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, c, 1.6 + strongest);
+                // a gentle stir around the drop
+                const a = Math.random() * Math.PI * 2;
+                splat(x + Math.cos(a) * 0.05, y + Math.sin(a) * 0.05,
+                      -Math.sin(a) * 260, Math.cos(a) * 260, scaleColor(c, 0.4), 0.7);
+            }
+            rig.ambientTimer -= dt;
+            if (rig.ambientTimer <= 0) {   // ambient drops through short pauses (sleep gate stops them after SLEEP_DELAY)
+                rig.ambientTimer = 1.4 + Math.random();
+                const i = rig.dropIndex++;
+                const hue = palette[i % palette.length];
+                splat(0.2 + 0.6 * halton(i + 1, 2), 0.2 + 0.6 * halton(i + 1, 3),
+                      0, 0, HSVtoRGB(hue, 0.8, 0.22), 1.2);
+            }
+        },
+    },
+
+    /* A hue-cycling emitter on a Lissajous path; speed follows the music. */
+    RAINBOW: {
+        config: { CURL: 20, DENSITY_DISSIPATION: 0.75, VELOCITY_DISSIPATION: 0.25, SPLAT_RADIUS: 0.22 },
+        update (dt, t) {
+            const lvl = audio.level;
+            rig.rainbowP += dt * (0.5 + lvl * 1.6);
+            const p = rig.rainbowP;
+            const x = 0.5 + 0.36 * Math.sin(p * 1.3 + 1.0);
+            const y = 0.5 + 0.30 * Math.sin(p * 2.1);
+            let dx = 0, dy = 0;
+            if (rig.rainbowPrev) {
+                dx = (x - rig.rainbowPrev.x) / Math.max(dt, 0.001) * 0.9;
+                dy = (y - rig.rainbowPrev.y) / Math.max(dt, 0.001) * 0.9;
+            }
+            rig.rainbowPrev = { x, y };
+            const hue = (p * 0.3) % 1;
+            const c = HSVtoRGB(hue, 1.0, 0.35 + lvl * 0.6);
+            splat(x, y, dx, dy, c, 0.8);
+
+            const s = kickStrength();
+            if (s > 0) {
+                for (let k = 0; k < 6; k++) {
+                    const a = (k / 6) * Math.PI * 2;
+                    splat(x, y, Math.cos(a) * (500 + 800 * s), Math.sin(a) * (500 + 800 * s),
+                          HSVtoRGB(hue + k * 0.06, 1.0, 0.5 + s * 0.4), 0.6);
+                }
+            }
+        },
+    },
+
+    /* A slow whirlpool that spins up with the music; kicks fling ink outwards. */
+    VORTEX: {
+        config: { CURL: 40, DENSITY_DISSIPATION: 0.9, VELOCITY_DISSIPATION: 0.15, SPLAT_RADIUS: 0.2 },
+        update (dt, t) {
+            const lvl = audio.level;
+            rig.vortexAngle += dt * (0.6 + lvl * 4.0);
+            rig.vortexHue = (rig.vortexHue + dt * 0.03) % 1;
+            const cx = 0.5, cy = 0.5;
+            const radii = [0.13, 0.23, 0.33];
+            for (let ri = 0; ri < radii.length; ri++) {
+                const r = radii[ri];
+                const force = 90 + lvl * 520;
+                for (let k = 0; k < 6; k++) {
+                    const a = rig.vortexAngle * (1 + ri * 0.35) + (k / 6) * Math.PI * 2;
+                    const px = cx + Math.cos(a) * r;
+                    const py = cy + Math.sin(a) * r * 0.85;
+                    const c = HSVtoRGB(rig.vortexHue + ri * 0.09, 0.9, 0.05 + lvl * 0.22);
+                    splat(px, py, -Math.sin(a) * force, Math.cos(a) * force, c, 0.7);
+                }
+            }
+            const s = kickStrength();
+            if (s > 0) {
+                for (let k = 0; k < 12; k++) {
+                    const a = (k / 12) * Math.PI * 2 + rig.vortexAngle;
+                    splat(cx, cy, Math.cos(a) * (700 + 1000 * s), Math.sin(a) * (700 + 1000 * s),
+                          HSVtoRGB(rig.vortexHue + 0.15, 0.8, 0.4 + s * 0.5), 0.9);
+                }
+            }
+        },
+    },
+
+    /* Expanding rings on every kick, plus a breathing radial throb. */
+    PULSE: {
+        config: { CURL: 12, DENSITY_DISSIPATION: 1.5, VELOCITY_DISSIPATION: 0.3, SPLAT_RADIUS: 0.16 },
+        update (dt, t) {
+            const lvl = audio.level;
+            rig.pulseHue = (rig.pulseHue + dt * 0.06) % 1;
+
+            const s = kickStrength();
+            if (s > 0)
+                rig.pulseList.push({ r: 0.03, a: 0.8 + s * 0.6, hue: (rig.pulseHue + Math.random() * 0.12) % 1 });
+            if (rig.pulseList.length > 10) rig.pulseList.shift();
+
+            for (let i = rig.pulseList.length - 1; i >= 0; i--) {
+                const p = rig.pulseList[i];
+                const points = 18;
+                for (let k = 0; k < points; k++) {
+                    const a = (k / points) * Math.PI * 2;
+                    const px = 0.5 + Math.cos(a) * p.r;
+                    const py = 0.5 + Math.sin(a) * p.r * 0.9;
+                    const c = HSVtoRGB(p.hue, 0.9, p.a * (0.25 + lvl * 0.4));
+                    splat(px, py, Math.cos(a) * 180 * p.a, Math.sin(a) * 180 * p.a, c, 0.55);
+                }
+                p.r += dt * (0.4 + p.a * 0.4);
+                p.a *= Math.exp(-2.1 * dt);
+                if (p.a < 0.03 || p.r > 0.75) rig.pulseList.splice(i, 1);
+            }
+
+            // breathing throb with the overall level
+            if (lvl > 0.02) {
+                for (let k = 0; k < 8; k++) {
+                    const a = (k / 8) * Math.PI * 2 + t * 0.2;
+                    splat(0.5 + Math.cos(a) * 0.06, 0.5 + Math.sin(a) * 0.06,
+                          Math.cos(a) * lvl * 300, Math.sin(a) * lvl * 300,
+                          HSVtoRGB(rig.pulseHue + 0.4, 0.7, lvl * 0.12), 0.8);
+                }
+            }
+        },
+    },
+
+    /* Drifting gas clouds tinted by the band colors; onsets make a
+       cloud flare up. */
+    NEBULA: {
+        config: { CURL: 15, DENSITY_DISSIPATION: 0.55, VELOCITY_DISSIPATION: 0.35, SPLAT_RADIUS: 0.5 },
+        update (dt, t) {
+            const lvl = audio.level;
+            rig.nebulaP += dt;
+            const p = rig.nebulaP;
+            for (let k = 0; k < 3; k++) {
+                const ph = p * (0.11 + k * 0.037) + k * 2.1;
+                const x = 0.5 + 0.33 * Math.sin(ph * 1.3 + k);
+                const y = 0.5 + 0.28 * Math.sin(ph * 0.9 + k * 1.9);
+                const bi = (k * 2 + Math.floor(p * 0.05)) % NUM_BANDS;
+                splat(x, y, Math.cos(ph) * 90, Math.sin(ph * 1.2) * 70,
+                      bandTint(bi, 0.55, 0.05 + lvl * 0.14), 2.6);
+            }
+            for (let i = 0; i < NUM_BANDS; i++) {
+                if (audio.bands[i].onset) {
+                    splat(0.2 + 0.6 * Math.random(), 0.25 + 0.5 * Math.random(), 0, 0,
+                          bandTint(i, 0.7, 0.3 + audio.bands[i].strength * 0.5), 3.2);
+                }
+            }
+        },
+    },
+
+    /* A rolling wave across the screen; wave height follows the level,
+       kicks throw spray off the crest. */
+    TIDE: {
+        config: { CURL: 22, DENSITY_DISSIPATION: 0.9, VELOCITY_DISSIPATION: 0.25, SPLAT_RADIUS: 0.25 },
+        update (dt, t) {
+            const lvl = audio.level;
+            rig.tideP += dt * (0.6 + lvl * 2.2);
+            const amp = 0.1 + lvl * 0.3;
+            const n = 14;
+            for (let k = 0; k <= n; k++) {
+                const fx = k / n;
+                const x = 0.04 + fx * 0.92;
+                const y = 0.5 + Math.sin(fx * 9.42 - rig.tideP * 2.2) * amp
+                              + Math.sin(fx * 19.5 + rig.tideP * 1.3) * amp * 0.35;
+                const bi = Math.min(NUM_BANDS - 1, Math.floor(fx * NUM_BANDS));
+                splat(x, y, 0, Math.cos(fx * 9.42 - rig.tideP * 2.2) * 320 * (0.4 + lvl),
+                      bandTint(bi, 0.7, 0.1 + lvl * 0.3), 0.6);
+            }
+            const s = kickStrength();
+            if (s > 0) {
+                for (let k = 0; k < 8; k++) {
+                    splat(0.1 + Math.random() * 0.8, 0.5 + amp * 0.8,
+                          (Math.random() - 0.5) * 300, 500 + Math.random() * 700 * s,
+                          HSVtoRGB(0.55, 0.25, 0.4 + s * 0.4), 0.5);
+                }
+            }
+        },
+    },
+};
+
+/* ================================================================
+   Band voices — per-band effects, each with independent state.
+   Assigned to bands via the routing table (`assignments`).
+   ================================================================ */
+
+/* Lane helpers: band i is confined to its horizontal lane — emission is
+   clamped to the lane, and the dye is stamped with its home lane so the
+   confinement pass in step() fades whatever drifts more than LANE_LEASH
+   lanes away. In MIX mode `freeEmit` lifts the confinement: every band's
+   effect plays across the full screen and the dye is tagged free (1.0). */
+let freeEmit = false;
+function laneRect (bandIdx) {
+    if (freeEmit) return { y0: 0, h: 1 };
+    const n = Math.max(1, Math.min(8, Math.round(config.LANE_COUNT)));
+    const lane = Math.min(n - 1, Math.floor(bandIdx / NUM_BANDS * n));
+    return { y0: lane / n, h: 1 / n };
+}
+function emit (bandIdx, x, yRel, dx, dy, color, radius) {
+    const r = laneRect(bandIdx);
+    const cx = Math.min(0.97, Math.max(0.03, x));
+    const cy = r.y0 + r.h * Math.min(0.92, Math.max(0.08, yRel));
+    splat(cx, cy, dx, dy, color, radius, freeEmit ? 1.0 : r.y0 + r.h * 0.5);
+}
+
+const EFFECTS = {
+    /* Radial velocity burst that shoves the fluid outwards. */
+    Shockwave: {
+        params: [
+            { key: 'force', label: 'Force', min: 200, max: 2000, step: 50, def: 900 },
+            { key: 'rays', label: 'Rays', min: 6, max: 24, step: 1, def: 14 },
+            { key: 'core', label: 'Core size', min: 0.5, max: 4, step: 0.1, def: 2.2 },
+        ],
+        create (i, p) {
+            return {
+                trigger (s) {
+                    const x = 0.3 + Math.random() * 0.4;
+                    const rays = Math.round(p('rays'));
+                    const f = p('force');
+                    for (let k = 0; k < rays; k++) {
+                        const a = (k / rays) * Math.PI * 2;
+                        emit(i, x, 0.5, Math.cos(a) * f * (0.7 + s), Math.sin(a) * f * (0.7 + s),
+                             bandTint(i, 0.8, 0.3 + s * 0.5), 0.7);
+                    }
+                    emit(i, x, 0.5, 0, 0, bandTint(i, 0.4, 0.7 + s * 0.3), p('core'));
+                },
+                update (dt, band, t) {
+                    if (band.level > 0.03)
+                        emit(i, 0.5 + 0.3 * Math.sin(t * 0.5 + i), 0.35,
+                             0, 80 * band.level, bandTint(i, 0.7, band.level * 0.12), 1.3);
+                },
+            };
+        },
+    },
+
+    /* A jagged bolt that flickers for a few frames. */
+    Lightning: {
+        params: [
+            { key: 'life', label: 'Life', min: 0.3, max: 2.5, step: 0.1, def: 1 },
+            { key: 'jitter', label: 'Jitter', min: 0, max: 0.6, step: 0.02, def: 0.25 },
+            { key: 'width', label: 'Width', min: 0.1, max: 0.8, step: 0.02, def: 0.28 },
+        ],
+        create (i, p) {
+            let bolt = null;
+            return {
+                trigger (s) {
+                    const x0 = 0.08 + Math.random() * 0.2, y0 = 0.15 + Math.random() * 0.7;
+                    const x1 = 0.72 + Math.random() * 0.2, y1 = 0.15 + Math.random() * 0.7;
+                    const jit = p('jitter');
+                    const pts = [[x0, y0]];
+                    const segs = 9;
+                    for (let k = 1; k <= segs; k++) {
+                        const f = k / segs;
+                        pts.push([x0 + (x1 - x0) * f + (k < segs ? (Math.random() - 0.5) * jit * 0.35 : 0),
+                                  y0 + (y1 - y0) * f + (k < segs ? (Math.random() - 0.5) * jit : 0)]);
+                    }
+                    bolt = { pts, life: (0.6 + s * 0.6) * p('life') };
+                },
+                update (dt) {
+                    if (!bolt) return;
+                    bolt.life *= Math.exp(-7 * dt);
+                    if (bolt.life < 0.04) { bolt = null; return; }
+                    for (let k = 0; k < bolt.pts.length - 1; k++) {
+                        const a = bolt.pts[k], b = bolt.pts[k + 1];
+                        emit(i, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2,
+                             (b[0] - a[0]) * 2200, (b[1] - a[1]) * 2200,
+                             bandTint(i, 0.35, Math.min(1, bolt.life)), p('width'));
+                    }
+                },
+            };
+        },
+    },
+
+    /* Rockets that rise and burst into gravity-bound sparks. */
+    Firework: {
+        params: [
+            { key: 'sparks', label: 'Sparks', min: 8, max: 48, step: 1, def: 26 },
+            { key: 'gravity', label: 'Gravity', min: 0.2, max: 3, step: 0.05, def: 1.1 },
+            { key: 'speed', label: 'Speed', min: 0.6, max: 2.5, step: 0.05, def: 1.3 },
+        ],
+        create (i, p) {
+            let rockets = [], parts = [];
+            return {
+                trigger (s) {
+                    rockets.push({ x: 0.2 + Math.random() * 0.6, y: 0.06,
+                                   vy: (1.1 + Math.random() * 0.4 + s * 0.3) * p('speed') / 1.3, s });
+                },
+                update (dt) {
+                    const g = p('gravity');
+                    for (let r = rockets.length - 1; r >= 0; r--) {
+                        const rk = rockets[r];
+                        rk.y += rk.vy * dt;
+                        rk.vy -= g * 1.45 * dt;
+                        emit(i, rk.x, rk.y, 0, 150, bandTint(i, 0.6, 0.35), 0.3);
+                        if (rk.vy <= 0.15 || rk.y > 0.9) {
+                            rockets.splice(r, 1);
+                            const n = Math.round(p('sparks') * (0.7 + rk.s * 0.6));
+                            const h2 = Math.random() * 0.12;
+                            for (let k = 0; k < n; k++) {
+                                const a = (k / n) * Math.PI * 2 + Math.random() * 0.2;
+                                const sp = 0.5 + Math.random() * 0.5 + rk.s * 0.4;
+                                parts.push({ x: rk.x, y: rk.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+                                             life: 1, hoff: h2 });
+                            }
+                        }
+                    }
+                    for (let p2 = parts.length - 1; p2 >= 0; p2--) {
+                        const pt = parts[p2];
+                        pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+                        pt.vy -= g * dt;
+                        pt.vx *= Math.exp(-0.9 * dt); pt.vy *= Math.exp(-0.4 * dt);
+                        pt.life *= Math.exp(-1.1 * dt);
+                        if (pt.life < 0.04 || pt.y < 0.03) { parts.splice(p2, 1); continue; }
+                        emit(i, pt.x, pt.y, pt.vx * 500, pt.vy * 500,
+                             bandTint(i, 0.85, pt.life * 0.55, pt.hoff), 0.3);
+                    }
+                    if (parts.length > 200) parts.splice(0, parts.length - 200);
+                },
+            };
+        },
+    },
+
+    /* Streaks falling from the lane top, density follows the level. */
+    Rain: {
+        params: [
+            { key: 'density', label: 'Density', min: 2, max: 60, step: 1, def: 26 },
+            { key: 'speed', label: 'Fall speed', min: 200, max: 1200, step: 20, def: 600 },
+            { key: 'size', label: 'Size', min: 0.1, max: 0.8, step: 0.02, def: 0.28 },
+        ],
+        create (i, p) {
+            let acc = 0;
+            return {
+                trigger (s) {
+                    for (let k = 0; k < 12; k++)
+                        emit(i, Math.random(), 0.95, (Math.random() - 0.5) * 120, -(p('speed') + Math.random() * p('speed') * 0.8),
+                             bandTint(i, 0.5, 0.3 + s * 0.4), p('size'));
+                },
+                update (dt, band) {
+                    acc += dt * (1.5 + band.level * p('density'));
+                    while (acc >= 1) {
+                        acc -= 1;
+                        emit(i, Math.random(), 0.95, (Math.random() - 0.5) * 60, -(p('speed') * 0.6 + band.level * p('speed')),
+                             bandTint(i, 0.45, 0.12 + band.level * 0.3), p('size'));
+                    }
+                },
+            };
+        },
+    },
+
+    /* A glowing orb on an elliptical orbit; onsets give it a kick. */
+    Orb: {
+        params: [
+            { key: 'radius', label: 'Radius', min: 0.1, max: 0.48, step: 0.01, def: 0.36 },
+            { key: 'speed', label: 'Speed', min: 0.2, max: 3, step: 0.05, def: 1 },
+            { key: 'bright', label: 'Brightness', min: 0.2, max: 2, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let ang = Math.random() * Math.PI * 2, boost = 0, flash = 0;
+            return {
+                trigger (s) { boost += 5 * s; flash = Math.min(1, flash + s); },
+                update (dt, band) {
+                    boost *= Math.exp(-1.8 * dt); flash *= Math.exp(-4 * dt);
+                    ang += dt * (0.9 + band.level * 5 + boost) * p('speed');
+                    const sp = (260 + band.level * 800 + boost * 260) * p('speed');
+                    const r = p('radius');
+                    emit(i, 0.5 + Math.cos(ang) * r, 0.5 + Math.sin(ang) * r * 0.83,
+                         -Math.sin(ang) * sp, Math.cos(ang) * sp,
+                         bandTint(i, 0.85, Math.min(1, (0.2 + band.level * 0.45 + flash * 0.4) * p('bright'))), 0.55);
+                },
+            };
+        },
+    },
+
+    /* A vertical column of light, height follows the level. */
+    Pillar: {
+        params: [
+            { key: 'height', label: 'Height', min: 0.3, max: 1.5, step: 0.05, def: 1 },
+            { key: 'width', label: 'Width', min: 0.15, max: 1.2, step: 0.05, def: 0.5 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let flash = 0;
+            return {
+                trigger (s) { flash = Math.min(1.4, flash + s); },
+                update (dt, band) {
+                    flash *= Math.exp(-3.5 * dt);
+                    const h = Math.min(0.88, (0.08 + band.level * 0.8 + flash * 0.25) * p('height'));
+                    const steps = 6;
+                    for (let k = 0; k < steps; k++) {
+                        const f = k / steps;
+                        emit(i, 0.5 + (Math.random() - 0.5) * 0.015, 0.08 + h * f,
+                             0, 90 + band.level * 320,
+                             bandTint(i, 0.75, Math.min(1, (0.1 + band.level * 0.35 + flash * 0.35) * (1 - f * 0.55) * p('glow'))),
+                             p('width') + flash * 0.25);
+                    }
+                },
+            };
+        },
+    },
+
+    /* A wandering trail on a Lissajous path inside the lane. */
+    Comet: {
+        params: [
+            { key: 'speed', label: 'Speed', min: 0.2, max: 3, step: 0.05, def: 1 },
+            { key: 'scale', label: 'Scale', min: 0.4, max: 1.4, step: 0.05, def: 1 },
+            { key: 'bright', label: 'Brightness', min: 0.2, max: 2, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let ph = Math.random() * 10, hueShift = 0, lx = 0.5, ly = 0.5;
+            return {
+                trigger (s) {
+                    hueShift = (hueShift + 0.18) % 1;
+                    for (let k = 0; k < 5; k++) {
+                        const a = Math.random() * Math.PI * 2;
+                        emit(i, lx, ly, Math.cos(a) * 500 * s, Math.sin(a) * 500 * s,
+                             bandTint(i, 0.9, 0.5, hueShift), 0.5);
+                    }
+                },
+                update (dt, band) {
+                    ph += dt * (0.7 + band.level * 2.2) * p('speed');
+                    const sc = p('scale');
+                    lx = 0.5 + 0.4 * sc * Math.sin(ph * 1.1 + i);
+                    ly = 0.5 + 0.32 * sc * Math.sin(ph * 1.9);
+                    emit(i, lx, ly,
+                         Math.cos(ph * 1.1 + i) * 300 * (0.5 + band.level),
+                         Math.cos(ph * 1.9) * 260 * (0.5 + band.level),
+                         bandTint(i, 0.9, Math.min(1, (0.18 + band.level * 0.45) * p('bright')), hueShift), 0.5);
+                },
+            };
+        },
+    },
+
+    /* Heavy ink that sinks under gravity and splashes at the bottom. */
+    InkDrop: {
+        params: [
+            { key: 'size', label: 'Size', min: 0.3, max: 2.5, step: 0.05, def: 1 },
+            { key: 'gravity', label: 'Gravity', min: 0.5, max: 5, step: 0.1, def: 2 },
+            { key: 'splash', label: 'Splash', min: 200, max: 1500, step: 20, def: 700 },
+        ],
+        create (i, p) {
+            let drops = [];
+            return {
+                trigger (s) {
+                    drops.push({ x: 0.12 + Math.random() * 0.76, y: 0.92, vy: 0, size: (1 + s * 0.8) * p('size') });
+                    if (drops.length > 12) drops.shift();
+                },
+                update (dt) {
+                    for (let d = drops.length - 1; d >= 0; d--) {
+                        const dr = drops[d];
+                        dr.vy -= p('gravity') * dt;
+                        dr.y += dr.vy * dt;
+                        if (dr.y <= 0.12) {
+                            for (let k = 0; k < 6; k++)
+                                emit(i, dr.x + (Math.random() - 0.5) * 0.06, 0.1,
+                                     (Math.random() - 0.5) * p('splash'), Math.random() * p('splash') * 0.37,
+                                     bandTint(i, 0.85, 0.4), 0.6);
+                            drops.splice(d, 1);
+                            continue;
+                        }
+                        emit(i, dr.x, dr.y, 0, dr.vy * 500, bandTint(i, 0.85, 0.42), dr.size * 0.55);
+                    }
+                },
+            };
+        },
+    },
+
+    /* Expanding sonar rings — every onset is a ripple. */
+    Pulse: {
+        params: [
+            { key: 'growth', label: 'Growth', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+            { key: 'thick', label: 'Thickness', min: 0.2, max: 2, step: 0.05, def: 0.8 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let rings = [];
+            return {
+                trigger (s) {
+                    rings.push({ r: 0.02, a: 0.75 + s * 0.25, w: 1 + s * 0.5 });
+                    if (rings.length > 5) rings.shift();
+                },
+                update (dt, band) {
+                    for (let k = rings.length - 1; k >= 0; k--) {
+                        const rg = rings[k];
+                        const grow = (0.08 + 0.22 * p('growth')) * rg.w;
+                        rg.r += dt * grow;
+                        rg.a *= Math.exp(-1.5 * dt);
+                        if (rg.r > 0.34 || rg.a < 0.04) { rings.splice(k, 1); continue; }
+                        const ry = Math.min(0.85, rg.r * 1.9);
+                        const n = Math.min(30, 10 + Math.round(rg.r * 55));
+                        const bright = Math.min(1, rg.a * (0.65 + band.level * 0.35) * p('glow'));
+                        const push = 140 + band.level * 240;
+                        for (let q = 0; q < n; q++) {
+                            const a = (q / n) * Math.PI * 2;
+                            emit(i, 0.5 + Math.cos(a) * rg.r, 0.5 + Math.sin(a) * ry,
+                                 Math.cos(a) * push, Math.sin(a) * push * 0.4,
+                                 bandTint(i, 0.7, bright), p('thick') * (0.7 + rg.r * 2.2));
+                        }
+                    }
+                },
+            };
+        },
+    },
+
+    /* A persistent spinning vortex; onsets whip it faster. */
+    Vortex: {
+        params: [
+            { key: 'spin', label: 'Spin', min: 0.2, max: 3, step: 0.05, def: 1 },
+            { key: 'arms', label: 'Arms', min: 1, max: 5, step: 1, def: 2 },
+            { key: 'pull', label: 'Pull', min: 0, max: 2, step: 0.05, def: 0.8 },
+        ],
+        create (i, p) {
+            let ang = Math.random() * Math.PI * 2, boost = 0;
+            return {
+                trigger (s) { boost = Math.min(3, boost + 2 * s); },
+                update (dt, band) {
+                    boost *= Math.exp(-2.2 * dt);
+                    const w = (1.4 + band.level * 6 + boost * 4) * p('spin');
+                    ang += dt * w;
+                    const arms = Math.round(p('arms'));
+                    const v = Math.min(1, 0.08 + band.level * 0.42 + boost * 0.22);
+                    const f0 = 240 + band.level * 420 + boost * 260;
+                    const pull = 130 * p('pull');
+                    for (let a = 0; a < arms; a++) {
+                        for (let k = 0; k < 4; k++) {
+                            const f = (k + 1) / 4;
+                            const th = ang + (a / arms) * Math.PI * 2 + f * 2.4;
+                            const rx = 0.05 + f * 0.26;
+                            const ry = Math.min(0.8, rx * 1.6);
+                            emit(i, 0.5 + Math.cos(th) * rx, 0.5 + Math.sin(th) * ry,
+                                 -Math.sin(th) * f0 - Math.cos(th) * pull,
+                                 Math.cos(th) * f0 - Math.sin(th) * pull,
+                                 bandTint(i, 0.8, v * (1 - f * 0.45)), 0.55);
+                        }
+                    }
+                },
+            };
+        },
+    },
+
+    /* Wobbling bubbles that rise and pop at the lane top. */
+    Bubble: {
+        params: [
+            { key: 'density', label: 'Density', min: 1, max: 30, step: 1, def: 9 },
+            { key: 'rise', label: 'Rise speed', min: 0.1, max: 1.5, step: 0.05, def: 0.5 },
+            { key: 'size', label: 'Size', min: 0.2, max: 1.5, step: 0.05, def: 0.7 },
+        ],
+        create (i, p) {
+            let bubbles = [], acc = 0;
+            const spawn = s => bubbles.push({
+                x: 0.1 + Math.random() * 0.8, y: 0.06,
+                r: (0.5 + Math.random() * 0.5) * p('size'),
+                wob: Math.random() * Math.PI * 2, sp: 0.7 + Math.random() * 0.6 + s * 0.4,
+            });
+            return {
+                trigger (s) {
+                    const n = 2 + Math.round(s * 4);
+                    for (let k = 0; k < n; k++) spawn(s);
+                    if (bubbles.length > 90) bubbles.splice(0, bubbles.length - 90);
+                },
+                update (dt, band) {
+                    acc += dt * (0.6 + band.level * p('density'));
+                    while (acc >= 1) { acc -= 1; spawn(0); }
+                    for (let b = bubbles.length - 1; b >= 0; b--) {
+                        const bb = bubbles[b];
+                        bb.y += p('rise') * bb.sp * dt;
+                        bb.wob += dt * (4 + bb.sp * 2);
+                        if (bb.y >= 0.9) {
+                            for (let k = 0; k < 3; k++)
+                                emit(i, bb.x + (Math.random() - 0.5) * 0.02, 0.9,
+                                     (Math.random() - 0.5) * 160, Math.random() * 60,
+                                     bandTint(i, 0.5, 0.45), 0.35);
+                            bubbles.splice(b, 1);
+                            continue;
+                        }
+                        emit(i, bb.x + Math.sin(bb.wob) * 0.015, bb.y,
+                             Math.cos(bb.wob) * 30, 50 * bb.sp,
+                             bandTint(i, 0.5, 0.28 + band.level * 0.4), bb.r * 0.65);
+                    }
+                },
+            };
+        },
+    },
+
+    /* Slow aurora curtains waving across the lane; onsets send a
+       bright sweep along the curtain. */
+    Aurora: {
+        params: [
+            { key: 'waves', label: 'Waves', min: 0.5, max: 4, step: 0.1, def: 1.6 },
+            { key: 'height', label: 'Height', min: 0.3, max: 1.5, step: 0.05, def: 1 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let ph = Math.random() * 10, sweep = -1;
+            return {
+                trigger () { if (sweep < 0) sweep = 0; },
+                update (dt, band) {
+                    ph += dt * (0.5 + band.level * 1.6);
+                    if (sweep >= 0) { sweep += dt * 1.2; if (sweep > 1.3) sweep = -1; }
+                    const cols = 8;
+                    for (let k = 0; k <= cols; k++) {
+                        const fx = k / cols;
+                        const x = 0.06 + fx * 0.88;
+                        const wave = 0.5 + 0.5 * Math.sin(ph * p('waves') + k * 0.9)
+                                   + 0.25 * Math.sin(ph * 0.7 + k * 1.7);
+                        const h = Math.min(0.8, (0.12 + wave * 0.45) * p('height'));
+                        let v = 0.07 + band.level * 0.35;
+                        if (sweep >= 0) v += Math.max(0, 1 - Math.abs(fx - (sweep - 0.15)) * 5) * 0.5;
+                        emit(i, x, 0.12 + h * 0.5, 0, 70 + band.level * 220,
+                             bandTint(i, 0.6, Math.min(1, v * p('glow'))), 1.1);
+                        emit(i, x, 0.12 + h, 0, 45,
+                             bandTint(i, 0.5, Math.min(1, v * 0.55 * p('glow'))), 0.8);
+                    }
+                },
+            };
+        },
+    },
+
+    /* A rotating radar beam sweeping the lane with a fading tail;
+       onsets flash the whole dial. */
+    Radar: {
+        params: [
+            { key: 'spin', label: 'Spin', min: 0.2, max: 3, step: 0.05, def: 1 },
+            { key: 'width', label: 'Width', min: 0.15, max: 1.2, step: 0.05, def: 0.5 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let ang = Math.random() * Math.PI * 2, flash = 0;
+            return {
+                trigger (s) { flash = Math.min(1.4, flash + s); },
+                update (dt, band) {
+                    flash *= Math.exp(-3 * dt);
+                    ang += dt * (0.8 + band.level * 3.2) * p('spin');
+                    const v0 = (0.1 + band.level * 0.5 + flash * 0.4) * p('glow');
+                    const steps = 5;
+                    for (let k = 0; k < steps; k++) {
+                        const f = (k + 1) / steps;
+                        const r = f * 0.42;
+                        for (let ts = 0; ts < 3; ts++) {   // beam + decaying tail
+                            const a = ang - ts * 0.22;
+                            const fade = ts === 0 ? 1 : (ts === 1 ? 0.35 : 0.15);
+                            emit(i, 0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r * 0.8,
+                                 -Math.sin(a) * 90 * f, Math.cos(a) * 90 * f * 0.8,
+                                 bandTint(i, 0.65, Math.min(1, v0 * fade * (1 - f * 0.35))),
+                                 p('width') * (0.6 + f * 0.5));
+                        }
+                    }
+                    if (flash > 0.05)
+                        for (let k = 0; k < 10; k++) {
+                            const a = (k / 10) * Math.PI * 2;
+                            emit(i, 0.5 + Math.cos(a) * 0.4, 0.5 + Math.sin(a) * 0.32,
+                                 Math.cos(a) * 200 * flash, Math.sin(a) * 160 * flash,
+                                 bandTint(i, 0.6, Math.min(1, flash * 0.5)), 0.5);
+                        }
+                },
+            };
+        },
+    },
+
+    /* A grid of pulsing dots — a geometric counterpoint to the organic
+       effects. A brightness wave rolls through; onsets flash the grid. */
+    Lattice: {
+        params: [
+            { key: 'cols', label: 'Columns', min: 4, max: 12, step: 1, def: 9 },
+            { key: 'wave', label: 'Wave speed', min: 0.2, max: 4, step: 0.1, def: 1.4 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (i, p) {
+            let ph = Math.random() * 10, flash = 0;
+            return {
+                trigger (s) { flash = Math.min(1.5, flash + s); },
+                update (dt, band) {
+                    ph += dt * p('wave') * (1 + band.level * 2.2);
+                    flash *= Math.exp(-3 * dt);
+                    const cols = Math.round(p('cols'));
+                    for (let cx = 0; cx < cols; cx++) {
+                        for (let cy = 0; cy < 3; cy++) {
+                            const fx = (cx + 0.5) / cols;
+                            const fy = 0.25 + cy * 0.25;
+                            const w = 0.5 + 0.5 * Math.sin(ph * 2 + cx * 0.8 + cy * 1.3);
+                            const v = (0.04 + band.level * 0.4 * w + flash * 0.45 * w) * p('glow');
+                            emit(i, 0.06 + fx * 0.88, fy, 0, 25 * w,
+                                 bandTint(i, 0.75, Math.min(1, v)), 0.28 + 0.3 * w + flash * 0.2);
+                        }
+                    }
+                },
+            };
+        },
+    },
+};
+
+/* Routing table: which effect each band drives (percussion-driven default:
+   kick → Pulse rings, snare → Vortex). */
+let assignments = ['Pulse', 'Orb', 'Vortex', 'Comet', 'Pillar', 'Rain', 'Firework'];
+
+/* Live per-band effect parameters — mutated by the panel sliders and
+   read by the voices every frame, so tuning is instant. */
+function defaultParams (effectName) {
+    const out = {};
+    (EFFECTS[effectName].params || []).forEach(d => { out[d.key] = d.def; });
+    return out;
+}
+let liveParams = BANDS.map((_, i) => defaultParams(assignments[i]));
+
+function makeParamGetter (i) {
+    return key => {
+        const lp = liveParams[i];
+        return (lp && typeof lp[key] === 'number') ? lp[key] : 1;
+    };
+}
+
+let voices = [];
+function rebuildVoices () {
+    voices = BANDS.map((b, i) => {
+        const name = EFFECTS[assignments[i]] ? assignments[i] : 'Orb';
+        if (!liveParams[i]) liveParams[i] = defaultParams(name);
+        return EFFECTS[name].create(i, makeParamGetter(i));
+    });
+}
+
+/* BANDS mode: every band drives its own voice inside its own lane. */
+RIGS.BANDS = {
+    config: { CURL: 25, DENSITY_DISSIPATION: 1.0, VELOCITY_DISSIPATION: 0.2, SPLAT_RADIUS: 0.25 },
+    update (dt, t) {
+        for (let i = 0; i < NUM_BANDS; i++) {
+            const band = audio.bands[i], v = voices[i];
+            if (!v) continue;
+            if (band.onset) v.trigger(band.strength);
+            v.update(dt, band, t);
+        }
+    },
+};
+
+/* MIX mode: the same band voices, but freed from the lanes — every
+   effect plays full-screen on top of each other. */
+RIGS.MIX = {
+    config: { CURL: 28, DENSITY_DISSIPATION: 1.0, VELOCITY_DISSIPATION: 0.2, SPLAT_RADIUS: 0.3 },
+    update (dt, t) {
+        freeEmit = true;
+        RIGS.BANDS.update(dt, t);
+        freeEmit = false;
+    },
+};
+
+/* RANDOM mode: hops between the other modes every few seconds. */
+const RANDOM_POOL = ['SMOKE', 'INK', 'RAINBOW', 'VORTEX', 'PULSE', 'NEBULA', 'TIDE', 'MIX'];
+RIGS.RANDOM = {
+    config: { CURL: 25, DENSITY_DISSIPATION: 1.0, VELOCITY_DISSIPATION: 0.2, SPLAT_RADIUS: 0.25 },
+    update (dt, t) {
+        if (!rig.randMode || t >= rig.randUntil) {
+            const pool = RANDOM_POOL.filter(m => m !== rig.randMode);
+            rig.randMode = pool[Math.floor(Math.random() * pool.length)];
+            rig.randUntil = t + 7 + Math.random() * 8;
+            // fresh state + config for the incoming mode
+            const keepMode = rig.randMode, keepUntil = rig.randUntil;
+            rig = Object.assign(makeRigState(), { randMode: keepMode, randUntil: keepUntil });
+            const ov = RIGS[keepMode].config;
+            for (const key of ['CURL', 'DENSITY_DISSIPATION', 'VELOCITY_DISSIPATION', 'SPLAT_RADIUS'])
+                config[key] = ov[key];
+            refreshPanel();
+            splat(0.5, 0.5, 0, 0, HSVtoRGB(Math.random(), 0.5, 0.4), 4);   // transition bloom
+        }
+        RIGS[rig.randMode].update(dt, t);
+    },
+};
+
+/* ================================================================
+   Lane overlay — hairline separators and instrument labels for the
+   horizontal band lanes, drawn on a transparent 2D canvas above the
+   fluid. Only shown in BANDS mode.
+   ================================================================ */
+const laneCanvas = document.getElementById('lane-canvas');
+const lctx = laneCanvas.getContext('2d');
+
+function drawLanes () {
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    const w = Math.floor(laneCanvas.clientWidth * dpr);
+    const h = Math.floor(laneCanvas.clientHeight * dpr);
+    if (laneCanvas.width !== w || laneCanvas.height !== h) { laneCanvas.width = w; laneCanvas.height = h; }
+    lctx.clearRect(0, 0, w, h);
+    if (currentMode !== 'BANDS') return;
+
+    const n = Math.max(1, Math.min(8, Math.round(config.LANE_COUNT)));
+    const laneH = h / n;
+
+    lctx.strokeStyle = 'rgba(253,252,252,0.07)';
+    lctx.lineWidth = 1;
+    for (let l = 1; l < n; l++) {
+        const y = Math.round(h - l * laneH) + 0.5;
+        lctx.beginPath(); lctx.moveTo(0, y); lctx.lineTo(w, y); lctx.stroke();
+    }
+
+    const labelSlot = {};
+    for (let i = 0; i < NUM_BANDS; i++) {
+        const def = BANDS[i];
+        const lane = Math.min(n - 1, Math.floor(i / NUM_BANDS * n));
+        const rgb = hexToRgb(bandCfg[i].color) || { r: 1, g: 1, b: 1 };
+        const hsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+        const col = HSVtoRGB(hsv.h, 0.55 * hsv.s, 0.9 * Math.max(hsv.v, 0.45));
+        const slot = labelSlot[lane] || 0;
+        labelSlot[lane] = slot + 1;
+        lctx.font = (10 * dpr) + 'px ui-monospace, Menlo, Consolas, monospace';
+        lctx.fillStyle = 'rgba(' + Math.round(col.r * 255) + ',' + Math.round(col.g * 255) + ',' + Math.round(col.b * 255) + ',0.6)';
+        lctx.fillText(currentLang === 'zh' ? def.zh : def.name,
+                      8 * dpr, h - (lane + 1) * laneH + (13 + slot * 12) * dpr);
+    }
+}
+
+/* Band monitor rows in the settings panel (live meters + routing). */
+let bandRows = [];
+let bandDetails = [];
+function updateBandMeters () {
+    for (let i = 0; i < bandRows.length; i++) {
+        const band = audio.bands[i];
+        bandRows[i].fill.style.transform = 'scaleX(' + band.level.toFixed(3) + ')';
+        const hot = band.lastOnset >= 0 && (simTime - band.lastOnset) < 0.12;
+        bandRows[i].el.classList.toggle('hot', hot);
+    }
+}
+
+function makeSlider (labelKey, min, max, step, get, set, intFmt) {
+    const wrap = document.createElement('div');
+    wrap.className = 'mini-ctrl';
+    const row = document.createElement('div');
+    row.className = 'mini-ctrl-row';
+    const lab = document.createElement('span');
+    lab.setAttribute('data-i18n', labelKey);
+    lab.textContent = labelKey;
+    const val = document.createElement('span');
+    val.className = 'mini-ctrl-val';
+    row.appendChild(lab);
+    row.appendChild(val);
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = min; input.max = max; input.step = step;
+    input.value = get();
+    const show = () => { val.textContent = intFmt ? String(Math.round(get())) : Number(get()).toFixed(2); };
+    input.addEventListener('input', () => {
+        set(parseFloat(input.value));
+        show();
+        saveSettings();
+    });
+    show();
+    wrap.appendChild(row);
+    wrap.appendChild(input);
+    return wrap;
+}
+
+function makeToggle (labelKey, get, set) {
+    const lab = document.createElement('label');
+    lab.className = 'mini-toggle';
+    const text = document.createElement('span');
+    text.setAttribute('data-i18n', labelKey);
+    text.textContent = labelKey;
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !!get();
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    input.addEventListener('change', () => { set(input.checked); saveSettings(); });
+    lab.appendChild(text);
+    lab.appendChild(input);
+    lab.appendChild(dot);
+    return lab;
+}
+
+function makeHzPair (i) {
+    const wrap = document.createElement('div');
+    wrap.className = 'mini-hz';
+    const mk = (labelKey, get, set) => {
+        const lab = document.createElement('label');
+        const span = document.createElement('span');
+        span.setAttribute('data-i18n', labelKey);
+        span.textContent = labelKey;
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = 20; inp.max = 16000; inp.step = 10;
+        inp.value = get();
+        inp.addEventListener('change', () => {
+            const v = Math.round(Math.min(16000, Math.max(20, parseFloat(inp.value) || get())));
+            set(v);
+            inp.value = get();
+            saveSettings();
+        });
+        lab.appendChild(span);
+        lab.appendChild(inp);
+        return lab;
+    };
+    wrap.appendChild(mk('Low (Hz)', () => bandCfg[i].lo, v => { bandCfg[i].lo = Math.min(v, bandCfg[i].hi - 10); }));
+    wrap.appendChild(mk('High (Hz)', () => bandCfg[i].hi, v => { bandCfg[i].hi = Math.max(v, bandCfg[i].lo + 10); }));
+    return wrap;
+}
+
+function buildBandDetail (i) {
+    const detail = document.createElement('div');
+    detail.className = 'band-detail';
+    const cfg = bandCfg[i];
+
+    detail.appendChild(makeToggle('Enabled', () => cfg.on, v => { cfg.on = v; }));
+    detail.appendChild(makeSlider('Gain', 0, 3, 0.05, () => cfg.gain, v => { cfg.gain = v; }));
+    detail.appendChild(makeSlider('Sensitivity', 0, 1, 0.05, () => cfg.sens, v => { cfg.sens = v; }));
+    detail.appendChild(makeSlider('Attack (ms)', 5, 200, 1, () => cfg.attack, v => { cfg.attack = v; }, true));
+    detail.appendChild(makeSlider('Release (ms)', 50, 1000, 10, () => cfg.release, v => { cfg.release = v; }, true));
+    detail.appendChild(makeHzPair(i));
+
+    const sub = document.createElement('div');
+    sub.className = 'band-detail-sub';
+    sub.setAttribute('data-i18n', assignments[i]);
+    sub.textContent = assignments[i];
+    detail.appendChild(sub);
+    (EFFECTS[assignments[i]].params || []).forEach(d => {
+        detail.appendChild(makeSlider(d.label, d.min, d.max, d.step,
+            () => liveParams[i][d.key],
+            v => { liveParams[i][d.key] = v; },
+            d.step >= 1));
+    });
+    return detail;
+}
+
+function buildBandsSection () {
+    const host = document.getElementById('band-rows');
+    host.innerHTML = '';
+    bandRows = [];
+    bandDetails = [];
+    BANDS.forEach((def, i) => {
+        const row = document.createElement('div');
+        row.className = 'band-row';
+
+        const expand = document.createElement('button');
+        expand.className = 'band-expand';
+        expand.type = 'button';
+
+        const name = document.createElement('span');
+        name.className = 'band-name';
+        name.setAttribute('data-i18n', def.name);
+        name.textContent = def.name;
+
+        const meter = document.createElement('span');
+        meter.className = 'band-meter';
+        const fill = document.createElement('span');
+        fill.className = 'band-fill';
+        fill.style.background = bandCfg[i].color;
+        meter.appendChild(fill);
+
+        const color = document.createElement('input');
+        color.type = 'color';
+        color.className = 'band-color';
+        color.setAttribute('data-i18n-title', 'Color');
+        color.title = t('Color');
+        color.value = bandCfg[i].color;
+        color.addEventListener('input', () => {
+            bandCfg[i].color = color.value;
+            fill.style.background = color.value;
+            saveSettings();
+        });
+
+        const sel = document.createElement('select');
+        Object.keys(EFFECTS).forEach(key => {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.setAttribute('data-i18n', key);
+            opt.textContent = key;
+            sel.appendChild(opt);
+        });
+        sel.value = assignments[i];
+
+        row.appendChild(expand);
+        row.appendChild(name);
+        row.appendChild(meter);
+        row.appendChild(color);
+        row.appendChild(sel);
+        host.appendChild(row);
+
+        let detail = buildBandDetail(i);
+        detail.style.display = 'none';
+        host.appendChild(detail);
+
+        expand.addEventListener('click', () => {
+            const wasOpen = detail.style.display !== 'none';
+            bandDetails.forEach(bd => {
+                bd.detail.style.display = 'none';
+                bd.expand.classList.remove('open');
+            });
+            if (!wasOpen) {
+                detail.style.display = '';
+                expand.classList.add('open');
+            }
+        });
+
+        sel.addEventListener('change', () => {
+            assignments[i] = sel.value;
+            liveParams[i] = defaultParams(sel.value);
+            voices[i] = EFFECTS[sel.value].create(i, makeParamGetter(i));
+            const fresh = buildBandDetail(i);
+            fresh.style.display = detail.style.display;
+            detail.replaceWith(fresh);
+            detail = fresh;
+            bandDetails[i].detail = fresh;
+            applyLanguage();
+            saveSettings();
+        });
+
+        bandRows.push({ el: row, fill });
+        bandDetails.push({ detail, expand });
+    });
+    applyLanguage();
+}
+
+function applyMode (name) {
+    currentMode = name;
+    rig = makeRigState();
+    rebuildVoices();
+    const overrides = RIGS[name].config;
+    for (const key of ['CURL', 'DENSITY_DISSIPATION', 'VELOCITY_DISSIPATION', 'SPLAT_RADIUS'])
+        config[key] = overrides[key];
+    refreshPanel();
+    saveSettings();
+}
+
+/* ================================================================
+   Pointer input
+   ================================================================ */
+const pointers = new Map();
+
+function correctDeltaX (delta) {
+    const a = canvas.width / canvas.height;
+    if (a < 1) delta *= a;
+    return delta;
+}
+function correctDeltaY (delta) {
+    const a = canvas.width / canvas.height;
+    if (a > 1) delta /= a;
+    return delta;
+}
+
+function pointerColor () {
+    switch (currentMode) {
+        case 'SMOKE':   return HSVtoRGB(0.55, 0.12, 0.3);
+        case 'INK':     return HSVtoRGB([0.0, 0.6, 0.13, 0.78, 0.35][Math.floor(Math.random() * 5)], 0.85, 0.5);
+        case 'RAINBOW': return HSVtoRGB(Math.random(), 1.0, 0.5);
+        case 'VORTEX':  return HSVtoRGB(rig.vortexHue, 0.9, 0.4);
+        case 'PULSE':   return HSVtoRGB(rig.pulseHue, 0.9, 0.4);
+        default:        return HSVtoRGB(Math.random(), 0.8, 0.4);
+    }
+}
+
+window.addEventListener('pointerdown', e => {
+    if (e.target !== canvas) return;
+    pointers.set(e.pointerId, {
+        x: e.clientX / window.innerWidth,
+        y: 1.0 - e.clientY / window.innerHeight,
+        prevX: e.clientX / window.innerWidth,
+        prevY: 1.0 - e.clientY / window.innerHeight,
+        color: pointerColor(),
+    });
+    const p = pointers.get(e.pointerId);
+    splat(p.x, p.y, (Math.random() - 0.5) * 200, (Math.random() - 0.5) * 200, p.color, 1.2);
+});
+
+window.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const x = e.clientX / window.innerWidth;
+    const y = 1.0 - e.clientY / window.innerHeight;
+    const dx = correctDeltaX(x - p.prevX) * config.SPLAT_FORCE;
+    const dy = correctDeltaY(y - p.prevY) * config.SPLAT_FORCE;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)
+        splat(x, y, dx, dy, p.color);
+    p.prevX = x; p.prevY = y;
+});
+
+const releasePointer = e => pointers.delete(e.pointerId);
+window.addEventListener('pointerup', releasePointer);
+window.addEventListener('pointercancel', releasePointer);
+
+/* ================================================================
+   Main loop
+   ================================================================ */
+let lastTime = performance.now();
+let silenceTime = 0;
+
+function resizeCanvas () {
+    const w = Math.floor(canvas.clientWidth * Math.min(window.devicePixelRatio, 2));
+    const h = Math.floor(canvas.clientHeight * Math.min(window.devicePixelRatio, 2));
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        return true;
+    }
+    return false;
+}
+
+function frame () {
+    const now = performance.now();
+    let dt = (now - lastTime) / 1000;
+    lastTime = now;
+    dt = Math.min(dt, 1 / 30);
+    simTime += dt;
+
+    if (resizeCanvas()) initFramebuffers();
+
+    updateAudio(dt, simTime);
+
+    /* Silence sleep: once every band has been quiet for SLEEP_DELAY
+       seconds, stop driving the mode entirely — no new ink at all.
+       Existing dye keeps fading via step(); any onset wakes instantly. */
+    let quiet = true;
+    for (let i = 0; i < NUM_BANDS; i++) {
+        const b = audio.bands[i];
+        if (b.onset || b.level > 0.03) { quiet = false; break; }
+    }
+    silenceTime = quiet ? silenceTime + dt : 0;
+    if (silenceTime < config.SLEEP_DELAY) RIGS[currentMode].update(dt, simTime);
+
+    step(dt * Math.max(0.1, config.FLOW_SPEED));
+    render();
+    drawLanes();
+    updateBandMeters();
+
+    requestAnimationFrame(frame);
+}
+
+/* ================================================================
+   i18n
+   ================================================================ */
+const I18N_ZH = {
+    'Settings': '设置',
+    'Smoke': '烟雾',
+    'Ink': '墨',
+    'Rainbow': '彩虹',
+    'Vortex': '漩涡',
+    'Pulse': '脉冲',
+    'Nebula': '星云',
+    'Tide': '潮汐',
+    'Mix': '混合',
+    'Random': '随机',
+    'None': '无',
+    'Frost': '磨砂',
+    'Dream': '梦境',
+    'Grain': '颗粒',
+    'Vignette': '暗角',
+    'Pop': '波普',
+    'ASCII': '字符',
+    'Matrix': '矩阵',
+    'present': '演示',
+    'Simulation': '模拟',
+    'Audio': '音频',
+    'Actions': '操作',
+    'Sim resolution': '模拟精度',
+    'Flow speed': '整体流速',
+    'Dye resolution': '染料精度',
+    'Splat radius': '墨滴半径',
+    'Vorticity': '涡度强度',
+    'Dye fade': '染料消散',
+    'Flow fade': '流速衰减',
+    'Input gain': '输入增益',
+    'Beat sensitivity': '节拍灵敏度',
+    'Volume': '音量',
+    'Compression': '压缩',
+    'Filter strength': '滤镜浓度',
+    'Exposure': '曝光',
+    'Contrast': '对比度',
+    'Background color': '背景颜色',
+    'Background image': '背景图片',
+    'Import image': '导入图片',
+    'Clear': '清除',
+    'Extract band colors': '提取频段颜色',
+    'Presets': '预设',
+    'Preset name': '预设名称',
+    'Save': '保存',
+    'Apply': '调用',
+    'Delete': '删除',
+    '(no presets yet)': '（暂无预设——调好参数后在上方保存）',
+    'Back to sources': '重新选择音源',
+    'Reset settings': '重置设置',
+    'Bands': '频段',
+    'Lane count': '行数',
+    'Lane spill (rows)': '溢出上下行数',
+    'Silence stop (s)': '静默停止(秒)',
+    'Kick': '底鼓',
+    'Bass': '贝斯',
+    'Snare': '军鼓',
+    'Mid': '旋律',
+    'Vocal': '人声',
+    'Hat': '踩镲',
+    'Air': '镲片',
+    'Shockwave': '冲击波',
+    'Lightning': '电弧',
+    'Firework': '烟花',
+    'Rain': '粒子雨',
+    'Orb': '轨道球',
+    'Pillar': '光柱',
+    'Comet': '游星',
+    'InkDrop': '重墨',
+    'Bubble': '气泡群',
+    'Aurora': '极光帘',
+    'Radar': '雷达',
+    'Lattice': '点阵',
+    'Color': '颜色',
+    'Audio-reactive fluid simulation. Choose a source to begin.': '音频反应式流体模拟。选择音源开始。',
+    'Microphone': '麦克风',
+    'Use the default system microphone': '使用系统默认麦克风',
+    'Audio interface / instrument': '音频接口 / 乐器',
+    'Pick a specific input device': '选择指定的输入设备',
+    'MIDI instrument': 'MIDI 乐器',
+    'Electronic drums, digital piano, keyboard': '电子鼓、电钢琴、MIDI 键盘',
+    'Browser tab / system audio': '标签页 / 系统声音',
+    'Pick a tab or share your screen with audio': '选择标签页，或共享屏幕并勾选声音',
+    'Audio file': '音频文件',
+    'MP3, WAV, OGG — plays on loop': 'MP3、WAV、OGG，循环播放',
+    'Choose audio input': '选择音频输入',
+    'Choose MIDI input': '选择 MIDI 输入',
+    '[←] Back': '[←] 返回',
+    '(none found)': '（未找到设备）',
+    'Play your instrument — notes drive the bands directly.': '演奏乐器——音符将直接驱动频段。',
+    'Art': '艺术',
+    'Hue shift': '色相偏移',
+    'Saturation': '饱和度',
+    'Intensity': '强度',
+    'Enabled': '启用',
+    'Gain': '增益',
+    'Sensitivity': '灵敏度',
+    'Attack (ms)': '起音 (ms)',
+    'Release (ms)': '释放 (ms)',
+    'Low (Hz)': '下限 (Hz)',
+    'High (Hz)': '上限 (Hz)',
+    'Force': '力度',
+    'Rays': '射线数',
+    'Core size': '核心大小',
+    'Life': '存活时间',
+    'Jitter': '抖动',
+    'Width': '宽度',
+    'Sparks': '火星数',
+    'Gravity': '重力',
+    'Speed': '速度',
+    'Density': '密度',
+    'Fall speed': '下落速度',
+    'Size': '大小',
+    'Radius': '轨道半径',
+    'Brightness': '亮度',
+    'Height': '高度',
+    'Glow': '辉光',
+    'Scale': '摆动幅度',
+    'Splash': '溅射力度',
+    'Growth': '扩散速度',
+    'Thickness': '圆环厚度',
+    'Spin': '转速',
+    'Arms': '旋臂数',
+    'Pull': '回吸力度',
+    'Rise speed': '上升速度',
+    'Columns': '列数',
+    'Wave speed': '波速',
+    'Microphone access denied or unavailable.': '麦克风访问被拒绝或不可用。',
+    'Microphone needs a secure context (https or localhost).': '麦克风需要安全上下文（https 或 localhost）。',
+    'Screen/tab sharing needs a secure context (https or localhost).': '标签页/屏幕共享需要安全上下文（https 或 localhost）。',
+    'No audio track in the shared content — enable "share audio".': '共享内容没有音轨——请勾选"分享音频"。',
+    'MIDI needs a secure context (https or localhost).': 'MIDI 需要安全上下文（https 或 localhost）。',
+    'Pick an audio file first.': '请先选择一个音频文件。',
+};
+
+function t (s) {
+    if (currentLang === 'zh' && I18N_ZH[s]) return I18N_ZH[s];
+    return s;
+}
+
+function applyLanguage () {
+    document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        el.title = t(el.getAttribute('data-i18n-title'));
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+        el.placeholder = t(el.getAttribute('data-i18n-ph'));
+    });
+    document.querySelectorAll('.lang-opt').forEach(b =>
+        b.classList.toggle('active', b.dataset.lang === currentLang));
+}
+
+/* ================================================================
+   UI wiring
+   ================================================================ */
+const overlay = document.getElementById('overlay');
+const overlayHint = document.getElementById('overlay-hint');
+const fileInput = document.getElementById('file-input');
+const devicePicker = document.getElementById('device-picker');
+const deviceList = document.getElementById('device-list');
+const devicePickerTitle = document.getElementById('device-picker-title');
+const devicePickerFoot = document.getElementById('device-picker-foot');
+const sourceButtons = document.querySelector('.source-buttons');
+
+function setMicStatus (on) {
+    document.getElementById('mic-label').textContent = on ? 'ON' : 'OFF';
+    document.getElementById('mic-dot').classList.toggle('active', on);
+}
+
+function showOverlayError (msg) {
+    overlayHint.textContent = msg;
+    overlayHint.classList.add('error');
+}
+
+function showDevicePicker (titleKey, items, onPick, footKey) {
+    devicePickerTitle.setAttribute('data-i18n', titleKey);
+    devicePickerTitle.textContent = t(titleKey);
+    deviceList.innerHTML = '';
+    if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'device-item';
+        empty.textContent = t('(none found)');
+        deviceList.appendChild(empty);
+    }
+    items.forEach(it => {
+        const b = document.createElement('button');
+        b.className = 'device-item';
+        b.textContent = it.label;
+        b.addEventListener('click', () => onPick(it));
+        deviceList.appendChild(b);
+    });
+    if (footKey) {
+        devicePickerFoot.style.display = '';
+        devicePickerFoot.setAttribute('data-i18n', footKey);
+        devicePickerFoot.textContent = t(footKey);
+    } else {
+        devicePickerFoot.style.display = 'none';
+    }
+    sourceButtons.hidden = true;
+    devicePicker.hidden = false;
+}
+function hideDevicePicker () {
+    devicePicker.hidden = true;
+    sourceButtons.hidden = false;
+}
+document.getElementById('device-back').addEventListener('click', hideDevicePicker);
+
+document.querySelectorAll('.src-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+        overlayHint.textContent = '';
+        overlayHint.classList.remove('error');
+        const src = btn.dataset.source;
+        if (src === 'mic') {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showOverlayError(t('Microphone needs a secure context (https or localhost).'));
+                return;
+            }
+            try {
+                await startMic();
+                overlay.classList.add('hidden');
+            } catch (err) {
+                showOverlayError(t('Microphone access denied or unavailable.'));
+            }
+        } else if (src === 'interface') {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showOverlayError(t('Microphone needs a secure context (https or localhost).'));
+                return;
+            }
+            try {
+                // one permission grab so device labels become visible
+                const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+                tmp.getTracks().forEach(tr => tr.stop());
+                const devs = (await navigator.mediaDevices.enumerateDevices())
+                    .filter(d => d.kind === 'audioinput');
+                showDevicePicker('Choose audio input',
+                    devs.map((d, idx) => ({ label: d.label || 'Input ' + (idx + 1), id: d.deviceId })),
+                    async it => {
+                        try {
+                            await startMic(it.id);
+                            hideDevicePicker();
+                            overlay.classList.add('hidden');
+                        } catch (err) {
+                            showOverlayError(t('Microphone access denied or unavailable.'));
+                        }
+                    });
+            } catch (err) {
+                showOverlayError(t('Microphone access denied or unavailable.'));
+            }
+        } else if (src === 'midi') {
+            if (!navigator.requestMIDIAccess) {
+                showOverlayError(t('MIDI needs a secure context (https or localhost).'));
+                return;
+            }
+            try {
+                const access = await navigator.requestMIDIAccess();
+                const inputs = [...access.inputs.values()];
+                showDevicePicker('Choose MIDI input',
+                    inputs.map(inp => ({ label: inp.name || inp.id, id: inp.id })),
+                    it => {
+                        startMIDI(access, it.id);
+                        hideDevicePicker();
+                        overlay.classList.add('hidden');
+                    },
+                    'Play your instrument — notes drive the bands directly.');
+            } catch (err) {
+                showOverlayError(t('MIDI needs a secure context (https or localhost).'));
+            }
+        } else if (src === 'display') {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                showOverlayError(t('Screen/tab sharing needs a secure context (https or localhost).'));
+                return;
+            }
+            try {
+                await startDisplay();
+                overlay.classList.add('hidden');
+            } catch (err) {
+                showOverlayError(t(err && err.message === 'no-audio'
+                    ? 'No audio track in the shared content — enable "share audio".'
+                    : 'Screen/tab sharing needs a secure context (https or localhost).'));
+            }
+        } else if (src === 'file') {
+            fileInput.click();
+        }
+    });
+});
+
+fileInput.addEventListener('change', () => {
+    if (!fileInput.files || !fileInput.files[0]) {
+        showOverlayError(t('Pick an audio file first.'));
+        return;
+    }
+    startFile(fileInput.files[0]);
+    overlay.classList.add('hidden');
+    fileInput.value = '';
+});
+
+/* mode + filter tabs */
+document.querySelectorAll('#modes button').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#modes button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyMode(btn.dataset.mode);
+    });
+});
+document.querySelectorAll('#filters button').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#filters button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        document.getElementById('filter-overlay').dataset.filter = currentFilter;
+        updateFilterStrVisibility();
+        saveSettings();
+    });
+});
+
+/* filter strength slider (top-right, next to the filter buttons) */
+function applyFilterStrength () {
+    document.getElementById('filter-overlay').style.setProperty('--filter-strength', config.FILTER_STRENGTH);
+}
+function updateFilterStrVisibility () {
+    document.getElementById('filter-str').hidden = currentFilter === 'NONE';
+}
+
+/* ================================================================
+   Background image — import, fluidize, extract band colors
+   ================================================================ */
+const bgFileInput = document.getElementById('bg-file');
+document.getElementById('bg-import').addEventListener('click', () => bgFileInput.click());
+bgFileInput.addEventListener('change', () => {
+    const f = bgFileInput.files && bgFileInput.files[0];
+    bgFileInput.value = '';
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => { setBackgroundImage(img); URL.revokeObjectURL(url); };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+});
+document.getElementById('bg-clear').addEventListener('click', () => {
+    hasBgImage = false;
+    bgPristine = null;
+    bgSourceCanvas = null;
+    [bgLayer.read, bgLayer.write].forEach(f => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
+        gl.viewport(0, 0, f.width, f.height);
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+    });
+});
+document.getElementById('bg-extract').addEventListener('click', () => extractBandColors());
+
+function setBackgroundImage (img) {
+    const maxSide = 1600;
+    let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) return;
+    const k = Math.min(1, maxSide / Math.max(w, h));
+    w = Math.max(2, Math.round(w * k));
+    h = Math.max(2, Math.round(h * k));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    bgSourceCanvas = c;
+    if (bgPristine) gl.deleteTexture(bgPristine);
+    bgPristine = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, bgPristine);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);   // canvas rows are top-down, GL v=0 is the bottom
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    bgImgAspect = w / h;
+    hasBgImage = true;
+    redrawBackground();
+}
+
+/* Average color of NUM_BANDS horizontal strips: image bottom → band 0
+   (bass) … image top → highest band. Strip averages come out muddy, so
+   saturation gets a boost and value a floor before assigning. */
+function extractBandColors () {
+    if (!bgSourceCanvas) return;
+    const c = document.createElement('canvas');
+    c.width = 1; c.height = NUM_BANDS;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(bgSourceCanvas, 0, 0, bgSourceCanvas.width, bgSourceCanvas.height, 0, 0, 1, NUM_BANDS);
+    const data = ctx.getImageData(0, 0, 1, NUM_BANDS).data;
+    for (let i = 0; i < NUM_BANDS; i++) {
+        const row = (NUM_BANDS - 1 - i) * 4;
+        const r = data[row] / 255, g = data[row + 1] / 255, b = data[row + 2] / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const d = max - min;
+        let h = 0;
+        if (d > 0) {
+            if (max === r) h = ((g - b) / d + 6) % 6;
+            else if (max === g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+            h /= 6;
+        }
+        const s = max === 0 ? 0 : d / max;
+        bandCfg[i].color = rgbToHex(HSVtoRGB(h, Math.min(1, s * 1.5 + 0.25), Math.max(max, 0.6)));
+    }
+    buildBandsSection();
+    saveSettings();
+}
+
+/* panel */
+const panel = document.getElementById('panel');
+const panelToggle = document.getElementById('panel-toggle');
+function setPanelOpen (open) {
+    panel.classList.toggle('open', open);
+    panelToggle.classList.toggle('open', open);
+}
+panelToggle.addEventListener('click', () => setPanelOpen(!panel.classList.contains('open')));
+document.getElementById('panel-close').addEventListener('click', () => setPanelOpen(false));
+
+/* present mode */
+const presentToggle = document.getElementById('present-toggle');
+presentToggle.addEventListener('click', () => {
+    const on = document.body.classList.toggle('presenting');
+    presentToggle.classList.toggle('active', on);
+});
+
+/* language */
+document.querySelectorAll('.lang-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+        currentLang = btn.dataset.lang;
+        applyLanguage();
+        saveSettings();
+    });
+});
+
+/* back to sources */
+document.getElementById('back-sources').addEventListener('click', () => {
+    hideDevicePicker();
+    overlay.classList.remove('hidden');
+    setPanelOpen(false);
+});
+
+/* ================================================================
+   Settings panel binding + persistence
+   ================================================================ */
+const NEEDS_REINIT = ['SIM_RESOLUTION', 'DYE_RESOLUTION'];
+
+function formatValue (key, v) {
+    if (NEEDS_REINIT.includes(key)) return String(v);
+    if (key === 'CURL' || key === 'COMPRESSION' || key === 'FILTER_STRENGTH') return String(Math.round(v));
+    if (key === 'LANE_LEASH' || key === 'SLEEP_DELAY') return String(v);
+    return Number(v).toFixed(2);
+}
+
+function refreshPanel () {
+    document.querySelectorAll('[data-config]').forEach(el => {
+        const key = el.dataset.config;
+        el.value = config[key];
+    });
+    document.querySelectorAll('[data-value]').forEach(el => {
+        const key = el.dataset.value;
+        el.textContent = formatValue(key, config[key]);
+    });
+}
+
+function bindPanel () {
+    document.querySelectorAll('[data-config]').forEach(el => {
+        const key = el.dataset.config;
+        el.addEventListener('input', () => {
+            config[key] = el.type === 'color' ? el.value : parseFloat(el.value);
+            const label = document.querySelector(`[data-value="${key}"]`);
+            if (label) label.textContent = formatValue(key, config[key]);
+            if (NEEDS_REINIT.includes(key)) initFramebuffers();
+            if (key === 'VOLUME' && audio.master) audio.master.gain.value = config.VOLUME;
+            if (key === 'COMPRESSION') applyCompressor();
+            if (key === 'FILTER_STRENGTH') applyFilterStrength();
+            saveSettings();
+        });
+    });
+    document.getElementById('reset-settings').addEventListener('click', () => {
+        config = Object.assign({}, DEFAULTS);
+        bandCfg = makeDefaultBandCfg();
+        assignments = ['Pulse', 'Orb', 'Vortex', 'Comet', 'Pillar', 'Rain', 'Firework'];
+        liveParams = BANDS.map((_, i) => defaultParams(assignments[i]));
+        buildBandsSection();
+        applyMode(currentMode);
+        initFramebuffers();
+        refreshPanel();
+        saveSettings();
+    });
+}
+
+function currentState () {
+    return {
+        config, mode: currentMode, filter: currentFilter, lang: currentLang,
+        assignments, bandCfg, effectParams: liveParams,
+    };
+}
+
+function saveSettings () {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState())); } catch (e) {}
+}
+
+function applyState (s) {
+    if (!s) return;
+    if (s.config) {
+        for (const k of Object.keys(DEFAULTS))
+            if (typeof s.config[k] === typeof DEFAULTS[k]) config[k] = s.config[k];
+    }
+    if (s.mode && RIGS[s.mode]) {
+        currentMode = s.mode;
+        document.querySelectorAll('#modes button').forEach(b =>
+            b.classList.toggle('active', b.dataset.mode === s.mode));
+        // config sliders for mode keys were saved; keep saved values
+    }
+    if (s.filter && document.querySelector(`#filters button[data-filter="${s.filter}"]`)) {
+        currentFilter = s.filter;
+        document.getElementById('filter-overlay').dataset.filter = s.filter;
+        document.querySelectorAll('#filters button').forEach(b =>
+            b.classList.toggle('active', b.dataset.filter === s.filter));
+    }
+    if (s.lang === 'en' || s.lang === 'zh') currentLang = s.lang;
+    if (Array.isArray(s.assignments) && s.assignments.length === NUM_BANDS &&
+        s.assignments.every(a => EFFECTS[a]))
+        assignments = s.assignments.slice();
+    if (Array.isArray(s.bandCfg) && s.bandCfg.length === NUM_BANDS) {
+        s.bandCfg.forEach((c, i) => {
+            if (!c) return;
+            const d = bandCfg[i];
+            ['lo', 'hi', 'gain', 'sens', 'attack', 'release'].forEach(k => {
+                if (typeof c[k] === 'number') d[k] = c[k];
+            });
+            if (typeof c.on === 'boolean') d.on = c.on;
+            if (typeof c.color === 'string' && hexToRgb(c.color)) d.color = c.color;
+        });
+    }
+    liveParams = BANDS.map((_, i) => Object.assign(defaultParams(assignments[i]),
+        (Array.isArray(s.effectParams) && s.effectParams[i]) || {}));
+}
+
+function loadSettings () {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (!raw) return;
+        applyState(JSON.parse(raw));
+    } catch (e) {}
+}
+
+/* ================================================================
+   Presets — named snapshots of the full state (config, mode, filter,
+   routing, band tuning, colors, effect params) in localStorage.
+   ================================================================ */
+function loadPresets () {
+    try {
+        const list = JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]');
+        return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+}
+function storePresets (list) {
+    try { localStorage.setItem(PRESETS_KEY, JSON.stringify(list)); } catch (e) {}
+}
+
+function recallPreset (p) {
+    if (!p || !p.state) return;
+    applyState(p.state);
+    applyMode(currentMode);            // rebuild rig + voices for the preset's mode
+    if (p.state.config)                // applyMode resets the 4 sim keys — restore exact values
+        for (const k of Object.keys(DEFAULTS))
+            if (typeof p.state.config[k] === typeof DEFAULTS[k]) config[k] = p.state.config[k];
+    buildBandsSection();
+    refreshPanel();
+    applyFilterStrength();
+    updateFilterStrVisibility();
+    applyLanguage();
+    saveSettings();
+}
+
+function renderPresetList () {
+    const host = document.getElementById('preset-list');
+    const presets = loadPresets();
+    host.innerHTML = '';
+    if (!presets.length) {
+        const empty = document.createElement('div');
+        empty.className = 'preset-empty';
+        empty.setAttribute('data-i18n', '(no presets yet)');
+        empty.textContent = t('(no presets yet)');
+        host.appendChild(empty);
+        return;
+    }
+    presets.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'preset-row';
+        const name = document.createElement('span');
+        name.className = 'preset-name';
+        name.textContent = p.name;
+        name.title = p.name;
+        const apply = document.createElement('button');
+        apply.className = 'preset-btn';
+        apply.type = 'button';
+        apply.textContent = '[>]';
+        apply.setAttribute('data-i18n-title', 'Apply');
+        apply.title = t('Apply');
+        apply.addEventListener('click', () => recallPreset(loadPresets()[idx]));
+        const del = document.createElement('button');
+        del.className = 'preset-btn';
+        del.type = 'button';
+        del.textContent = '[x]';
+        del.setAttribute('data-i18n-title', 'Delete');
+        del.title = t('Delete');
+        del.addEventListener('click', () => {
+            const list = loadPresets();
+            list.splice(idx, 1);
+            storePresets(list);
+            renderPresetList();
+        });
+        row.appendChild(name);
+        row.appendChild(apply);
+        row.appendChild(del);
+        host.appendChild(row);
+    });
+}
+
+function bindPresets () {
+    document.getElementById('preset-save').addEventListener('click', () => {
+        const input = document.getElementById('preset-name');
+        const list = loadPresets();
+        const name = input.value.trim() || ('Preset ' + (list.length + 1));
+        list.push({ name, state: currentState() });
+        storePresets(list);
+        input.value = '';
+        renderPresetList();
+    });
+}
+
+/* ================================================================
+   Boot
+   ================================================================ */
+loadSettings();
+buildBandsSection();
+applyMode(currentMode);
+applyLanguage();
+bindPanel();
+bindPresets();
+renderPresetList();
+refreshPanel();
+applyFilterStrength();
+updateFilterStrVisibility();
+resizeCanvas();
+initFramebuffers();
+// seed the canvas so it never starts pure black
+for (let i = 0; i < 5; i++) {
+    const c = HSVtoRGB(Math.random(), 0.7, 0.25);
+    splat(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6,
+          (Math.random() - 0.5) * 800, (Math.random() - 0.5) * 800, c, 1.5);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
