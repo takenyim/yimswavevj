@@ -407,6 +407,17 @@
     .band-fill { display: block; height: 100%; transform-origin: left center; transform: scaleX(0); }
     .band-row.hot .band-name { color: var(--danger); }
     .band-row.hot .band-fill { filter: brightness(1.9); }
+    .vocal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sm); }
+    .vocal-note {
+        font: 500 20px/1 var(--font-mono); color: var(--ink);
+        min-width: 56px; letter-spacing: 1px;
+    }
+    .vocal-note.singing { color: var(--success); }
+    .vocal-head input[type=color] {
+        width: 26px; height: 22px; padding: 0;
+        border: 1px solid var(--hairline); background: var(--surface-soft);
+        border-radius: var(--r-sm); cursor: pointer;
+    }
     .band-row input[type=color] {
         flex: 0 0 22px; width: 22px; height: 22px;
         padding: 0; border: 1px solid var(--hairline);
@@ -712,6 +723,15 @@
         </section>
 
         <section>
+            <h3 data-i18n="Vocal track">Vocal track</h3>
+            <div class="vocal-head">
+                <span class="vocal-note" id="vocal-note">—</span>
+                <input type="color" id="vocal-color" class="band-color" data-i18n-title="Color" title="Color">
+            </div>
+            <div id="vocal-controls"></div>
+        </section>
+
+        <section>
             <h3 data-i18n="Presets">Presets</h3>
             <div class="preset-save-row">
                 <input type="text" id="preset-name" maxlength="40" data-i18n-ph="Preset name" placeholder="Preset name">
@@ -806,6 +826,10 @@ const DEFAULTS = {
     EXPOSURE: 1,
     CONTRAST: 1,
     BG_COLOR: '#000000',
+    VOCAL_ON: 1,
+    VOCAL_GAIN: 1,
+    VOCAL_SENS: 0.5,
+    VOCAL_COLOR: '#ffffff',
 };
 let config = Object.assign({}, DEFAULTS);
 
@@ -1726,7 +1750,7 @@ const BANDS = [
     { name: 'Bass',  zh: '贝斯', lo: 80,   hi: 200,   hue: 0.07 },
     { name: 'Snare', zh: '军鼓', lo: 200,  hi: 500,   hue: 0.60 },
     { name: 'Mid',   zh: '旋律', lo: 500,  hi: 1500,  hue: 0.35 },
-    { name: 'Vocal', zh: '人声', lo: 1500, hi: 3500,  hue: 0.50 },
+    { name: 'Presence', zh: '中高频', lo: 1500, hi: 3500,  hue: 0.50 },
     { name: 'Hat',   zh: '踩镲', lo: 3500, hi: 7000,  hue: 0.13 },
     { name: 'Air',   zh: '镲片', lo: 7000, hi: 14000, hue: 0.75 },
 ];
@@ -1984,6 +2008,161 @@ function updateAudio (dt, now) {
     }
     const lvl = levelSum / (NUM_BANDS + 1.2);
     audio.level += (lvl - audio.level) * (1 - Math.exp(-dt * 10));
+}
+
+/* ================================================================
+   Vocal track — real-time pitch tracking (YIN-lite) on the raw
+   waveform. Not a frequency slice: it follows the actual sung
+   melody. Voiced frames drive a free "melody ribbon" voice; note
+   changes punch onsets. Silent when nobody sings.
+   ================================================================ */
+const vocal = {
+    f0: 0,                    // Hz, 0 = none
+    note: -1,                 // smoothed MIDI note number, -1 = none
+    voiced: false,
+    level: 0,                 // vocal loudness 0..1
+    onset: false,             // new syllable / note change (this frame)
+    env: 0,                   // visual envelope
+    pen: 0,                   // ribbon pen x position 0..1
+    unvoicedT: 0,             // seconds since pitch was lost
+    hist: [],                 // recent note estimates for median filter
+};
+const vocalTime = new Float32Array(2048);
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+function noteNameOf (n) {
+    if (n < 0) return '—';
+    const r = Math.round(n);
+    return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+}
+
+/* YIN-lite: difference function + cumulative mean normalization,
+   absolute threshold, parabolic interpolation. Searches 70–1000 Hz. */
+function yinPitch (buf, sr) {
+    const N = buf.length >> 1;
+    const tauMin = Math.max(2, Math.floor(sr / 1000));
+    const tauMax = Math.min(Math.floor(sr / 70), N - 1);
+    const d = yinPitch._d && yinPitch._d.length > tauMax ? yinPitch._d
+        : (yinPitch._d = new Float32Array(tauMax + 1));
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+        let sum = 0;
+        for (let j = 0; j < N; j++) {
+            const df = buf[j] - buf[j + tau];
+            sum += df * df;
+        }
+        d[tau] = sum;
+    }
+    // cumulative mean normalized difference
+    const thr = 0.25 - 0.2 * Math.min(1, Math.max(0, config.VOCAL_SENS));
+    let running = 0, found = -1;
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+        running += d[tau];
+        const cmndf = running > 0 ? d[tau] * tau / running : 1;
+        if (found < 0) {
+            if (cmndf < thr) found = tau;
+        } else if (cmndf > d[found] * found / running) {
+            // keep walking while still descending past the first dip
+        }
+        if (found >= 0 && cmndf < (d[found] * found / running)) found = tau;
+        if (found >= 0 && tau > found + 4 && cmndf > 0.5) break;
+    }
+    if (found < 0) return 0;
+    // refine: local minimum around `found`
+    let best = found;
+    for (let tau = Math.max(tauMin + 1, found - 3); tau <= Math.min(tauMax - 1, found + 3); tau++) {
+        running = 0;
+        for (let k = tauMin; k <= tau; k++) running += d[k];
+        const c = running > 0 ? d[tau] * tau / running : 1;
+        let rb = 0;
+        for (let k = tauMin; k <= best; k++) rb += d[k];
+        const cb = rb > 0 ? d[best] * best / rb : 1;
+        if (c < cb) best = tau;
+    }
+    const tau = best;
+    if (tau <= tauMin || tau >= tauMax) return 0;
+    // parabolic interpolation on the raw difference values
+    const a = d[tau - 1], b = d[tau], c2 = d[tau + 1];
+    const denom = a - 2 * b + c2;
+    const shift = denom !== 0 ? 0.5 * (a - c2) / denom : 0;
+    const period = tau + Math.max(-0.5, Math.min(0.5, shift));
+    return period > 0 ? sr / period : 0;
+}
+
+function updateVocal (dt) {
+    if (IS_OUT) return;      // output window: state arrives over the live link
+    if (!audio.active || audio.midiActive || !audio.analyser || !audio.ctx || !config.VOCAL_ON) {
+        vocal.voiced = false;
+        vocal.note = -1;
+        vocal.level = Math.max(0, vocal.level - dt * 2);
+        vocal.hist.length = 0;
+        return;
+    }
+    audio.analyser.getFloatTimeDomainData(vocalTime);
+    let rms = 0;
+    for (let i = 0; i < vocalTime.length; i++) rms += vocalTime[i] * vocalTime[i];
+    rms = Math.sqrt(rms / vocalTime.length);
+
+    const gate = 0.012 / Math.max(0.25, config.VOCAL_GAIN);
+    const f0 = rms > gate ? yinPitch(vocalTime, audio.ctx.sampleRate) : 0;
+
+    if (f0 > 0) {
+        vocal.unvoicedT = 0;
+        vocal.f0 = f0;
+        const n = 69 + 12 * Math.log2(f0 / 440);
+        vocal.hist.push(n);
+        if (vocal.hist.length > 5) vocal.hist.shift();
+        const sorted = vocal.hist.slice().sort((a, b) => a - b);
+        const med = sorted[sorted.length >> 1];
+        if (!vocal.voiced) {
+            if (vocal.hist.length >= 3) {           // 3 stable frames to attack
+                vocal.voiced = true;
+                vocal.onset = true;
+                vocal.note = med;
+            }
+        } else if (Math.abs(med - vocal.note) > 0.7) {
+            vocal.onset = true;                      // melody moved: new note
+        }
+        if (vocal.voiced) {
+            // fast tracking so glissando/vibrato stay visible
+            vocal.note += (med - vocal.note) * (1 - Math.exp(-dt * 25));
+            const lvl = Math.min(1, rms * 9 * config.VOCAL_GAIN);
+            vocal.level += (lvl - vocal.level) * (1 - Math.exp(-dt * 18));
+        }
+    } else {
+        vocal.hist.length = 0;
+        vocal.unvoicedT += dt;
+        if (vocal.unvoicedT > 0.12) {                // short hangover over consonants
+            vocal.voiced = false;
+            vocal.note = -1;
+        }
+        vocal.level = Math.max(0, vocal.level - dt * 3);
+    }
+}
+
+/* The voice itself: a glowing ribbon that writes the melody into the
+   fluid — pen scrolls left→right and wraps, pitch sets the height,
+   loudness the brightness; note changes burst. Free of the band lanes. */
+function vocalDraw (dt) {
+    const target = (vocal.voiced && config.VOCAL_ON) ? Math.min(1, vocal.level * 1.5) : 0;
+    vocal.env += (target - vocal.env) * (1 - Math.exp(-dt * (target > vocal.env ? 18 : 4)));
+    if (vocal.env > 0.02 && config.VOCAL_ON) {
+        vocal.pen = (vocal.pen + dt * 0.09) % 1;
+        const n = vocal.note < 0 ? 60 : vocal.note;
+        const y = 0.82 - Math.max(0, Math.min(1, (n - 45) / 36)) * 0.64;
+        const base = hexToRgb(config.VOCAL_COLOR) || { r: 1, g: 1, b: 1 };
+        const b = vocal.env;
+        const c = { r: base.r * b, g: base.g * b, b: base.b * b };
+        splat(vocal.pen, y, (Math.random() - 0.5) * 40, 30 + 60 * b, c, 0.5 + 0.8 * b);
+        if (vocal.onset) {
+            for (let k = 0; k < 4; k++) {
+                const ang = Math.random() * Math.PI * 2;
+                const sp = 200 + Math.random() * 350 * b;
+                splat(vocal.pen, y, Math.cos(ang) * sp, Math.sin(ang) * sp,
+                      { r: c.r * 1.4, g: c.g * 1.4, b: c.b * 1.4 }, 1.2 + b);
+            }
+        }
+    }
+    vocal.onset = false;
 }
 
 /* ================================================================
@@ -2871,6 +3050,26 @@ function updateBandMeters () {
         const hot = band.lastOnset >= 0 && (simTime - band.lastOnset) < 0.12;
         bandRows[i].el.classList.toggle('hot', hot);
     }
+    const vn = document.getElementById('vocal-note');
+    if (vn) {
+        const txt = (vocal.voiced && config.VOCAL_ON) ? noteNameOf(vocal.note) : '—';
+        if (vn.textContent !== txt) vn.textContent = txt;
+        vn.classList.toggle('singing', vocal.voiced && config.VOCAL_ON);
+    }
+}
+
+/* Vocal track controls: enable, loudness, pitch sensitivity. Color
+   lives in the section header next to the live note readout. */
+function buildVocalSection () {
+    const host = document.getElementById('vocal-controls');
+    if (!host) return;
+    host.innerHTML = '';
+    host.appendChild(makeToggle('Enabled', () => !!config.VOCAL_ON, v => { config.VOCAL_ON = v ? 1 : 0; }));
+    host.appendChild(makeSlider('Gain', 0, 2, 0.05, () => config.VOCAL_GAIN, v => { config.VOCAL_GAIN = v; }));
+    host.appendChild(makeSlider('Sensitivity', 0, 1, 0.05, () => config.VOCAL_SENS, v => { config.VOCAL_SENS = v; }));
+    const color = document.getElementById('vocal-color');
+    color.value = config.VOCAL_COLOR;
+    color.oninput = () => { config.VOCAL_COLOR = color.value; saveSettings(); };
 }
 
 function makeSlider (labelKey, min, max, step, get, set, intFmt) {
@@ -3155,6 +3354,7 @@ function frame () {
     if (resizeCanvas()) initFramebuffers();
 
     updateAudio(dt, simTime);
+    updateVocal(dt);
     linkBroadcastAudio();
 
     /* Silence sleep: once every band has been quiet for SLEEP_DELAY
@@ -3165,8 +3365,10 @@ function frame () {
         const b = audio.bands[i];
         if (b.onset || b.level > 0.03) { quiet = false; break; }
     }
+    if (vocal.voiced && config.VOCAL_ON) quiet = false;
     silenceTime = quiet ? silenceTime + dt : 0;
     if (silenceTime < config.SLEEP_DELAY) RIGS[currentMode].update(dt, simTime);
+    vocalDraw(dt);
 
     step(dt * Math.max(0.1, config.FLOW_SPEED));
     render();
@@ -3280,6 +3482,8 @@ const I18N_ZH = {
     'Intensity': '强度',
     'Enabled': '启用',
     'Gain': '增益',
+    'Vocal track': '人声轨道',
+    'Sensitivity': '灵敏度',
     'Sensitivity': '灵敏度',
     'Attack (ms)': '起音 (ms)',
     'Release (ms)': '释放 (ms)',
@@ -3676,6 +3880,7 @@ function bindPanel () {
         assignments = ['Pulse', 'Orb', 'Vortex', 'Comet', 'Pillar', 'Rain', 'Firework'];
         liveParams = BANDS.map((_, i) => defaultParams(assignments[i]));
         buildBandsSection();
+        buildVocalSection();
         applyMode(currentMode);
         initFramebuffers();
         refreshPanel();
@@ -3763,6 +3968,7 @@ function recallPreset (p) {
         for (const k of Object.keys(DEFAULTS))
             if (typeof p.state.config[k] === typeof DEFAULTS[k]) config[k] = p.state.config[k];
     buildBandsSection();
+    buildVocalSection();
     refreshPanel();
     applyFilterStrength();
     updateFilterStrVisibility();
@@ -3921,6 +4127,7 @@ function linkBroadcastAudio () {
         on: audio.bands.map(b => b.onset),
         st: audio.bands.map(b => b.strength),
         al: audio.level,
+        vo: [vocal.note, vocal.voiced ? 1 : 0, vocal.level, vocal.onset ? 1 : 0],
     });
 }
 function linkBroadcastBg (url) {
@@ -3994,6 +4201,13 @@ if (link) link.onmessage = (e) => {
         m.lv.forEach((v, i) => { if (audio.bands[i]) audio.bands[i].level = v; });
         m.on.forEach((v, i) => { if (v) { outPending.on[i] = true; outPending.st[i] = m.st[i] || 0; } });
         audio.level = m.al || 0;
+        if (m.vo) {
+            const wasVoiced = vocal.voiced;
+            vocal.note = m.vo[0];
+            vocal.voiced = !!m.vo[1];
+            vocal.level = m.vo[2] || 0;
+            if ((m.vo[3] || (vocal.voiced && !wasVoiced)) && config.VOCAL_ON) vocal.onset = true;
+        }
     } else if (m.t === 'state') {
         outHeard = true;
         outLastMsg = performance.now();
@@ -4043,6 +4257,7 @@ document.getElementById('open-output').addEventListener('click', () => {
    ================================================================ */
 loadSettings();
 buildBandsSection();
+buildVocalSection();
 applyMode(currentMode);
 applyLanguage();
 bindPanel();
