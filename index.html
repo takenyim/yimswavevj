@@ -718,6 +718,11 @@
                 <button class="ctrl-button" id="preset-save" type="button" data-i18n="Save">Save</button>
             </div>
             <div id="preset-list"></div>
+            <div class="preset-save-row">
+                <button class="ctrl-button" id="preset-import" type="button" data-i18n="Import file">Import file</button>
+                <button class="ctrl-button" id="preset-export-all" type="button" data-i18n="Export all">Export all</button>
+            </div>
+            <input type="file" id="preset-file" accept=".json,application/json" hidden>
         </section>
 
         <section>
@@ -3221,6 +3226,10 @@ const I18N_ZH = {
     'Save': '保存',
     'Apply': '调用',
     'Delete': '删除',
+    'Import file': '导入文件',
+    'Export all': '导出全部',
+    'Export to file': '导出为文件',
+    'Not a valid preset file': '不是有效的预设文件',
     '(no presets yet)': '（暂无预设——调好参数后在上方保存）',
     'Back to sources': '重新选择音源',
     'Open output window': '打开输出窗口（投影用）',
@@ -3787,6 +3796,13 @@ function renderPresetList () {
         apply.setAttribute('data-i18n-title', 'Apply');
         apply.title = t('Apply');
         apply.addEventListener('click', () => recallPreset(loadPresets()[idx]));
+        const exp = document.createElement('button');
+        exp.className = 'preset-btn';
+        exp.type = 'button';
+        exp.textContent = '[↓]';
+        exp.setAttribute('data-i18n-title', 'Export to file');
+        exp.title = t('Export to file');
+        exp.addEventListener('click', () => exportPresetFile(loadPresets()[idx]));
         const del = document.createElement('button');
         del.className = 'preset-btn';
         del.type = 'button';
@@ -3801,9 +3817,45 @@ function renderPresetList () {
         });
         row.appendChild(name);
         row.appendChild(apply);
+        row.appendChild(exp);
         row.appendChild(del);
         host.appendChild(row);
     });
+}
+
+/* --- preset files: keep presets anywhere (USB, cloud drive, show
+   laptop) and recall them straight from disk. Importing applies the
+   preset immediately and stores it in the local list; the live link
+   carries the state to the output window like any other change. --- */
+function presetFileName (name) {
+    return (name || 'preset').replace(/[\\/:*?"<>|]/g, '_') + '.yimswave.json';
+}
+function downloadJSON (filename, obj) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function exportPresetFile (p) {
+    if (!p) return;
+    downloadJSON(presetFileName(p.name), { app: 'yimswavevj', kind: 'preset', name: p.name, state: p.state });
+}
+function importPresetData (data) {
+    // accepts a single-preset file or a full-library export
+    let items = [];
+    if (data && data.kind === 'preset' && data.state) items = [{ name: data.name, state: data.state }];
+    else if (data && Array.isArray(data.presets)) items = data.presets.filter(p => p && p.state);
+    else if (Array.isArray(data)) items = data.filter(p => p && p.state);
+    if (!items.length) return 0;
+    const list = loadPresets();
+    items.forEach(p => list.push({ name: String(p.name || 'Imported preset'), state: p.state }));
+    storePresets(list);
+    renderPresetList();
+    recallPreset(items[items.length - 1]);
+    return items.length;
 }
 
 function bindPresets () {
@@ -3815,6 +3867,25 @@ function bindPresets () {
         storePresets(list);
         input.value = '';
         renderPresetList();
+    });
+    const fileInput = document.getElementById('preset-file');
+    document.getElementById('preset-import').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+        const f = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+            let n = 0;
+            try { n = importPresetData(JSON.parse(rd.result)); } catch (e) {}
+            if (!n) alert(t('Not a valid preset file'));
+        };
+        rd.readAsText(f);
+    });
+    document.getElementById('preset-export-all').addEventListener('click', () => {
+        const list = loadPresets();
+        if (!list.length) { alert(t('(no presets yet)')); return; }
+        downloadJSON('yimswavevj-presets.json', { app: 'yimswavevj', kind: 'preset-library', presets: list });
     });
 }
 
