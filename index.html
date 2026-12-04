@@ -126,6 +126,19 @@
     body.presenting .lang-toggle { opacity: 0.25; bottom: 52px; }
     body.presenting .lang-toggle:hover { opacity: 1; }
 
+    /* ---------- live output window (?out) ---------- */
+    body.out .present-toggle, body.out .lang-toggle { display: none !important; }
+    #out-status {
+        position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+        font: 500 12px/1.7 var(--font-mono); color: var(--on-dark-mute);
+        background: rgba(0, 0, 0, 0.55); padding: 4px 14px; border-radius: 3px;
+        z-index: 60; display: none; white-space: nowrap;
+    }
+    #out-status.show { display: block; }
+    #blackout { position: fixed; inset: 0; background: #000; z-index: 999; display: none; }
+    #blackout.on { display: block; }
+    body.cursor-hide, body.cursor-hide * { cursor: none !important; }
+
     /* ---------- filter overlay (CSS post-processing over the canvas) ----------
        All intensities scale with --filter-strength (0-100), the same
        strength slider the original site exposes. */
@@ -709,6 +722,7 @@
 
         <section>
             <h3 data-i18n="Actions">Actions</h3>
+            <button class="ctrl-button" id="open-output" type="button" data-i18n="Open output window">Open output window</button>
             <button class="ctrl-button" id="back-sources" type="button" data-i18n="Back to sources">Back to sources</button>
             <button class="ctrl-button" id="reset-settings" type="button" data-i18n="Reset settings">Reset settings</button>
         </section>
@@ -752,6 +766,9 @@
 
         <div class="overlay-hint" id="overlay-hint"></div>
     </div>
+
+    <div id="out-status"></div>
+    <div id="blackout"></div>
 
 <script>
 'use strict';
@@ -1894,6 +1911,10 @@ function binOf (hz) {
 
 function updateAudio (dt, now) {
     audio.bands.forEach(b => { b.onset = false; });
+
+    /* Output window: no local audio — bands are driven by the control
+       window over the live link (see outSyncAudio). */
+    if (IS_OUT) { outSyncAudio(dt, now); return; }
 
     /* MIDI path: note events set onsets directly; levels decay with
        each band's release time. */
@@ -3129,6 +3150,7 @@ function frame () {
     if (resizeCanvas()) initFramebuffers();
 
     updateAudio(dt, simTime);
+    linkBroadcastAudio();
 
     /* Silence sleep: once every band has been quiet for SLEEP_DELAY
        seconds, stop driving the mode entirely — no new ink at all.
@@ -3144,7 +3166,7 @@ function frame () {
     step(dt * Math.max(0.1, config.FLOW_SPEED));
     render();
     drawLanes();
-    updateBandMeters();
+    if (IS_OUT) outTick(); else updateBandMeters();
 
     requestAnimationFrame(frame);
 }
@@ -3201,6 +3223,7 @@ const I18N_ZH = {
     'Delete': '删除',
     '(no presets yet)': '（暂无预设——调好参数后在上方保存）',
     'Back to sources': '重新选择音源',
+    'Open output window': '打开输出窗口（投影用）',
     'Reset settings': '重置设置',
     'Bands': '频段',
     'Lane count': '行数',
@@ -3492,8 +3515,11 @@ bgFileInput.addEventListener('change', () => {
     img.onload = () => { setBackgroundImage(img); URL.revokeObjectURL(url); };
     img.onerror = () => URL.revokeObjectURL(url);
     img.src = url;
+    const rd = new FileReader();          // dataURL copy for the output window
+    rd.onload = () => linkBroadcastBg(rd.result);
+    rd.readAsDataURL(f);
 });
-document.getElementById('bg-clear').addEventListener('click', () => {
+function clearBackground () {
     hasBgImage = false;
     bgPristine = null;
     bgSourceCanvas = null;
@@ -3503,6 +3529,10 @@ document.getElementById('bg-clear').addEventListener('click', () => {
         gl.clearColor(0, 0, 0, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
     });
+}
+document.getElementById('bg-clear').addEventListener('click', () => {
+    clearBackground();
+    linkBroadcastBg(null);
 });
 document.getElementById('bg-extract').addEventListener('click', () => extractBandColors());
 
@@ -3652,7 +3682,9 @@ function currentState () {
 }
 
 function saveSettings () {
+    if (IS_OUT) return;                 // output window never persists or rebroadcasts
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState())); } catch (e) {}
+    linkBroadcastState();
 }
 
 function applyState (s) {
@@ -3787,6 +3819,155 @@ function bindPresets () {
 }
 
 /* ================================================================
+   Live link — dual-window show output over BroadcastChannel.
+   The control window (the normal page) broadcasts its full state,
+   the per-frame band data, the background image and blackout; a
+   window opened with ?out renders the clean projector feed from
+   that data — no audio source of its own, no UI.
+   ================================================================ */
+const IS_OUT = new URLSearchParams(location.search).has('out');
+const link = 'BroadcastChannel' in window ? new BroadcastChannel('yimswavevj-link-v1') : null;
+let lastBgDataURL = null;       // control: kept so late-opening outputs can catch up
+let lastAudioSent = 0;
+let blackoutOn = false;
+const outPending = { on: [], st: [] };  // out: onsets latched between link messages
+let outHeard = false;           // out: any message received from control yet
+let outLastMsg = 0;
+let outStatusTxt = null;
+
+function linkBroadcastState () {
+    if (!link || IS_OUT) return;
+    link.postMessage({ t: 'state', s: currentState() });
+}
+function linkBroadcastAudio () {
+    if (!link || IS_OUT) return;
+    const now = performance.now();
+    if (now - lastAudioSent < 15) return;   // cap ~60 msgs/s on high-refresh screens
+    lastAudioSent = now;
+    link.postMessage({
+        t: 'a',
+        lv: audio.bands.map(b => b.level),
+        on: audio.bands.map(b => b.onset),
+        st: audio.bands.map(b => b.strength),
+        al: audio.level,
+    });
+}
+function linkBroadcastBg (url) {
+    if (!link || IS_OUT) return;
+    lastBgDataURL = url;
+    link.postMessage({ t: 'bg', url });
+}
+
+function setBlackout (on) {
+    blackoutOn = on;
+    document.getElementById('blackout').classList.toggle('on', on);
+}
+
+/* --- output window: consume the link --- */
+function outSyncAudio (dt, now) {
+    audio.bands.forEach((b, i) => {
+        b.onset = !!outPending.on[i];
+        if (b.onset) { b.strength = outPending.st[i] || 0; b.lastOnset = now; }
+        outPending.on[i] = false;
+    });
+    if (performance.now() - outLastMsg > 3000) {   // link lost: fade to quiet
+        audio.bands.forEach(b => { b.level = Math.max(0, b.level - dt * 0.8); });
+        audio.level = Math.max(0, audio.level - dt * 0.8);
+    }
+}
+function outApplyState (s) {
+    const modeChanged = s && s.mode && s.mode !== currentMode;
+    applyState(s);
+    if (modeChanged) {
+        applyMode(currentMode);          // rebuild rig; then restore exact sim keys
+        if (s.config) for (const k of Object.keys(DEFAULTS))
+            if (typeof s.config[k] === typeof DEFAULTS[k]) config[k] = s.config[k];
+    }
+    applyFilterStrength();
+    updateFilterStrVisibility();
+    applyLanguage();
+    refreshPanel();
+}
+function outApplyBg (url) {
+    if (!url) { clearBackground(); return; }
+    const img = new Image();
+    img.onload = () => setBackgroundImage(img);
+    img.src = url;
+}
+function outTick () {
+    const stale = performance.now() - outLastMsg > 3000;
+    const txt = !outHeard
+        ? '等待控制台信号 / Waiting for control — F 全屏 fullscreen'
+        : (stale ? '信号丢失 / Signal lost — 控制台窗口需保持打开、勿最小化' : '');
+    if (txt !== outStatusTxt) {
+        outStatusTxt = txt;
+        const el = document.getElementById('out-status');
+        el.textContent = txt;
+        el.classList.toggle('show', !!txt);
+    }
+}
+
+if (link) link.onmessage = (e) => {
+    const m = e.data || {};
+    if (!IS_OUT) {
+        if (m.t === 'hello') {           // an output window just opened: catch it up
+            linkBroadcastState();
+            if (lastBgDataURL) link.postMessage({ t: 'bg', url: lastBgDataURL });
+            link.postMessage({ t: 'blk', on: blackoutOn });
+        }
+        return;
+    }
+    if (m.t === 'a') {
+        outHeard = true;
+        outLastMsg = performance.now();
+        m.lv.forEach((v, i) => { if (audio.bands[i]) audio.bands[i].level = v; });
+        m.on.forEach((v, i) => { if (v) { outPending.on[i] = true; outPending.st[i] = m.st[i] || 0; } });
+        audio.level = m.al || 0;
+    } else if (m.t === 'state') {
+        outHeard = true;
+        outLastMsg = performance.now();
+        outApplyState(m.s);
+    } else if (m.t === 'bg') {
+        outApplyBg(m.url);
+    } else if (m.t === 'blk') {
+        setBlackout(!!m.on);
+    }
+};
+
+/* ================================================================
+   Show keys — F fullscreen · B blackout (synced) · P present
+   ================================================================ */
+function toggleFullscreen () {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
+}
+window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'f') toggleFullscreen();
+    else if (k === 'b') {
+        setBlackout(!blackoutOn);
+        if (!IS_OUT && link) link.postMessage({ t: 'blk', on: blackoutOn });
+    } else if (k === 'p' && !IS_OUT) presentToggle.click();
+});
+if (IS_OUT) window.addEventListener('dblclick', toggleFullscreen);
+
+/* hide the pointer during shows once the mouse goes idle */
+let cursorTimer = 0;
+window.addEventListener('mousemove', () => {
+    document.body.classList.remove('cursor-hide');
+    clearTimeout(cursorTimer);
+    cursorTimer = setTimeout(() => {
+        if (document.body.classList.contains('presenting')) document.body.classList.add('cursor-hide');
+    }, 2500);
+});
+
+document.getElementById('open-output').addEventListener('click', () => {
+    window.open(location.pathname + '?out', '_blank');
+});
+
+/* ================================================================
    Boot
    ================================================================ */
 loadSettings();
@@ -3801,11 +3982,21 @@ applyFilterStrength();
 updateFilterStrVisibility();
 resizeCanvas();
 initFramebuffers();
-// seed the canvas so it never starts pure black
-for (let i = 0; i < 5; i++) {
-    const c = HSVtoRGB(Math.random(), 0.7, 0.25);
-    splat(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6,
-          (Math.random() - 0.5) * 800, (Math.random() - 0.5) * 800, c, 1.5);
+if (IS_OUT) {
+    /* projector feed: clean canvas, no source picker, no seed splats —
+       visuals arrive over the live link */
+    document.title = 'YimsWave OUT';
+    document.body.classList.add('out', 'presenting');
+    presentToggle.classList.add('active');
+    overlay.classList.add('hidden');
+    if (link) link.postMessage({ t: 'hello' });
+} else {
+    // seed the canvas so it never starts pure black
+    for (let i = 0; i < 5; i++) {
+        const c = HSVtoRGB(Math.random(), 0.7, 0.25);
+        splat(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6,
+              (Math.random() - 0.5) * 800, (Math.random() - 0.5) * 800, c, 1.5);
+    }
 }
 requestAnimationFrame(frame);
 </script>
