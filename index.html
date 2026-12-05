@@ -721,6 +721,10 @@
                 <div class="ctrl-row"><span data-i18n="Lane spill (rows)">Lane spill (rows)</span><span class="ctrl-value" data-value="LANE_LEASH"></span></div>
                 <input type="range" min="0" max="6" step="0.5" data-config="LANE_LEASH">
             </div>
+            <div class="ctrl">
+                <div class="ctrl-row"><span data-i18n="Layer master">Layer master</span><span class="ctrl-value" data-value="BANDS_DENSITY"></span></div>
+                <input type="range" min="0" max="2" step="0.05" data-config="BANDS_DENSITY">
+            </div>
         </section>
 
         <section>
@@ -832,6 +836,8 @@ const DEFAULTS = {
     VOCAL_GAIN: 1,
     VOCAL_SENS: 0.5,
     VOCAL_COLOR: '#ffffff',
+    VOCAL_DENSITY: 1,
+    BANDS_DENSITY: 1,
 };
 let config = Object.assign({}, DEFAULTS);
 
@@ -1265,15 +1271,18 @@ const displayShader = compileShader(gl.FRAGMENT_SHADER, `
     varying vec2 vT;
     varying vec2 vB;
     uniform sampler2D uTexture;
+    uniform sampler2D uVocal;
     uniform sampler2D uBg;
     uniform vec3 uBgColor;
     uniform float uHasBg;
     uniform float uDyeFade;
+    uniform float uBandsDensity;
+    uniform float uVocalDensity;
     uniform float uExposure;
     uniform float uContrast;
     uniform vec2 texelSize;
     void main () {
-        vec3 c = texture2D(uTexture, vUv).rgb;
+        vec3 c = texture2D(uTexture, vUv).rgb * uBandsDensity;
         vec3 lc = texture2D(uTexture, vL).rgb;
         vec3 rc = texture2D(uTexture, vR).rgb;
         vec3 tc = texture2D(uTexture, vT).rgb;
@@ -1287,6 +1296,10 @@ const displayShader = compileShader(gl.FRAGMENT_SHADER, `
 
         float diffuse = clamp(dot(n, l) + 0.7, 0.7, 1.0);
         c *= diffuse * uDyeFade;
+
+        // vocal layer rides on top: same water, never buried
+        vec3 vc = texture2D(uVocal, vUv).rgb * uVocalDensity;
+        c += vc * (0.55 + 0.45 * diffuse) * uDyeFade;
 
         c += uBgColor + texture2D(uBg, vUv).rgb * uHasBg;
         c *= uExposure;
@@ -1304,10 +1317,13 @@ const asciiShader = compileShader(gl.FRAGMENT_SHADER, `
     varying vec2 vUv;
     uniform sampler2D uTexture;
     uniform sampler2D uGlyphs;
+    uniform sampler2D uVocal;
     uniform sampler2D uBg;
     uniform vec3 uBgColor;
     uniform float uHasBg;
     uniform float uDyeFade;
+    uniform float uBandsDensity;
+    uniform float uVocalDensity;
     uniform float uExposure;
     uniform float uContrast;
     uniform vec2 uResolution;
@@ -1316,7 +1332,9 @@ const asciiShader = compileShader(gl.FRAGMENT_SHADER, `
     void main () {
         vec2 frag = vUv * uResolution;
         vec2 cellCenter = (floor(frag / uCell) + 0.5) * uCell / uResolution;
-        vec3 col = texture2D(uTexture, cellCenter).rgb * uDyeFade;
+        vec3 col = texture2D(uTexture, cellCenter).rgb * uBandsDensity;
+        col += texture2D(uVocal, cellCenter).rgb * uVocalDensity;
+        col *= uDyeFade;
         col += uBgColor + texture2D(uBg, cellCenter).rgb * uHasBg;
         col *= uExposure;
         col = max((col - 0.5) * uContrast + 0.5, 0.0);
@@ -1376,6 +1394,7 @@ const asciiProgram           = new Program(baseVertexShader, asciiShader);
    Framebuffers
    ================================================================ */
 let dye, velocity, divergence, curl, pressure;
+let vocalDye;                      // voice-only dye layer, composited on top
 let bgLayer;                       // advected copy of the imported background image
 let bgPristine = null;             // untouched upload, restore source (texture)
 let bgSourceCanvas = null;         // CPU copy, used for band-color extraction
@@ -1450,6 +1469,7 @@ function initFramebuffers () {
     gl.disable(gl.BLEND);
 
     dye = createDoubleFBO(dyeRes.width, dyeRes.height, rgba.internalFormat, rgba.format, texType, filtering);
+    vocalDye = createDoubleFBO(dyeRes.width, dyeRes.height, rgba.internalFormat, rgba.format, texType, filtering);
     velocity = createDoubleFBO(simRes.width, simRes.height, rg.internalFormat, rg.format, texType, filtering);
     divergence = createFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
     curl = createFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
@@ -1525,6 +1545,13 @@ function step (dt) {
     blit(dye.write);
     dye.swap();
 
+    // the vocal layer rides the same water, but fades slower so the
+    // melody line lingers while band ink dissolves
+    gl.uniform1i(advectionProgram.uniforms.uSource, vocalDye.read.attach(1));
+    gl.uniform1f(advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION * 0.55);
+    blit(vocalDye.write);
+    vocalDye.swap();
+
     if (currentMode === 'BANDS') {
         const leash = Math.max(0, config.LANE_LEASH);
         laneConfineProgram.bind();
@@ -1591,11 +1618,14 @@ function render () {
     displayProgram.bind();
     gl.uniform2f(displayProgram.uniforms.texelSize, dye.texelSizeX, dye.texelSizeY);
     gl.uniform1i(displayProgram.uniforms.uTexture, dye.read.attach(0));
+    gl.uniform1i(displayProgram.uniforms.uVocal, vocalDye.read.attach(2));
     const bg = bgColorRGB();
     gl.uniform1i(displayProgram.uniforms.uBg, bgLayer.read.attach(1));
     gl.uniform3f(displayProgram.uniforms.uBgColor, bg.r, bg.g, bg.b);
     gl.uniform1f(displayProgram.uniforms.uHasBg, hasBgImage ? 1 : 0);
     gl.uniform1f(displayProgram.uniforms.uDyeFade, dyeFadeNow());
+    gl.uniform1f(displayProgram.uniforms.uBandsDensity, config.BANDS_DENSITY);
+    gl.uniform1f(displayProgram.uniforms.uVocalDensity, config.VOCAL_DENSITY);
     gl.uniform1f(displayProgram.uniforms.uExposure, config.EXPOSURE);
     gl.uniform1f(displayProgram.uniforms.uContrast, config.CONTRAST);
     blit(null);
@@ -1634,11 +1664,14 @@ function renderAscii () {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, glyphTexture);
     gl.uniform1i(asciiProgram.uniforms.uGlyphs, 1);
+    gl.uniform1i(asciiProgram.uniforms.uVocal, vocalDye.read.attach(3));
     const bg = bgColorRGB();
     gl.uniform1i(asciiProgram.uniforms.uBg, bgLayer.read.attach(2));
     gl.uniform3f(asciiProgram.uniforms.uBgColor, bg.r, bg.g, bg.b);
     gl.uniform1f(asciiProgram.uniforms.uHasBg, hasBgImage ? 1 : 0);
     gl.uniform1f(asciiProgram.uniforms.uDyeFade, dyeFadeNow());
+    gl.uniform1f(asciiProgram.uniforms.uBandsDensity, config.BANDS_DENSITY);
+    gl.uniform1f(asciiProgram.uniforms.uVocalDensity, config.VOCAL_DENSITY);
     gl.uniform1f(asciiProgram.uniforms.uExposure, config.EXPOSURE);
     gl.uniform1f(asciiProgram.uniforms.uContrast, config.CONTRAST);
     gl.uniform2f(asciiProgram.uniforms.uResolution, canvas.width, canvas.height);
@@ -1658,7 +1691,7 @@ function correctRadius (radius) {
     return radius;
 }
 
-function splat (x, y, dx, dy, color, radiusScale = 1, laneTag = 1.0) {
+function splat (x, y, dx, dy, color, radiusScale = 1, laneTag = 1.0, layer = null) {
     splatProgram.bind();
     gl.uniform1i(splatProgram.uniforms.uTarget, velocity.read.attach(0));
     gl.uniform1f(splatProgram.uniforms.aspectRatio, canvas.width / canvas.height);
@@ -1669,11 +1702,13 @@ function splat (x, y, dx, dy, color, radiusScale = 1, laneTag = 1.0) {
     blit(velocity.write);
     velocity.swap();
 
-    gl.uniform1i(splatProgram.uniforms.uTarget, dye.read.attach(0));
+    // dye goes to the main field, or to the voice-only top layer
+    const dst = layer === 'vocal' ? vocalDye : dye;
+    gl.uniform1i(splatProgram.uniforms.uTarget, dst.read.attach(0));
     const ac = applyArt(color);
     gl.uniform3f(splatProgram.uniforms.color, ac.r, ac.g, ac.b);
-    blit(dye.write);
-    dye.swap();
+    blit(dst.write);
+    dst.swap();
 }
 
 /* ================================================================
@@ -2248,28 +2283,214 @@ function updateVocal (dt) {
     if (!vocal.voiced) vocal.rmsSlow += (rms - vocal.rmsSlow) * (1 - Math.exp(-dt / 3));
 }
 
-/* The voice itself: a glowing ribbon that writes the melody into the
-   fluid — pen scrolls left→right and wraps, pitch sets the height,
-   loudness the brightness; note changes burst. Free of the band lanes. */
+/* Base color of the voice layer; hueShift lets an effect fan out
+   sibling hues (rainbow ribbon, nebula arms). */
+function vocalColor (brightness, hueShift = 0) {
+    const base = hexToRgb(config.VOCAL_COLOR) || { r: 1, g: 1, b: 1 };
+    if (hueShift !== 0) {
+        const hsv = rgbToHsv(base.r, base.g, base.b);
+        return scaleColor(HSVtoRGB(hsv.h + hueShift, Math.min(1, hsv.s + 0.35), 1), brightness);
+    }
+    return { r: base.r * brightness, g: base.g * brightness, b: base.b * brightness };
+}
+
+function vocalY () {
+    const n = vocal.note < 0 ? 60 : vocal.note;
+    return 0.82 - Math.max(0, Math.min(1, (n - 45) / 36)) * 0.64;
+}
+
+/* ================================================================
+   Vocal effects — visual forms for the voice layer. Same idea as the
+   band effects (pick one, tune its params) but driven by the sung
+   melody: position follows pitch, intensity follows loudness, bursts
+   follow note changes. Everything splats into the top vocal layer.
+   update(dt, env, y, level, t) · trigger(strength, y, env)
+   ================================================================ */
+const VOCAL_EFFECTS = {
+    Ribbon: {
+        params: [
+            { key: 'width', label: 'Width', min: 0.3, max: 2.5, step: 0.05, def: 1 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1.2 },
+            { key: 'drift', label: 'Drift', min: 0, max: 2, step: 0.05, def: 0.6 },
+        ],
+        create (get) {
+            let pen = 0.15, lastX = -1, lastY = -1;
+            return {
+                update (dt, env, y) {
+                    pen = (pen + dt * 0.09) % 1;
+                    const c = vocalColor(env * get('glow'));
+                    const r = (0.45 + 0.75 * env) * get('width');
+                    const lift = 30 * get('drift');
+                    if (lastX >= 0 && pen > lastX && pen - lastX < 0.05) {
+                        // continuous stroke: bridge last frame's pen position
+                        for (let s = 1; s <= 2; s++) {
+                            const f = s / 2;
+                            splat(lastX + (pen - lastX) * f, lastY + (y - lastY) * f,
+                                  (Math.random() - 0.5) * 30, lift, c, r, 1.0, 'vocal');
+                        }
+                    } else {
+                        splat(pen, y, 0, lift, c, r, 1.0, 'vocal');
+                    }
+                    lastX = pen; lastY = y;
+                },
+                trigger (s, y, env) {
+                    for (let k = 0; k < 5; k++) {
+                        const ang = Math.random() * Math.PI * 2;
+                        const sp = 200 + Math.random() * 350 * env;
+                        splat(0.5 + (Math.random() - 0.5) * 0.6, y,
+                              Math.cos(ang) * sp, Math.sin(ang) * sp,
+                              vocalColor(env * 1.4 * get('glow')), (0.8 + env) * get('width'), 1.0, 'vocal');
+                    }
+                },
+            };
+        },
+    },
+    Smoke: {
+        params: [
+            { key: 'density', label: 'Density', min: 0.5, max: 4, step: 0.1, def: 1.6 },
+            { key: 'rise', label: 'Rise', min: 0, max: 2.5, step: 0.05, def: 1 },
+            { key: 'soft', label: 'Softness', min: 0.5, max: 2.5, step: 0.05, def: 1.3 },
+        ],
+        create (get) {
+            let acc = 0;
+            return {
+                update (dt, env, y, level, t) {
+                    acc += dt * get('density') * (0.4 + level);
+                    while (acc > 0.06) {
+                        acc -= 0.06;
+                        const x = 0.5 + 0.22 * Math.sin(t * 0.31) + (Math.random() - 0.5) * 0.08;
+                        splat(x, y + (Math.random() - 0.5) * 0.05,
+                              (Math.random() - 0.5) * 60, 120 * get('rise') + Math.random() * 80,
+                              vocalColor(env * 0.22), 1.6 * get('soft'), 1.0, 'vocal');
+                    }
+                },
+                trigger (s, y, env) {
+                    for (let k = 0; k < 3; k++)
+                        splat(0.5 + (Math.random() - 0.5) * 0.2, y,
+                              (Math.random() - 0.5) * 200, 260 * get('rise') + 140 * s,
+                              vocalColor(env * 0.5), 2.1 * get('soft'), 1.0, 'vocal');
+                },
+            };
+        },
+    },
+    Nebula: {
+        params: [
+            { key: 'orbit', label: 'Orbit', min: 0.05, max: 0.4, step: 0.01, def: 0.16 },
+            { key: 'spin', label: 'Spin', min: 0.2, max: 3, step: 0.05, def: 1 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (get) {
+            let a = 0;
+            return {
+                update (dt, env, y, level, t) {
+                    a += dt * get('spin') * (0.8 + level);
+                    const R = get('orbit') * (1 + 0.15 * Math.sin(t * 0.9));
+                    for (let k = 0; k < 3; k++) {
+                        const ang = a + k * Math.PI * 2 / 3;
+                        splat(0.5 + Math.cos(ang) * R, y + Math.sin(ang) * R * 0.6,
+                              -Math.sin(ang) * 90 * get('spin'), Math.cos(ang) * 60 * get('spin'),
+                              vocalColor(env * 0.5 * get('glow'), k * 0.06), 0.8 + 0.5 * env, 1.0, 'vocal');
+                    }
+                    splat(0.5, y, 0, 0, vocalColor(env * 0.35 * get('glow')), 1.1 + level, 1.0, 'vocal');
+                },
+                trigger (s, y, env) {
+                    for (let k = 0; k < 8; k++) {
+                        const ang = k * Math.PI / 4 + Math.random() * 0.3;
+                        const sp = 260 + Math.random() * 300 * s;
+                        splat(0.5, y, Math.cos(ang) * sp, Math.sin(ang) * sp * 0.7,
+                              vocalColor(env * 0.9 * get('glow'), 0.1), 1.0, 1.0, 'vocal');
+                    }
+                },
+            };
+        },
+    },
+    Rainbow: {
+        params: [
+            { key: 'hueSpeed', label: 'Hue speed', min: 0, max: 1, step: 0.02, def: 0.25 },
+            { key: 'width', label: 'Width', min: 0.3, max: 2.5, step: 0.05, def: 1 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1.2 },
+        ],
+        create (get) {
+            let pen = 0.15, lastX = -1, lastY = -1;
+            return {
+                update (dt, env, y, level, t) {
+                    pen = (pen + dt * 0.1) % 1;
+                    const hue = t * get('hueSpeed') + (vocal.note >= 0 ? (vocal.note - 57) / 24 : 0);
+                    const c = vocalColor(env * get('glow'), hue);
+                    const r = (0.45 + 0.75 * env) * get('width');
+                    if (lastX >= 0 && pen > lastX && pen - lastX < 0.05) {
+                        for (let s = 1; s <= 2; s++) {
+                            const f = s / 2;
+                            splat(lastX + (pen - lastX) * f, lastY + (y - lastY) * f,
+                                  0, 40, c, r, 1.0, 'vocal');
+                        }
+                    } else splat(pen, y, 0, 40, c, r, 1.0, 'vocal');
+                    lastX = pen; lastY = y;
+                },
+                trigger (s, y, env) {
+                    for (let k = 0; k < 6; k++) {
+                        const ang = Math.random() * Math.PI * 2;
+                        splat(0.5 + (Math.random() - 0.5) * 0.5, y,
+                              Math.cos(ang) * 300 * s, Math.sin(ang) * 300 * s,
+                              vocalColor(env * 1.2 * get('glow'), Math.random()), 1.1 * get('width'), 1.0, 'vocal');
+                    }
+                },
+            };
+        },
+    },
+    Pulse: {
+        params: [
+            { key: 'ring', label: 'Ring size', min: 0.5, max: 2.5, step: 0.05, def: 1.2 },
+            { key: 'force', label: 'Force', min: 0.5, max: 2.5, step: 0.05, def: 1.2 },
+            { key: 'glow', label: 'Glow', min: 0.2, max: 2.5, step: 0.05, def: 1 },
+        ],
+        create (get) {
+            return {
+                update (dt, env, y, level, t) {
+                    // breathing core at the pitch height
+                    const breathe = 0.55 + 0.45 * Math.sin(t * 7.5);
+                    splat(0.5, y, 0, 0,
+                          vocalColor(env * breathe * (0.4 + level) * get('glow')),
+                          (0.7 + level * 1.3) * get('ring') * 0.7, 1.0, 'vocal');
+                },
+                trigger (s, y, env) {
+                    const n = 12;
+                    for (let k = 0; k < n; k++) {
+                        const ang = k * Math.PI * 2 / n;
+                        const sp = (240 + Math.random() * 160) * s * get('force');
+                        splat(0.5 + Math.cos(ang) * 0.03, y + Math.sin(ang) * 0.03,
+                              Math.cos(ang) * sp, Math.sin(ang) * sp,
+                              vocalColor(env * 1.3 * get('glow')), get('ring'), 1.0, 'vocal');
+                    }
+                },
+            };
+        },
+    },
+};
+
+let vocalFx = { name: 'Ribbon', params: {} };
+function vocalFxDefaults (name) {
+    const out = {};
+    (VOCAL_EFFECTS[name] ? VOCAL_EFFECTS[name].params : []).forEach(d => { out[d.key] = d.def; });
+    return out;
+}
+let vocalVoice = null;
+function rebuildVocalVoice () {
+    if (!VOCAL_EFFECTS[vocalFx.name]) vocalFx.name = 'Ribbon';
+    vocalFx.params = Object.assign(vocalFxDefaults(vocalFx.name), vocalFx.params || {});
+    vocalVoice = VOCAL_EFFECTS[vocalFx.name].create(k => vocalFx.params[k]);
+}
+
+/* The voice on stage: envelope here, visual form delegated to the
+   selected vocal effect. Everything lands in the top vocal layer. */
 function vocalDraw (dt) {
     const target = vocalSinging() ? Math.min(1, vocal.level * 1.5) : 0;
     vocal.env += (target - vocal.env) * (1 - Math.exp(-dt * (target > vocal.env ? 18 : 4)));
+    if (!vocalVoice) rebuildVocalVoice();
     if (vocal.env > 0.02 && config.VOCAL_ON) {
-        vocal.pen = (vocal.pen + dt * 0.09) % 1;
-        const n = vocal.note < 0 ? 60 : vocal.note;
-        const y = 0.82 - Math.max(0, Math.min(1, (n - 45) / 36)) * 0.64;
-        const base = hexToRgb(config.VOCAL_COLOR) || { r: 1, g: 1, b: 1 };
-        const b = vocal.env;
-        const c = { r: base.r * b, g: base.g * b, b: base.b * b };
-        splat(vocal.pen, y, (Math.random() - 0.5) * 40, 30 + 60 * b, c, 0.5 + 0.8 * b);
-        if (vocal.onset) {
-            for (let k = 0; k < 4; k++) {
-                const ang = Math.random() * Math.PI * 2;
-                const sp = 200 + Math.random() * 350 * b;
-                splat(vocal.pen, y, Math.cos(ang) * sp, Math.sin(ang) * sp,
-                      { r: c.r * 1.4, g: c.g * 1.4, b: c.b * 1.4 }, 1.2 + b);
-            }
-        }
+        const y = vocalY();
+        vocalVoice.update(dt, vocal.env, y, vocal.level, simTime);
+        if (vocal.onset) vocalVoice.trigger(Math.min(1, vocal.level + 0.3), y, vocal.env);
     }
     vocal.onset = false;
 }
@@ -3187,6 +3408,48 @@ function buildVocalSection () {
         if (vf) vf.style.background = color.value;
         saveSettings();
     };
+
+    const fxWrap = document.createElement('div');
+    fxWrap.className = 'mini-ctrl';
+    const fxRow = document.createElement('div');
+    fxRow.className = 'mini-ctrl-row';
+    const fxLab = document.createElement('span');
+    fxLab.setAttribute('data-i18n', 'Effect');
+    fxLab.textContent = 'Effect';
+    fxRow.appendChild(fxLab);
+    const sel = document.createElement('select');
+    Object.keys(VOCAL_EFFECTS).forEach(key => {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.setAttribute('data-i18n', key);
+        opt.textContent = key;
+        sel.appendChild(opt);
+    });
+    sel.value = vocalFx.name;
+    fxRow.appendChild(sel);
+    fxWrap.appendChild(fxRow);
+    host.appendChild(fxWrap);
+
+    const fxParams = document.createElement('div');
+    host.appendChild(fxParams);
+    const rebuildFxParams = () => {
+        fxParams.innerHTML = '';
+        (VOCAL_EFFECTS[vocalFx.name].params || []).forEach(d => {
+            fxParams.appendChild(makeSlider(d.label, d.min, d.max, d.step,
+                () => vocalFx.params[d.key],
+                v => { vocalFx.params[d.key] = v; }));
+        });
+    };
+    sel.addEventListener('change', () => {
+        vocalFx.name = sel.value;
+        vocalFx.params = vocalFxDefaults(vocalFx.name);
+        rebuildVocalVoice();
+        rebuildFxParams();
+        saveSettings();
+    });
+    rebuildFxParams();
+    host.appendChild(makeSlider('Layer density', 0, 2, 0.05,
+        () => config.VOCAL_DENSITY, v => { config.VOCAL_DENSITY = v; }));
 }
 
 function makeSlider (labelKey, min, max, step, get, set, intFmt) {
@@ -3638,6 +3901,16 @@ const I18N_ZH = {
     'No audio track in the shared content — enable "share audio".': '共享内容没有音轨——请勾选"分享音频"。',
     'MIDI needs a secure context (https or localhost).': 'MIDI 需要安全上下文（https 或 localhost）。',
     'Pick an audio file first.': '请先选择一个音频文件。',
+    'Ribbon': '丝带',
+    'Effect': '特效',
+    'Layer master': '图层总控 · 频段',
+    'Layer density': '图层浓度 · 人声',
+    'Drift': '漂移',
+    'Rise': '上升',
+    'Softness': '柔和',
+    'Orbit': '轨道',
+    'Hue speed': '变色速度',
+    'Ring size': '环大小',
 };
 
 function t (s) {
@@ -4009,6 +4282,7 @@ function currentState () {
     return {
         config, mode: currentMode, filter: currentFilter, lang: currentLang,
         assignments, bandCfg, effectParams: liveParams,
+        vocalFx: { name: vocalFx.name, params: vocalFx.params },
     };
 }
 
@@ -4053,6 +4327,11 @@ function applyState (s) {
     }
     liveParams = BANDS.map((_, i) => Object.assign(defaultParams(assignments[i]),
         (Array.isArray(s.effectParams) && s.effectParams[i]) || {}));
+    if (s.vocalFx && VOCAL_EFFECTS[s.vocalFx.name]) {
+        vocalFx.name = s.vocalFx.name;
+        vocalFx.params = Object.assign(vocalFxDefaults(vocalFx.name), s.vocalFx.params || {});
+        rebuildVocalVoice();
+    }
 }
 
 function loadSettings () {
