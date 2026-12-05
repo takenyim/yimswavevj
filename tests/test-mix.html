@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- Temporary harness: vocal recognition quality on a synthesized band mix.
+     Metrics: detection rate (voiced while melody plays), pitch accuracy
+     (displayed note == playing note), false positives (instrumental only). -->
+<html>
+<head><meta charset="utf-8"><title>RUNNING</title></head>
+<body>
+<iframe id="app" src="test-mix-app.html" width="640" height="480"></iframe>
+<iframe id="out" src="test-mix-app.html?out" width="640" height="480"></iframe>
+<pre id="result">RUNNING</pre>
+<script>
+const results = [];
+const errors = [];
+function check (name, ok, detail) {
+    results.push((ok ? 'PASS' : 'FAIL') + ' ' + name + (detail ? ' — ' + detail : ''));
+    document.getElementById('result').textContent = 'RUNNING\n' + results.join('\n');
+}
+function note (text) {
+    results.push('INFO ' + text);
+    document.getElementById('result').textContent = 'RUNNING\n' + results.join('\n');
+}
+function finish () {
+    const failed = results.some(r => r.startsWith('FAIL')) || errors.length;
+    document.getElementById('result').textContent =
+        (failed ? 'RESULT:FAIL\n' : 'RESULT:PASS\n') + results.join('\n') +
+        (errors.length ? '\nERRORS:\n' + errors.join('\n') : '');
+    document.title = failed ? 'FAIL' : 'PASS';
+}
+window.onerror = (m) => { errors.push('harness: ' + m); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function run () {
+    const app = document.getElementById('app');
+    const out = document.getElementById('out');
+    await new Promise(r => app.addEventListener('load', r, { once: true }));
+    app.contentWindow.addEventListener('error', e => errors.push('app: ' + e.message));
+    out.contentWindow.addEventListener('error', e => errors.push('out: ' + e.message));
+    await sleep(2000);
+    const d = app.contentDocument;
+    const W = app.contentWindow;
+    const od = out.contentDocument;
+    const noteEl = d.getElementById('vocal-note');
+
+    // start the mix
+    d.querySelector('.src-btn[data-source="mic"]').click();
+    await sleep(1200);
+    check('overlay-closed', d.getElementById('overlay').classList.contains('hidden'));
+
+    // --- phase 1: melody + accompaniment, 10 s of polling ---
+    let expPolls = 0, detected = 0, correct = 0;
+    const confusions = {};
+    const tEnd = performance.now() + 10000;
+    while (performance.now() < tEnd) {
+        const exp = W.__expectedNote();
+        if (exp) {
+            expPolls++;
+            const disp = noteEl.textContent;
+            if (disp !== '—') {
+                detected++;
+                if (disp === exp) correct++;
+                else confusions[exp + '>' + disp] = (confusions[exp + '>' + disp] || 0) + 1;
+            }
+        }
+        await sleep(50);
+    }
+    const det = expPolls ? detected / expPolls : 0;
+    const acc = detected ? correct / detected : 0;
+    note('detection=' + (det * 100).toFixed(1) + '% accuracy=' + (acc * 100).toFixed(1) +
+        '% (polls=' + expPolls + ')');
+    const conf = Object.entries(confusions).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    if (conf.length) note('confusions: ' + conf.map(([k, v]) => k + 'x' + v).join(' '));
+
+    // --- phase 2: voice stops, band keeps playing -> false positives ---
+    W.__stopVoice();
+    await sleep(1000);                       // hangover flush
+    let fpPolls = 0, fpTotal = 0;
+    const fpNotes = {};
+    const tEnd2 = performance.now() + 4000;
+    while (performance.now() < tEnd2) {
+        fpTotal++;
+        const disp = noteEl.textContent;
+        if (disp !== '—') { fpPolls++; fpNotes[disp] = (fpNotes[disp] || 0) + 1; }
+        await sleep(50);
+    }
+    const fp = fpTotal ? fpPolls / fpTotal : 0;
+    note('false-positive=' + (fp * 100).toFixed(1) + '% (polls=' + fpTotal + ') notes=' + JSON.stringify(fpNotes));
+
+    // --- thresholds: the acceptance gate from the plan ---
+    check('detection>=70%', det >= 0.70, (det * 100).toFixed(1) + '%');
+    check('accuracy>=85%', acc >= 0.85, (acc * 100).toFixed(1) + '%');
+    check('falsepos<=5%', fp <= 0.05, (fp * 100).toFixed(1) + '%');
+
+    // --- regression: output window link ---
+    check('out-connected', !od.getElementById('out-status').classList.contains('show'));
+
+    finish();
+}
+run().catch(e => { errors.push('run: ' + (e && e.message)); finish(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Temporary harness: switch UI to zh, then list every [data-i18n] element whose
+     rendered text still equals its key (= untranslated). -->
+<html>
+<head><meta charset="utf-8"><title>RUNNING</title></head>
+<body>
+<iframe id="app" src="../index.html" width="800" height="600"></iframe>
+<pre id="result">RUNNING</pre>
+<script>
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function run () {
+    const app = document.getElementById('app');
+    await new Promise(r => app.addEventListener('load', r, { once: true }));
+    await sleep(1500);
+    const d = app.contentDocument;
+    const zhBtn = d.querySelector('.lang-opt[data-lang="zh"]');
+    if (!zhBtn) { document.getElementById('result').textContent = 'RESULT:FAIL\nno zh button'; return; }
+    zhBtn.click();
+    await sleep(400);
+    const missing = [];
+    d.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (el.textContent.trim() === k) missing.push('text: ' + JSON.stringify(k));
+    });
+    d.querySelectorAll('[data-i18n-title]').forEach(el => {
+        const k = el.getAttribute('data-i18n-title');
+        if (el.title === k) missing.push('title: ' + JSON.stringify(k));
+    });
+    d.querySelectorAll('[data-i18n-ph]').forEach(el => {
+        const k = el.getAttribute('data-i18n-ph');
+        if (el.placeholder === k) missing.push('ph: ' + JSON.stringify(k));
+    });
+    // also: visible latin-only strings inside the panel that have no data-i18n at all
+    const noKey = [];
+    d.querySelectorAll('#panel *').forEach(el => {
+        if (el.children.length) return;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.length < 2) return;
+        if (!/[A-Za-z]{3,}/.test(txt)) return;
+        if (el.hasAttribute('data-i18n')) return;
+        if (/^(MIDI|Hz|ms|MP3|WAV|OGG|ASCII|s)$/i.test(txt)) return;
+        noKey.push(el.tagName.toLowerCase() + ': ' + JSON.stringify(txt.slice(0, 60)));
+    });
+    const uniq = a => [...new Set(a)];
+    document.getElementById('result').textContent =
+        'RESULT:DONE\n== untranslated keys (' + uniq(missing).length + ') ==\n' + uniq(missing).join('\n') +
+        '\n== latin text without i18n key (' + uniq(noKey).length + ') ==\n' + uniq(noKey).slice(0, 40).join('\n');
+    document.title = 'DONE';
+}
+run().catch(e => { document.getElementById('result').textContent = 'RESULT:FAIL\n' + e.message; });
+</script>
+</body>
+</html>
