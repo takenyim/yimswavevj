@@ -413,6 +413,7 @@
         min-width: 56px; letter-spacing: 1px;
     }
     .vocal-note.singing { color: var(--success); }
+    .vocal-meter { display: block; width: 100%; height: 6px; margin-bottom: var(--sm); }
     .vocal-head input[type=color] {
         width: 26px; height: 22px; padding: 0;
         border: 1px solid var(--hairline); background: var(--surface-soft);
@@ -728,6 +729,7 @@
                 <span class="vocal-note" id="vocal-note">—</span>
                 <input type="color" id="vocal-color" class="band-color" data-i18n-title="Color" title="Color">
             </div>
+            <div class="band-meter vocal-meter"><span class="band-fill" id="vocal-clarity"></span></div>
             <div id="vocal-controls"></div>
         </section>
 
@@ -1803,6 +1805,20 @@ function ensureAudioGraph () {
     // source → comp → analyser; audible sources also comp → master → out
     audio.comp = audio.ctx.createDynamicsCompressor();
     audio.comp.connect(audio.analyser);
+    // vocal pitch path: band-limit to the singing range (2×HP 220 Hz,
+    // 2×LP 1100 Hz) so kick, bass and cymbals can't swamp the
+    // periodicity search; the fundamental survives via its harmonics
+    const hp1 = audio.ctx.createBiquadFilter(); hp1.type = 'highpass'; hp1.frequency.value = 220;
+    const hp2 = audio.ctx.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 220;
+    const lp1 = audio.ctx.createBiquadFilter(); lp1.type = 'lowpass'; lp1.frequency.value = 1100;
+    const lp2 = audio.ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 1100;
+    audio.vocalAnalyser = audio.ctx.createAnalyser();
+    audio.vocalAnalyser.fftSize = 4096;
+    audio.comp.connect(hp1);
+    hp1.connect(hp2);
+    hp2.connect(lp1);
+    lp1.connect(lp2);
+    lp2.connect(audio.vocalAnalyser);
     audio.master = audio.ctx.createGain();
     audio.master.gain.value = config.VOLUME;
     audio.master.connect(audio.ctx.destination);
@@ -2020,14 +2036,21 @@ const vocal = {
     f0: 0,                    // Hz, 0 = none
     note: -1,                 // smoothed MIDI note number, -1 = none
     voiced: false,
-    level: 0,                 // vocal loudness 0..1
+    level: 0,                 // vocal loudness 0..1 (clarity-weighted)
+    clarity: 0,               // periodicity quality of the current pitch
+    evidence: 0,              // leaky integrator driving the voiced state
+    tau: 0,                   // last accepted period (frame continuity)
     onset: false,             // new syllable / note change (this frame)
+    pendingNote: -1,          // candidate note awaiting 2-frame confirm
+    pendingN: 0,              // how many frames have agreed so far
     env: 0,                   // visual envelope
     pen: 0,                   // ribbon pen x position 0..1
     unvoicedT: 0,             // seconds since pitch was lost
+    quietT: 0,                // voiced-but-quiet timer (pad takeover guard)
+    rmsSlow: 0,               // slow loudness baseline of the accompaniment
     hist: [],                 // recent note estimates for median filter
 };
-const vocalTime = new Float32Array(2048);
+const vocalTime = new Float32Array(4096);
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 function noteNameOf (n) {
@@ -2036,15 +2059,26 @@ function noteNameOf (n) {
     return NOTE_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
 }
 
-/* YIN-lite: difference function + cumulative mean normalization,
-   absolute threshold, parabolic interpolation. Searches 70–1000 Hz. */
-function yinPitch (buf, sr) {
+/* What the audience sees: a phrase whose loudness collapsed (singer
+   stopped, an instrument holds the note) stops displaying within
+   ~0.1 s, while the state machine keeps its slower hysteresis. */
+function vocalSinging () {
+    return vocal.voiced && vocal.quietT < 0.1 && !!config.VOCAL_ON;
+}
+
+/* YIN-style tracker tuned for vocals inside a full mix:
+   - first local minimum under an ADAPTIVE threshold — never a global
+     minimum, which a bassline doubling the melody would win, dragging
+     the estimate octaves down;
+   - continuity bias toward the previous period to stop flicker;
+   - stricter acceptance under ~120 Hz where basslines live. */
+function yinPitch (buf, sr, prevTau) {
     const N = buf.length >> 1;
-    const tauMin = Math.max(2, Math.floor(sr / 1000));
-    const tauMax = Math.min(Math.floor(sr / 70), N - 1);
-    const d = yinPitch._d && yinPitch._d.length > tauMax ? yinPitch._d
-        : (yinPitch._d = new Float32Array(tauMax + 1));
-    for (let tau = tauMin; tau <= tauMax; tau++) {
+    const tauMin = Math.max(2, Math.floor(sr / 1050));
+    const tauMax = Math.min(Math.floor(sr / 100), N - 2);
+    const d = yinPitch._d && yinPitch._d.length > tauMax + 1 ? yinPitch._d
+        : (yinPitch._d = new Float32Array(tauMax + 2));
+    for (let tau = tauMin; tau <= tauMax + 1; tau++) {
         let sum = 0;
         for (let j = 0; j < N; j++) {
             const df = buf[j] - buf[j + tau];
@@ -2052,98 +2086,173 @@ function yinPitch (buf, sr) {
         }
         d[tau] = sum;
     }
-    // cumulative mean normalized difference
-    const thr = 0.25 - 0.2 * Math.min(1, Math.max(0, config.VOCAL_SENS));
-    let running = 0, found = -1;
-    for (let tau = tauMin; tau <= tauMax; tau++) {
-        running += d[tau];
-        const cmndf = running > 0 ? d[tau] * tau / running : 1;
-        if (found < 0) {
-            if (cmndf < thr) found = tau;
-        } else if (cmndf > d[found] * found / running) {
-            // keep walking while still descending past the first dip
-        }
-        if (found >= 0 && cmndf < (d[found] * found / running)) found = tau;
-        if (found >= 0 && tau > found + 4 && cmndf > 0.5) break;
+    const c = yinPitch._c && yinPitch._c.length > tauMax + 1 ? yinPitch._c
+        : (yinPitch._c = new Float32Array(tauMax + 2));
+    let run = 0;
+    for (let tau = tauMin; tau <= tauMax + 1; tau++) {
+        run += d[tau];
+        c[tau] = run > 0 ? d[tau] * tau / run : 1;
     }
-    if (found < 0) return 0;
-    // refine: local minimum around `found`
-    let best = found;
-    for (let tau = Math.max(tauMin + 1, found - 3); tau <= Math.min(tauMax - 1, found + 3); tau++) {
-        running = 0;
-        for (let k = tauMin; k <= tau; k++) running += d[k];
-        const c = running > 0 ? d[tau] * tau / running : 1;
-        let rb = 0;
-        for (let k = tauMin; k <= best; k++) rb += d[k];
-        const cb = rb > 0 ? d[best] * best / rb : 1;
-        if (c < cb) best = tau;
+    let minVal = Infinity;
+    for (let tau = tauMin + 1; tau <= tauMax - 1; tau++)
+        if (c[tau] < minVal) minVal = c[tau];
+    const thr = 0.575 - 0.25 * Math.min(1, Math.max(0, config.VOCAL_SENS));
+    if (minVal > thr) return { f0: 0, clarity: 0, tau: 0 };
+    // classic YIN: the FIRST local minimum under the fixed threshold —
+    // an adaptive one collapses onto the mix's common multiple period
+    // (bass + pad + voice all align there) and drops octaves
+    let best = -1;
+    for (let tau = tauMin + 1; tau <= tauMax - 1; tau++) {
+        if (c[tau] < thr && c[tau] <= c[tau - 1] && c[tau] < c[tau + 1]) { best = tau; break; }
     }
-    const tau = best;
-    if (tau <= tauMin || tau >= tauMax) return 0;
-    // parabolic interpolation on the raw difference values
-    const a = d[tau - 1], b = d[tau], c2 = d[tau + 1];
-    const denom = a - 2 * b + c2;
-    const shift = denom !== 0 ? 0.5 * (a - c2) / denom : 0;
-    const period = tau + Math.max(-0.5, Math.min(0.5, shift));
-    return period > 0 ? sr / period : 0;
+    if (best < 0) return { f0: 0, clarity: 0, tau: 0 };
+    // octave-up probe: half the period nearly as periodic means the dip
+    // sits on a common multiple — climb toward the true fundamental
+    while (best / 2 >= tauMin + 1) {
+        let bt = -1, bv = Infinity;
+        const half = Math.round(best / 2);
+        for (let tau = Math.max(tauMin + 1, half - 2); tau <= Math.min(tauMax - 1, half + 2); tau++)
+            if (c[tau] < bv) { bv = c[tau]; bt = tau; }
+        if (bt > 0 && bv < thr * 1.2) best = bt;
+        else break;
+    }
+    // continuity: a nearly-as-good dip near the previous period wins,
+    // but never let it lock onto a doubled period
+    if (prevTau >= tauMin && prevTau <= tauMax) {
+        let bt = -1, bv = Infinity;
+        const lo = Math.max(tauMin + 1, Math.round(prevTau * 0.94));
+        const hi = Math.min(tauMax - 1, Math.round(prevTau * 1.06));
+        for (let tau = lo; tau <= hi; tau++)
+            if (c[tau] < bv) { bv = c[tau]; bt = tau; }
+        if (bt > 0 && bv < c[best] + 0.06 && bt < best * 1.8) best = bt;
+    }
+    // below ~B2 the mix belongs to the bassline: a sine bass passes any
+    // dip-depth check, so reject the whole region outright — sung lows
+    // there just hold the previous note instead of lying
+    if (sr / best < 125) return { f0: 0, clarity: 0, tau: 0 };
+    const a = c[best - 1], b = c[best], c2 = c[best + 1];
+    const den = a - 2 * b + c2;
+    const shift = den !== 0 ? 0.5 * (a - c2) / den : 0;
+    const period = best + Math.max(-0.5, Math.min(0.5, shift));
+    if (period <= 0) return { f0: 0, clarity: 0, tau: 0 };
+    return {
+        f0: sr / period,
+        clarity: Math.max(0, Math.min(1, (thr - c[best]) / thr * 1.6)),
+        tau: period,
+    };
 }
 
 function updateVocal (dt) {
     if (IS_OUT) return;      // output window: state arrives over the live link
-    if (!audio.active || audio.midiActive || !audio.analyser || !audio.ctx || !config.VOCAL_ON) {
+    if (!audio.active || audio.midiActive || !audio.vocalAnalyser || !config.VOCAL_ON) {
         vocal.voiced = false;
         vocal.note = -1;
+        vocal.evidence = 0;
+        vocal.clarity = 0;
+        vocal.tau = 0;
+        vocal.pendingNote = -1;
         vocal.level = Math.max(0, vocal.level - dt * 2);
         vocal.hist.length = 0;
         return;
     }
-    audio.analyser.getFloatTimeDomainData(vocalTime);
+    audio.vocalAnalyser.getFloatTimeDomainData(vocalTime);
     let rms = 0;
     for (let i = 0; i < vocalTime.length; i++) rms += vocalTime[i] * vocalTime[i];
     rms = Math.sqrt(rms / vocalTime.length);
 
-    const gate = 0.012 / Math.max(0.25, config.VOCAL_GAIN);
-    const f0 = rms > gate ? yinPitch(vocalTime, audio.ctx.sampleRate) : 0;
+    const gate = 0.006 / Math.max(0.25, config.VOCAL_GAIN);
+    let res = { f0: 0, clarity: 0, tau: 0 };
+    if (rms > gate)
+        res = yinPitch(vocalTime, audio.ctx.sampleRate, vocal.evidence > 0.05 ? vocal.tau : 0);
 
-    if (f0 > 0) {
-        vocal.unvoicedT = 0;
-        vocal.f0 = f0;
-        const n = 69 + 12 * Math.log2(f0 / 440);
+    if (res.f0 > 0) {
+        vocal.tau = res.tau;
+        vocal.f0 = res.f0;
+        vocal.clarity = res.clarity;
+        vocal.evidence = Math.min(1, vocal.evidence + res.clarity * dt * 12);
+        const n = 69 + 12 * Math.log2(res.f0 / 440);
         vocal.hist.push(n);
         if (vocal.hist.length > 5) vocal.hist.shift();
         const sorted = vocal.hist.slice().sort((a, b) => a - b);
         const med = sorted[sorted.length >> 1];
         if (!vocal.voiced) {
-            if (vocal.hist.length >= 3) {           // 3 stable frames to attack
+            // a living voice always wobbles (vibrato, drift); a synth
+            // pad sits on its frequency dead still — require movement.
+            // And singing makes the band louder than its own baseline;
+            // a sustained chord pad never jumps above itself.
+            let swing = 0;
+            if (vocal.hist.length >= 4) {
+                let lo = Infinity, hi = -Infinity;
+                for (const v of vocal.hist) { if (v < lo) lo = v; if (v > hi) hi = v; }
+                swing = hi - lo;
+            }
+            if (vocal.evidence > 0.38 && swing > 0.12 && swing < 2.5 && res.f0 >= 125 &&
+                rms > vocal.rmsSlow * 1.25 + 0.002) {
                 vocal.voiced = true;
                 vocal.onset = true;
                 vocal.note = med;
             }
         } else if (Math.abs(med - vocal.note) > 0.7) {
-            vocal.onset = true;                      // melody moved: new note
-        }
+            // snap on a confirmed leap — one stray frame can't drag the
+            // ribbon an octave away; near-octave leaps need 3 frames
+            const jump = Math.abs(med - vocal.note);
+            const need = jump >= 10 ? 3 : 2;
+            if (vocal.pendingNote >= 0 && Math.abs(med - vocal.pendingNote) < 0.6) {
+                vocal.pendingN++;
+                if (vocal.pendingN >= need) {
+                    vocal.onset = true;
+                    vocal.note = med;
+                    vocal.pendingNote = -1;
+                    vocal.pendingN = 0;
+                }
+            } else { vocal.pendingNote = med; vocal.pendingN = 1; }
+        } else { vocal.pendingNote = -1; vocal.pendingN = 0; }
         if (vocal.voiced) {
-            // fast tracking so glissando/vibrato stay visible
-            vocal.note += (med - vocal.note) * (1 - Math.exp(-dt * 25));
-            const lvl = Math.min(1, rms * 9 * config.VOCAL_GAIN);
-            vocal.level += (lvl - vocal.level) * (1 - Math.exp(-dt * 18));
+            vocal.note += (med - vocal.note) * (1 - Math.exp(-dt * 18));
+            vocal.unvoicedT = 0;
+            // loudness collapse: the singer stopped but an instrument
+            // holds a matching pitch — close the phrase anyway.
+            // Hysteresis band so accompaniment swells can't reset it.
+            if (rms < vocal.rmsSlow * 1.08 + 0.0015) {
+                vocal.quietT += dt;
+                if (vocal.quietT > 0.35) {
+                    vocal.voiced = false;
+                    vocal.note = -1;
+                    vocal.tau = 0;
+                    vocal.quietT = 0;
+                    vocal.pendingNote = -1;
+                    vocal.pendingN = 0;
+                }
+            } else if (rms > vocal.rmsSlow * 1.18 + 0.002) vocal.quietT = 0;
         }
+        const lvl = Math.min(1, rms * 7 * config.VOCAL_GAIN) * (0.35 + 0.65 * res.clarity);
+        vocal.level += (lvl - vocal.level) * (1 - Math.exp(-dt * 15));
     } else {
+        vocal.clarity = Math.max(0, vocal.clarity - dt * 3);
+        vocal.evidence = Math.max(0, vocal.evidence - dt * 1.8);
         vocal.hist.length = 0;
-        vocal.unvoicedT += dt;
-        if (vocal.unvoicedT > 0.12) {                // short hangover over consonants
-            vocal.voiced = false;
-            vocal.note = -1;
-        }
-        vocal.level = Math.max(0, vocal.level - dt * 3);
+        if (vocal.voiced) {
+            vocal.unvoicedT += dt;
+            // hysteresis: consonants and quick breaths don't cut the ribbon
+            if (vocal.evidence < 0.12 || vocal.unvoicedT > 0.35) {
+                vocal.voiced = false;
+                vocal.note = -1;
+                vocal.tau = 0;
+                vocal.unvoicedT = 0;
+                vocal.pendingNote = -1;
+            }
+        } else vocal.tau = 0;
+        vocal.level = Math.max(0, vocal.level - dt * 2.5);
     }
+    // accompaniment loudness baseline, frozen while a phrase is open
+    if (!vocal.voiced) vocal.rmsSlow += (rms - vocal.rmsSlow) * (1 - Math.exp(-dt / 3));
 }
 
 /* The voice itself: a glowing ribbon that writes the melody into the
    fluid — pen scrolls left→right and wraps, pitch sets the height,
    loudness the brightness; note changes burst. Free of the band lanes. */
 function vocalDraw (dt) {
-    const target = (vocal.voiced && config.VOCAL_ON) ? Math.min(1, vocal.level * 1.5) : 0;
+    const target = vocalSinging() ? Math.min(1, vocal.level * 1.5) : 0;
     vocal.env += (target - vocal.env) * (1 - Math.exp(-dt * (target > vocal.env ? 18 : 4)));
     if (vocal.env > 0.02 && config.VOCAL_ON) {
         vocal.pen = (vocal.pen + dt * 0.09) % 1;
@@ -3052,9 +3161,11 @@ function updateBandMeters () {
     }
     const vn = document.getElementById('vocal-note');
     if (vn) {
-        const txt = (vocal.voiced && config.VOCAL_ON) ? noteNameOf(vocal.note) : '—';
+        const txt = vocalSinging() ? noteNameOf(vocal.note) : '—';
         if (vn.textContent !== txt) vn.textContent = txt;
-        vn.classList.toggle('singing', vocal.voiced && config.VOCAL_ON);
+        vn.classList.toggle('singing', vocalSinging());
+        const vf = document.getElementById('vocal-clarity');
+        if (vf) vf.style.transform = 'scaleX(' + vocal.evidence.toFixed(3) + ')';
     }
 }
 
@@ -3069,7 +3180,13 @@ function buildVocalSection () {
     host.appendChild(makeSlider('Sensitivity', 0, 1, 0.05, () => config.VOCAL_SENS, v => { config.VOCAL_SENS = v; }));
     const color = document.getElementById('vocal-color');
     color.value = config.VOCAL_COLOR;
-    color.oninput = () => { config.VOCAL_COLOR = color.value; saveSettings(); };
+    const vf = document.getElementById('vocal-clarity');
+    if (vf) vf.style.background = config.VOCAL_COLOR;
+    color.oninput = () => {
+        config.VOCAL_COLOR = color.value;
+        if (vf) vf.style.background = color.value;
+        saveSettings();
+    };
 }
 
 function makeSlider (labelKey, min, max, step, get, set, intFmt) {
@@ -4127,7 +4244,7 @@ function linkBroadcastAudio () {
         on: audio.bands.map(b => b.onset),
         st: audio.bands.map(b => b.strength),
         al: audio.level,
-        vo: [vocal.note, vocal.voiced ? 1 : 0, vocal.level, vocal.onset ? 1 : 0],
+        vo: [vocal.note, vocalSinging() ? 1 : 0, vocal.level, vocal.onset ? 1 : 0],
     });
 }
 function linkBroadcastBg (url) {
