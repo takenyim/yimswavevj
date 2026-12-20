@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.3 • Live</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.4 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -30,107 +30,167 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(max-width:400px){aside.glass{width:100%}}
 @media(prefers-reduced-motion:reduce){aside.glass{animation:none}}
 @media(min-width:761px){body:not(.fold) footer{left:max(350px,calc(var(--l) + 334px))}body:not(.fold) #summary{display:none}body:not(.fold) #pair{margin-right:auto}body:not(.fold) #track{max-width:14vw}}@media(min-width:761px) and (max-width:1050px){body:not(.fold) #track{display:none}body:not(.fold) footer,body:not(.fold) .tools{gap:6px 10px}body:not(.fold) .readings{left:calc(332px + 3vw)}body:not(.fold) .strip{max-width:calc(100% - 421px)}}
-</style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>A · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><strong>ORTHO <em>08.3</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">LIVE</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+#bias{margin:12px 0 5px;line-height:1.5;display:block}#whichBand{margin-top:12px;width:100%}.meter span{width:49px}#envelopes label{margin:8px 0}#resetAllBands,#resetBand{flex:1}</style>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><strong>ORTHO <em>08.4</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
-<nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="hint"></small><section id="performance" hidden>
+<nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="performance" hidden>
 <div class="row"><b>舞台输出</b><div class="space"></div><button id="safe">低负载</button></div>
-<label>绘制方式<select id="backend"><option value="auto">自动 · 优先 WebGL 2</option><option value="cpu">CPU · Canvas 2D</option></select></label>
-<label>渲染长边<select id="res"><option value="0">自动 · 上限 1680</option><option value="854">854 px · 480p</option><option value="960">960 px · 540p</option><option value="1280">1280 px · 720p</option><option value="1600">1600 px · 900p</option><option value="1920">1920 px · 1080p</option><option value="2560">2560 px · 1440p</option><option value="3840">3840 px · 2160p</option></select></label>
+<label>绘制方式<select id="backend"><option value="auto">自动 · 优先图形加速</option><option value="cpu">处理器绘制</option></select></label>
+<label>渲染长边<select id="res"><option value="0">自动 · 上限 1680</option><option value="854">854 像素 · 480p</option><option value="960">960 像素 · 540p</option><option value="1280">1280 像素 · 720p</option><option value="1600">1600 像素 · 900p</option><option value="1920">1920 像素 · 1080p</option><option value="2560">2560 像素 · 1440p</option><option value="3840">3840 像素 · 2160p</option></select></label>
 <label>帧率上限<select id="fps"><option>24</option><option>25</option><option>30</option><option>50</option><option selected>60</option></select></label>
 <div id="perf"></div><small>保持窗口比例，横竖屏自动适配。实际帧率受设备和屏幕刷新率限制。</small><hr>
 <b>起音与同步</b>
 <div id="timing"></div>
-<small>文件提前量为正时画面先行。现场输入只能追加延时，画面落后时保持 0。A/B 模拟使用同一文件时钟。</small>
+<small>文件提前量为正时画面先行。现场输入只能追加延时，画面落后时保持 0。模拟对照使用同一文件时钟。</small>
 <hr><div class="row"><button id="match">输入增益匹配 · 5 秒</button><button id="restore">默认</button></div><p id="matchState">启用输入后，在演奏典型强度时匹配。仅调整软件增益。</p>
 </section><div id="input">
-<div class="row"><select id="mode" aria-label="输入模式"><option value="file">文件</option><option value="mic">MIC 拾音</option><option value="line">LINE 线路</option><option value="ab">A/B 房间</option><option value="sim">A/B 模拟</option></select><select id="channel" aria-label="声道"><option>L · CH1</option><option>R · CH2</option><option>L + R</option></select></div>
+<div class="row"><select id="mode" aria-label="输入模式"><option value="file">文件</option><option value="mic">麦克风</option><option value="line">线路</option><option value="ab">房间对照</option><option value="sim">模拟对照</option></select><select id="channel" aria-label="声道"><option>左声道 · 1</option><option>右声道 · 2</option><option>左右混合</option></select></div>
 <select id="device" aria-label="输入设备"><option value="">授权后优选 FLOW 8 MIC 1/2</option></select>
 <div class="row"><button id="connect">启用输入</button><button id="refresh">刷新</button><button id="stop">断开</button></div>
 <p id="state">麦克风关闭 · 不监听回放</p>
 <div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
 <div id="knobs"></div><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div><p id="guide">约 130 秒 · 只记录分析指标</p>
-<hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
-<div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— BPM</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
-</aside><footer><div class="tools" id="tools"></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">Pulse · 原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
-<script id="worklet" type="text/plain">class Capture extends AudioWorkletProcessor{
- constructor(){super();this.n=0;this.bins=new Float64Array(6);this.L=this.R=this.pl=this.pr=0;this.cfg={ch:0,cut:35};this.port.onmessage=e=>{this.cfg=e.data};this.dc=this.a=this.b=this.c=this.d=0;this.co=[105,280,950,3300].map(f=>1-Math.exp(-6.283*f/sampleRate))}
- process(inputs,outputs){
- for(let c of outputs[0])c.fill(0)
- let channels=inputs[0],l=channels[0],r=channels[1],f=this.cfg,co=this.co
- if(!l)return true
- let hp=1-Math.exp(-6.283*f.cut/sampleRate)
- for(let i=0;i<l.length;i++){
- let x=l[i],y=r?r[i]:0
- this.L+=x*x;this.R+=y*y;this.pl=Math.max(this.pl,Math.abs(x));this.pr=Math.max(this.pr,Math.abs(y))
- let v=f.ch===1?y:f.ch===2&&r?(x+y)*.5:x
- this.dc+=hp*(v-this.dc);if(hp)v-=this.dc
- this.a+=co[0]*(v-this.a);this.b+=co[1]*(v-this.b);this.c+=co[2]*(v-this.c);this.d+=co[3]*(v-this.d)
- let B=this.bins;B[0]+=v*v;B[1]+=this.a*this.a;B[2]+=(this.b-this.a)**2;B[3]+=(this.c-this.b)**2;B[4]+=(this.d-this.c)**2;B[5]+=(v-this.d)**2
- if(++this.n>=Math.round(sampleRate/100)){
- this.port.postMessage({f:Array.from(B,z=>Math.sqrt(z/this.n)),l:Math.sqrt(this.L/this.n),r:Math.sqrt(this.R/this.n),pl:this.pl,pr:this.pr,channels:channels.length})
- this.n=this.pl=this.pr=this.L=this.R=0;B.fill(0)
- }
- }
- return true
- }
-}
-registerProcessor("ortho",Capture)</script><script>let cover=true;
+<hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>七段响应</b><div class="row"><select id="whichBand" aria-label="选择频段"></select></div><div id="envelopes"></div><div class="row"><button id="resetBand">还原此段</button><button id="resetAllBands">还原七段</button></div><small>频段参数随设备保留，切换运动预设时不变。原始音量继续控制展开宽度。</small><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
+<div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— 拍/分</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
+</aside><footer><div class="tools" id="tools"></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
+<script>let cover=true;
 
 const {sin,cos,exp,sqrt,abs,min,max,PI,tanh}=Math,cl=x=>max(0,min(1,x)),smooth=x=>cl(x)**2*(3-2*cl(x)),hz=50
-function analyse(buf,hz=50){
- const sr=buf.sampleRate,l=buf.getChannelData(0),r=buf.getChannelData(buf.numberOfChannels-1),F=[],coef=[105,280,950,3300].map(f=>1-exp(-6.283*f/sr))
- let p=0,a=0,b=0,c=0,d=0
- for(let t=0;t<buf.duration*hz;t++){
- let q=0,s=0,m=0,h=0,e=0,v=0,k=0
- for(let end=min(l.length,Math.floor((t+1)*sr/hz));p<end;p++){
- let x=(l[p]+r[p])*.5;a+=coef[0]*(x-a);b+=coef[1]*(x-b);c+=coef[2]*(x-c);d+=coef[3]*(x-d)
- v+=x*x;q+=a*a;s+=(b-a)**2;m+=(c-b)**2;h+=(d-c)**2;e+=(x-d)**2;k++
+// One 100 Hz signal path. No renderer, browser UI, or global settings dependencies.
+function createVJAudio(){
+ const edges=[30,80,200,500,1500,3500,7000,14000]
+ const names=['超低频','低频','低中频','中频','中高频','高频','极高频']
+ const defaults=()=>names.map((_,i)=>({attack:[10,28,12,35,18,8,6][i],release:[150,310,140,300,180,110,90][i],gain:1,sens:.5,on:true}))
+ const {min,max,sqrt,exp,round,log10,PI}=Math,cl=x=>max(0,min(1,x))
+ // Each band uses a Butterworth high-pass and low-pass pair. Keep state across blocks.
+ function sampler(sr,publish){
+  const co=new Float64Array(14*7),sums=new Float64Array(8)
+  for(let j=0;j<14;j++){
+   let hi=j%2===0,h=edges[(j+1)>>1],w=2*PI*min(h/sr,.48)
+   let c=Math.cos(w),a=Math.sin(w)/Math.SQRT2,k=1/(1+a),b=(1+(hi?c:-c))*k/2
+   co.set([b,(hi?-2:2)*b,b,2*c*k,(a-1)*k],7*j)
+  }
+  let n=0,offset=0,tick=1,dc=0,L=0,R=0,pl=0,pr=0,oldCh=-1
+  function flush(stereo){
+   if(!n)return
+   publish({f:Array.from(sums,v=>sqrt(v/n)),l:sqrt(L/n),r:sqrt(R/n),pl,pr,channels:stereo?2:1})
+   sums.fill(0);L=R=pl=pr=n=0
+  }
+  function push(l,r,ch=0,cut=0){
+   if(ch!==oldCh){
+    for(let i=5;i<co.length;i+=7)co[i]=co[i+1]=0
+    n=offset=dc=L=R=pl=pr=0;tick=1;sums.fill(0);oldCh=ch
+   }
+   let hp=1-exp(-2*PI*cut/sr)
+   for(let i=0;i<l.length;i++){
+    let x=l[i],y=r?r[i]:0
+    L+=x*x;R+=y*y;pl=max(pl,Math.abs(x));pr=max(pr,Math.abs(y))
+    let v=ch===1?y:ch===2&&r?(x+y)*.5:x
+    dc+=hp*(v-dc);if(hp)v-=dc
+    sums[0]+=v*v
+    let a=v
+    for(let j=0;j<14;j++){
+     const k=j*7,z=co[k]*a+co[k+5]
+     co[k+5]=co[k+1]*a+co[k+3]*z+co[k+6]
+     co[k+6]=co[k+2]*a+co[k+4]*z
+     if(j&1){if(edges[j>>1]<sr*.48)sums[(j>>1)+1]+=z*z;a=v}else a=z
+    }
+    n++;offset++
+    if(offset>=round(sr*tick/100)){flush(!!r);tick++}
+   }
+  }
+  return {push,flush}
  }
- F.push([v,q,s,m,h,e].map(x=>sqrt(x/max(1,k))))
+ function analyse(buf){
+  let rows=[],s=sampler(buf.sampleRate,d=>rows.push(d.f))
+  s.push(buf.getChannelData(0),buf.numberOfChannels>1?buf.getChannelData(1):null,2);s.flush(buf.numberOfChannels>1)
+  return rows
  }
- return F
+ function reference(rows){
+  const v=Array.from({length:8},(_,k)=>Float32Array.from(rows,r=>r[k]).sort()[Math.floor(rows.length*.98)]||0)
+  return v.map((x,i)=>max(.0001,x,v[0]*(i>5?.18:.08)))
+ }
+ function tracker(cfg,refs){
+  let ref=[.18,.12,.12,.09,.09,.07,.046,.036],floor=[.07,.05,.05,.035,.035,.03,.028,.021]
+  let avg=new Float64Array(8),env=new Float64Array(7),last=new Int32Array(7).fill(-100)
+  let n=0,gate=0,history=[],phase=0,period=0,confidence=0,prev=null,before=null,lk=-90,ls=-90,center=.4,sustain=0,base=0,mel=0,silent=0
+  return (f,input)=>{
+   n++
+   const gain=10**(input.gain/20),level=20*log10(max(1e-6,f[0]*gain))
+   let target=cl((level-input.gate+3)/6);target*=target*(3-2*target)
+   gate+=(target-gate)*(1-exp(-10/max(1,target>gate?input.attack:input.release)))
+   if(gate<.001)gate=0
+   const raw=[],rise=[],bands=[],events=[]
+   for(let i=0;i<8;i++){
+    let s=f[i]*gain*gate,c=i?cfg.bands[i-1]:null
+    ref[i]=max(floor[i],ref[i]*.999,s,i>5?ref[0]*.16:0)
+    const value=cl((s/(refs?refs[i]:ref[i]))**.67*(c?(c.on?c.gain:0):1))
+    raw.push(value)
+    let r=max(0,value-avg[i]);rise.push(r)
+    avg[i]+=(value-avg[i])*.0593
+    if(!i)continue
+    let k=i-1
+    env[k]+=(value-env[k])*(1-exp(-10/max(1,value>env[k]?c.attack:c.release)))
+    if(!c.on)env[k]=0
+    bands.push(env[k])
+    let fired=r>.28-.19*c.sens&&value>.13&&n-last[k]>=10&&(!prev||value>prev.raw[i]+.035)
+    if(fired)last[k]=n
+    events.push(fired?cl(r*2.4):0)
+   }
+   let vol=raw[0],bass=max(bands[0],bands[1]),mid=bands[3],high=bands[4],air=.55*bands[5]+.45*bands[6]
+   let [dv,dk,db,dl,dm,dh,dt,da]=rise,lowRise=max(dk,db*.82),top=max(dt,da)
+   const attack=cl(1.4*dv+dm+.7*dh+.6*top),flux=cl(lowRise*1.7+dh+top+.5*dv)
+   center+=((mid*.34+high*.77+air*.95)/(bands[2]+mid+high+air+.001)-center)*.0835
+   sustain+=((mid*.65+high*.35)-sustain)*.03875;base+=(sustain-base)*.00652
+   mel+=(cl(.65*sustain+1.7*max(0,sustain-base)+.52*max(0,mid-bass)+.4*dm-.23*air)-mel)*.054
+   history.push(flux);if(history.length>1200)history.shift()
+   silent=vol<.008?silent+1:0
+   if(silent===250){history=[];period=confidence=0}
+   if(history.length>=300&&n%100===0){
+    let best=0
+    for(let j=34;j<=100;j++){
+     let a=.01,b=.01,s=0
+     for(let i=j;i<history.length;i++){let v=history[i],u=history[i-j];a+=v*v;b+=u*u;s+=u*v}
+     s/=sqrt(a*b);if(s>best){best=s;period=j}
+    }
+    confidence=cl((best-.23)*2);let score=0
+    for(let j=0;j<period;j++){let a=0;for(let i=j;i<history.length;i+=period)a+=history[i];if(a>score){phase=n-history.length+1+j;score=a}}
+   }
+   let beat=period?confidence*exp(-((n-phase-round((n-phase)/period)*period)**2)/76):0
+   const hit=cl(lowRise*2.25+.42*dl+.24*dv-.53*top-.12*avg[1])
+   const snap=cl(dt*.65+da*.4+dh*.87+dm*.68+dl*.44+dv*.43-lowRise*.43)
+   let kick=0,snare=0
+   if(prev){
+    let threshold=(50-cfg.beat)*.003
+    if(n-lk>=24&&max(prev.raw[1],prev.raw[2])>.23&&prev.hit>.46+threshold&&prev.hit>=(before?.hit||0)&&prev.hit>hit){
+     lk=n;kick=(.48+.83*prev.hit)*(.4+.6*max(bands[0],bands[1]))
+    }
+    let sc=.62*prev.snap+.16*prev.attack+.12*prev.top+.1*prev.beat
+    if(n-ls>=18&&prev.top>.5&&prev.raw[5]>.28&&prev.raw[3]>.21&&prev.snap>.44&&sc>.70+(refs?0:.065)+threshold*.7&&prev.attack>.35&&prev.snap>=(before?.snap||0)&&prev.snap>snap){
+     ls=n;snare=sc*(.45+.55*bands[2])
+    }
+   }
+   before=prev;prev={raw,hit,snap,attack,top:max(raw[6],raw[7]),beat}
+   return {bands,events,vol,bass,mid,high,air,attack,sustain,mel,center,kick,snare,beat,confidence,level,gate,bpm:confidence>.18?round((period<=44?3000:6000)/period):0}
+  }
+ }
+ function worklet(){
+  return createVJAudio.toString()+`
+  class Capture extends AudioWorkletProcessor{
+   constructor(){super();this.cfg={ch:0,cut:35};this.port.onmessage=e=>this.cfg=e.data;this.meter=createVJAudio().sampler(sampleRate,d=>this.port.postMessage(d))}
+   process(inputs,outputs){
+    for(const c of outputs[0])c.fill(0)
+    let [l,r]=inputs[0]
+    if(l)this.meter.push(l,r,this.cfg.ch,this.cfg.cut)
+    return true
+   }
+  }
+  registerProcessor("ortho",Capture)`
+ }
+ return {edges,names,defaults,sampler,analyse,reference,tracker,worklet}
 }
-function detect(F){
- let refs=F[0].map((_,i)=>F.map(q=>q[i]).sort((a,b)=>a-b)[Math.floor(F.length*.98)]||1)
- let avg=Array(6).fill(0),sustain=0,mel=0,center=0,base=0
- let T=F.map((row,i)=>{
- let bands=row.map((v,k)=>cl((v/refs[k])**.67)),rise=bands.map((x,k)=>max(0,x-avg[k]))
- let [vol,bass,low,mid,high,air]=bands,[dv,db,dl,dm,dh,da]=rise
- let attack=cl(1.4*dv+dm+dh*.7+da*.6)
- let flux=cl(db*1.7+dh+da+.5*dv)
- let pitch=(mid*.34+high*.77+air*.95)/(low+mid+high+air+.001)
- center+=(pitch-center)*.16
- sustain+=((mid*.65+high*.35)-sustain)*.076
- base+=(sustain-base)*.013
- mel+= (cl(.65*sustain+1.7*max(0,sustain-base)+.52*max(0,mid-bass)+.4*dm-.23*air)-mel)*.105
- let hit=cl((db*2.25+.42*dl+.24*dv-.53*da-.12*avg[1]))
- let snap=cl(da*1.05+dh*.87+dm*.68+dl*.44+dv*.43-db*.43)
- bands.forEach((x,k)=>avg[k]+=(x-avg[k])*.115)
- return {bands,vol,bass,low,mid,high,air,attack,flux,center,sustain,mel,hit,snap,kick:0,snare:0,bpm:0,beat:0}
- })
- let lag=0,phase=0,conf=0,lastK=-100,lastS=-100
- for(let i=0;i<T.length;i++){
- if(!(i%150)){
- let start=max(0,i-300),end=min(T.length,i+300),best=0,period=0
- for(let j=20;j<=50;j++){
- let score=0,p=.01,q=.01
- for(let n=start+j;n<end;n++){let a=T[n].flux,b=T[n-j].flux;score+=a*b;p+=a*a;q+=b*b}
- score/=sqrt(p*q);if(score>best){best=score;period=j}
- }
- conf=cl((best-.23)*2);lag=period||30
- let score=0
- for(let j=0;j<lag;j++){let s=0;for(let n=start+j;n<end;n+=lag)s+=T[n].flux+.55*((T[n-1]?.flux||0)+(T[n+1]?.flux||0));if(s>score){score=s;phase=start+j}}
- }
- let q=T[i],dist=abs((i-phase)/lag-Math.round((i-phase)/lag))*lag,beat=exp(-dist*dist/19)
- q.bpm=conf>.18?Math.round((lag<=22?1500:3000)/lag):0;q.beat=beat*conf
- let peak=k=>q[k]>=(T[i-1]?.[k]||0)&&q[k]>(T[i+1]?.[k]||0)
- if(i-lastK>=12&&q.bass>.21&&q.hit>.29+(50-tune.beat)*.0026&&peak('hit')){lastK=i;q.kick=.48+.83*q.hit}
- let score=.62*q.snap+.16*q.attack+.12*q.air+.10*q.beat
- if(i-lastS>=9&&q.air>.55&&q.high>.29&&q.low>.22&&q.snap>.44&&score>.64+(50-tune.beat)*.002&&peak('snap')){lastS=i;q.snare=score}
- }
- return T
-}
+
+const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
 function engine(){const nx=118,ny=36,sz=nx*ny
 let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
 function clearField(){asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
@@ -166,9 +226,9 @@ function step(q,P){
  let dx=(u-x0)*1.6,dy=v-sy,dist=dx*dx+dy*dy
  let force=kick*1.82*exp(-dist*155)
  let a=v-(1-mx)*.7-.15-.09*sin(10*d+flow)
- force+=mel*(attack*(.31+.14*fast)+.0095*q.mel)*exp(-((u-.31)**2)*44-a*a*75)
+ force+=mel*(attack*(.31+.14*fast)+.0095*q.mel+.035*q.events[3]+.025*q.events[4])*exp(-((u-.31)**2)*44-a*a*75)
  force+=snap*.59*cos(22*v)*exp(-((u-.44)**2)*26)
- force+=air*(q.air*.0015+attack*.04)*sin(74*d+24*v+flow*12)
+ force+=air*(q.air*.0015+attack*.04*q.air+.034*q.events[6]+.018*q.events[5])*sin(74*d+24*v+flow*12)
  force+=.0019*bass*q.bass*sin(11*d+2*sin(6*v+flow*2))
  let drift=speedRow*(.36+.26*evo*sin(8*u+v*6+flow*3))
  let uv=U[i]+drift*((x?U[i-1]:U[i])-U[i])
@@ -253,21 +313,40 @@ let bitmap
 return {render,step,clearField,hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
 
 const $=x=>document.querySelector(x),canvas=$('canvas'),ctx=canvas.getContext('2d'),song=new Audio(),bank=$('#bank'),seek=$('#seek'),note=$('#note')
-const defs=['流速','翻涌','弹性','纵深','运动惯性','弥散','输入灵敏度','纵向展开','低频','军鼓','旋律','高频','光栅数量','线宽','对比度','亮度','边缘圆润度']
-const rock=[55,55,60,65,45,55,60,75,80,85,65,40,65,2,70,85],presets={'Rock':rock,'Jazz':[40,45,65,58,55,50,62,72,55,65,85,55,61,2,68,85],'Classical':[30,40,70,65,75,75,70,82,40,25,90,45,73,1.8,68,87],'Electronic':[70,65,40,78,25,40,54,78,95,90,50,70,69,2.4,80,85],'Ambient':[20,70,85,68,90,90,69,70,45,10,65,30,61,2,60,80]}
-let savedSwitches={};for(let row of Object.values(presets))row[16]=75
-let values=rock.slice(),switches=[true,true,true,true],tab=-1,T=[],frame=-1,url='',stamp=0,loading=0
-try{let x=JSON.parse(localStorage.getItem('ortho83')||localStorage.getItem('ortho8'));if(x){values=x.values;switches=x.switches;Object.assign(presets,x.presets);savedSwitches=x.savedSwitches||{}}}catch{}
-values[16]??=75;for(let row of Object.values(presets))row[16]??=75
-function remember(){try{localStorage.setItem('ortho83',JSON.stringify({values,switches,presets,savedSwitches,bank:bank.value}));return true}catch{return false}}
+const defs=['流速','翻涌','弹性','纵深','运动惯性','弥散','画面响应强度','上下展开','低频','军鼓','旋律','高频','光栅数量','线宽','对比度','亮度','边缘圆润度']
+const presets={
+ '微澜':[23,18,38,34,58,30,46,47,25,16,74,28,81,1.55,51,82,97],
+ '长涌':[45,33,80,79,86,89,56,71,72,18,42,10,55,2.4,63,88,100],
+ '脉冲':[68,36,24,63,18,24,60,65,98,97,28,48,61,2.15,84,90,84],
+ '翻卷':[53,94,59,98,63,73,60,70,58,44,95,64,77,1.85,71,86,88],
+ '裂浪':[85,86,88,91,37,65,75,97,100,97,75,90,47,3.25,92,98,74]}
+const descriptions={
+ '微澜':'慢速细纹 · 中段轻微起伏，留出大面积黑场',
+ '长涌':'宽阔长波 · 大范围推进，余波缓慢回落',
+ '脉冲':'快速回弹 · 低频和重拍形成短促的冲击',
+ '翻卷':'内部翻涌 · 中高频推动局部折叠与交错',
+ '裂浪':'大幅扩张 · 强拍拉开边缘，保留圆滑波峰'}
+let savedSwitches={},current='脉冲',values=presets[current].slice(),switches=[true,true,true,true],tab=-1,T=[],frame=-1,url='',loading=0
+try{
+ const last=JSON.parse(localStorage.getItem('ortho84')||'null')
+ const x=last||JSON.parse(localStorage.getItem('ortho83')||'null')
+ if(x){
+ for(let [key,row] of Object.entries(x.presets||{}))if(/^我的预设 \d+$/.test(key)&&Array.isArray(row)&&row.length===17)presets[key]=row
+ savedSwitches=x.savedSwitches||{}
+ if(last||Object.hasOwn(presets,x.bank)){
+ current=Object.hasOwn(presets,x.bank)?x.bank:current
+ values=x.values;switches=x.switches
+ }
+ }
+}catch{}
+function remember(){try{localStorage.setItem('ortho84',JSON.stringify({values,switches,presets,savedSwitches,bank:bank.value}));return true}catch{return false}}
 function options(){bank.replaceChildren(...Object.keys(presets).map(name=>new Option(name,name)))}
-options()
-try{let key=JSON.parse(localStorage.getItem('ortho83'))?.bank;if(key&&presets[key])bank.value=key}catch{}
+options();bank.value=current
 function range(el){el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%')}
 function build(){$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
  $('#params').replaceChildren()
  for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
- let el=document.createElement('label'),unit=i===12?' 条':i===13?' px':'%'
+ let el=document.createElement('label'),unit=i===12?' 条':i===13?' 像素':'%'
  el.innerHTML='<div class="row">'+defs[i]+'<output></output></div><input type="range" min="'+(i===12?25:i===13?.6:0)+'" max="'+(i===12?109:i===13?5:100)+'" step="'+(i===13?.1:1)+'">'
  let slider=el.querySelector('input')
  slider.value=values[i]
@@ -281,11 +360,11 @@ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$(
 function invalidate(){if(song.paused){P=settings();frame=-1;forced=true}}
 function choose(v){values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
 bank.onchange=()=>{choose(presets[bank.value]);drawStrips()}
-$('#reset').onclick=()=>{bank.value='Rock';choose(rock)}
+$('#reset').onclick=()=>{bank.value='脉冲';choose(presets['脉冲'])}
 $('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;drawStrips();note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
 for(let [i,name] of ['低频','军鼓','旋律','高频'].entries()){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{switches[i]=!switches[i];build();remember();invalidate()};$('#switches').append(b)}
 build()
-$('#meters').innerHTML=['低频','低中','中频','高中','高频','起音','延音','旋律'].map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
+$('#meters').innerHTML=audioCore.names.concat('起音','延音','旋律').map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
 $('#lamps').innerHTML=['低频冲击','军鼓','节拍'].map(n=>'<span><i></i>'+n+'</span>').join('')
 let bars=document.querySelectorAll('.bar i'),lamps=document.querySelectorAll('#lamps i')
 function settings(){return values.map((v,i)=>i>=8&&i<=11&&!switches[i-8]?0:i===12||i===13?v:v/100).concat(Number($("#response")?.value??65)/100)}
@@ -350,7 +429,7 @@ function startGL(surface){
  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,cols*2,rows)
  }}
 }
-const surface=$('#gl'),widgets=['backend','res','fps'],timers=[['response','瞬态响应',0,100,65,'%'],['lead','文件画面提前',-200,200,0,' ms'],['delay','现场画面延时',0,200,0,' ms']]
+const surface=$('#gl'),widgets=['backend','res','fps'],timers=[['response','瞬态响应',0,100,65,'%'],['lead','文件画面提前',-200,200,0,' 毫秒'],['delay','现场画面延时',0,200,0,' 毫秒']]
 let gpu=null,glError='',forced=true,deadline=0,measured=0,drawCount=0,drawSum=0,periodStart=0,drawCost=0,match=null
 let pref={}
 try{pref=JSON.parse(localStorage.getItem('ortho83output')||'{}')||{}}catch{}
@@ -414,9 +493,9 @@ function monitor(ms){
  measured=1000*drawCount/(ms-periodStart);drawCost=drawSum/max(1,drawCount)
  drawSum=drawCount=0;periodStart=ms
  }
- let label=(gpu?'WebGL 2':'CPU'+glError)+' · '+canvas.width+' × '+canvas.height
- $('#summary').textContent=label+' · '+measured.toFixed(0)+' FPS'
- $('#perf').textContent=label+'\n实绘 '+measured.toFixed(1)+' / '+$('#fps').value+' FPS · 提交 '+drawCost.toFixed(1)+' ms\n音频 10 ms · 输入队列 '+queue.length+' 帧'
+ let label=(gpu?'图形加速':'处理器'+glError)+' · '+canvas.width+' × '+canvas.height
+ $('#summary').textContent=label+' · '+measured.toFixed(0)+' 帧/秒'
+ $('#perf').textContent=label+'\n实绘 '+measured.toFixed(1)+' / '+$('#fps').value+' 帧/秒 · 提交 '+drawCost.toFixed(1)+' 毫秒\n音频 10 毫秒 · 输入队列 '+queue.length+' 帧'
 }
 function paint(input,both,q,qa){
  let start=performance.now(),W=canvas.width,H=canvas.height
@@ -438,49 +517,12 @@ function paint(input,both,q,qa){
 window.onresize=resize;applyOutput();if(innerWidth<750)document.body.classList.add("fold")
 function fmt(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 const db=x=>20*Math.log10(max(1e-6,x))
-function tracker(){
- let prev=null,before={hit:0,snap:0},avg=Array(6).fill(0),ref=[.18,.13,.12,.11,.09,.075],history=[],n=0,period=0,phase=0,confidence=0,gate=0,sustain=0,mel=0,base=0,center=0,lastK=-90,lastS=-90
- return function process(f,cfg){
- n++;let gain=10**(cfg.gain/20),level=db(f[0]*gain),target=smooth((level-cfg.gate+3)/6)
- gate+=(target-gate)*(1-exp(-10/(target>gate?cfg.attack:cfg.release)))
- if(gate<.001)gate=0
- let bands=f.map((x,i)=>{let s=x*gain*gate;ref[i]=max([.07,.055,.05,.045,.03,.064][i],ref[i]*.999,s,i===5?ref[0]*.31:0);return cl((s/ref[i])**.67)})
- let rise=bands.map((x,k)=>max(0,x-avg[k]))
- let [vol,bass,low,mid,high,air]=bands,[dv,dbass,dl,dm,dh,da]=rise
- let attack=cl(1.4*dv+dm+dh*.7+da*.6),flux=cl(dbass*1.7+dh+da+.5*dv)
- center+=((mid*.34+high*.77+air*.95)/(low+mid+high+air+.001)-center)*.0835
- sustain+=((mid*.65+high*.35)-sustain)*.03875;base+=(sustain-base)*.00652
- mel+=(cl(.65*sustain+1.7*max(0,sustain-base)+.52*max(0,mid-bass)+.4*dm-.23*air)-mel)*.054
- let hit=cl(dbass*2.25+.42*dl+.24*dv-.53*da-.12*avg[1]),snap=cl(da*1.05+dh*.87+dm*.68+dl*.44+dv*.43-dbass*.43)
- bands.forEach((x,k)=>avg[k]+=(x-avg[k])*.0593)
- history.push(flux);if(history.length>1200)history.shift()
- if(n>=300&&n%100===0){
- let best=0
- for(let j=40;j<=100;j++){
- let a=.01,b=.01,s=0
- for(let i=j;i<history.length;i++){let v=history[i],u=history[i-j];a+=v*v;b+=u*u;s+=u*v}
- s/=sqrt(a*b);if(s>best){best=s;period=j}
- }
- confidence=cl((best-.23)*2);let score=0
- for(let j=0;j<period;j++){let a=0;for(let i=j;i<history.length;i+=period)a+=history[i];if(a>score){phase=n-history.length+1+j;score=a}}
- }
- let beat=period?confidence*exp(-((n-phase-Math.round((n-phase)/period)*period)**2)/76):0
- let kick=0,snare=0,score=.62*snap+.16*attack+.12*air+.1*beat
- let cur={vol,bass,low,mid,high,air,attack,flux,center,sustain,mel,bands,hit,snap,kick,snare,beat,level,gate,bpm:confidence>.18?Math.round((period<=44?3000:6000)/period):0}
- if(prev){
- if(n-lastK>=24&&prev.bass>.23&&prev.hit>.40+(50-tune.beat)*.003&&prev.hit>=before.hit&&prev.hit>hit){lastK=n;cur.kick=.48+.83*prev.hit}
- let sc=.62*prev.snap+.16*prev.attack+.12*prev.air+.1*prev.beat
- if(n-lastS>=18&&prev.air>.60&&prev.high>.29&&prev.low>.22&&prev.snap>.44&&sc>.70+(50-tune.beat)*.002&&prev.attack>.35&&prev.snap>=before.snap&&prev.snap>snap){lastS=n;cur.snare=sc}
- before=prev
- }
- prev=cur;return cur
- }
-}
+const tracker=()=>audioCore.tracker(tune)
 const id=s=>document.getElementById(s),mode=id('mode'),channel=id('channel'),device=id('device'),statusLine=id('state'),guide=id('guide'),B=engine(),A=engine()
 const temp=document.createElement('canvas'),gc=temp.getContext('2d')
-const controls=[['gain','输入增益',-24,24,1,' dB'],['gate','噪声门',-80,-20,1,' dBFS'],['cut','低切',0,150,5,' Hz'],['attack','开门',5,200,5,' ms'],['release','释放',100,3000,50,' ms']]
-let cfg={gain:6,gate:-50,cut:35,attack:20,release:800},live=tracker(),sim=[],stream=null,ac,processor,session=0,queue=[],readout={},micQ,latest=0,lastMs=0,carry=0,stand='live',simIndex=-1,ready=false,report=null,testing=false
-const silence=()=>({bands:[0,0,0,0,0,0],bass:0,vol:0,mid:0,low:0,high:0,air:0,sustain:0,attack:0,mel:0,center:.4,snare:0,kick:0,bpm:0,beat:0})
+const controls=[['gain','输入增益',-24,24,1,' dB'],['gate','噪声门',-80,-20,1,' dBFS'],['cut','低切',0,150,5,' 赫兹'],['attack','开门',5,200,5,' 毫秒'],['release','释放',100,3000,50,' 毫秒']]
+let cfg={gain:6,gate:-50,cut:35,attack:20,release:800},live=tracker(),sim=[],stream=null,ac,processor,session=0,queue=[],readout={},latest=0,lastMs=0,carry=0,stand='live',simIndex=-1,report=null,testing=false
+const silence=()=>({bands:[0,0,0,0,0,0,0],events:[0,0,0,0,0,0,0],bass:0,vol:0,mid:0,low:0,high:0,air:0,sustain:0,attack:0,mel:0,center:.4,snare:0,kick:0,bpm:0,beat:0})
 const isAB=()=>['sim','ab'].includes(mode.value)
 function showDevice(s){statusLine.textContent=s}
 function sendConfig(){processor?.port.postMessage({cut:cfg.cut,ch:channel.selectedIndex})}
@@ -489,7 +531,7 @@ for(let [key,name,minV,maxV,stepV,unit] of controls){
  id('knobs').append(label)
  let input=id(key);input.value=cfg[key];input.oninput=()=>{cfg[key]=+input.value;label.querySelector('output').textContent=input.value+unit;range(input);sendConfig()};input.oninput()
 }
-for(let ch of ['L','R'])id('lr').insertAdjacentHTML('beforeend','<div>'+ch+'<meter min="-75" max="0" low="-12" high="-3" optimum="-20" id="m'+ch+'"></meter><span id="n'+ch+'">—</span></div>')
+for(let ch of ['L','R'])id('lr').insertAdjacentHTML('beforeend','<div>'+(ch==='L'?'左':'右')+'<meter min="-75" max="0" low="-12" high="-3" optimum="-20" id="m'+ch+'"></meter><span id="n'+ch+'">—</span></div>')
 async function refresh(){
  let list=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'),prior=device.value
  device.replaceChildren(new Option('自动 · 优选 FLOW 8 MIC 1/2',''))
@@ -510,7 +552,7 @@ async function connect(){
  showDevice('正在请求音频权限…')
  try{
  let context=ac=new AudioContext({latencyHint:'interactive'});id('connect').disabled=true;let pending=request(chosen);pending.catch(()=>{});context.resume().catch(()=>{});let input=await pending;if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}stream=input;await context.resume()
- let path=URL.createObjectURL(new Blob([id('worklet').textContent],{type:'text/javascript'}))
+ let path=URL.createObjectURL(new Blob([audioCore.worklet()],{type:'text/javascript'}))
  try{await context.audioWorklet.addModule(path)}finally{URL.revokeObjectURL(path)}
  if(ticket!==session)return
  
@@ -530,13 +572,13 @@ async function connect(){
  live=tracker();sendConfig()
  node.port.onmessage=({data})=>{
  if(session!==ticket)return
- latest=performance.now();readout=data;let q=live(data.f,cfg);micQ=q;sampleGain(data.f);queue.push({at:latest,q});if(queue.length>36)queue.shift()
+ latest=performance.now();readout=data;let q=live(data.f,cfg);sampleGain(data.f);queue.push({at:latest,q});if(queue.length>36)queue.shift()
  if(testing)collect(q,data)
  }
  source.connect(node);node.connect(context.destination)
  track.onended=()=>{if(ticket===session)disconnect('输入断开 · 请重新启用')}
  track.onmute=()=>showDevice('设备暂时静音');track.onunmute=()=>showDevice(track.label)
- showDevice(track.label+' · '+context.sampleRate+' Hz · '+(info.channelCount||'?')+' ch · 无回放')
+ showDevice(track.label+' · '+context.sampleRate+' 赫兹 · '+(info.channelCount||'?')+' 声道 · 无回放')
  micState(true);id('connect').disabled=false;id('connect').textContent='重新连接'
  }catch(e){if(ticket===session)disconnect(e.name==='NotAllowedError'?'未获得权限 · 请在浏览器中允许麦克风后重试':e.name+' · '+e.message)}
 }
@@ -544,8 +586,8 @@ id('connect').onclick=connect;id('stop').onclick=()=>disconnect()
 device.onchange=()=>{if(stream)connect()};channel.onchange=()=>{live=tracker();queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};sendConfig();if(testing)finish('声道已更改')}
 window.addEventListener('pagehide',()=>disconnect())
 function setMode(keep){drawStrips();forced=true;
- let m=mode.value
- if(m==='file'||m==='sim'){if(ac)disconnect();showDevice(m==='sim'?'原曲预分析 / 因果实时模拟 · 不开麦':'文件播放 · 麦克风关闭')}
+ let m=mode.value;if(fileBands&&(m==='sim'&&!sim.length||bandDirty)){reanalyse();bandDirty=false}
+ if(m==='file'||m==='sim'){if(ac)disconnect();showDevice(m==='sim'?'上方全曲参照，下方实时参照 · 不开麦':'文件播放 · 麦克风关闭')}
  else{if(m!=='ab')song.pause()
  if(!stream)showDevice('请点击启用输入 · 确认硬件监听已关闭')
  }
@@ -553,14 +595,14 @@ function setMode(keep){drawStrips();forced=true;
  let defaults=m==='line'?[0,-65,0,10,500]:[6,-50,35,20,800]
  controls.forEach(([key],i)=>{id(key).value=defaults[i];id(key).oninput()})
  }
- id('labels').hidden=!isAB();id('labelB').textContent=m==='sim'?'B · 实时模拟':'B · 房间拾音'
+ id('labels').hidden=!isAB();id('labelB').textContent=m==='sim'?'下 · 实时模拟':'下 · 房间拾音'
  frame=simIndex=-1;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};B.clearField();live=tracker()
 }
 mode.onchange=setMode
 function standby(s){
  if(s==='live'&&stand!=='live'&&song.paused)frame=simIndex=-1
  stand=s;id('black').style.opacity=s==='black'?1:0
- id('standby').textContent={live:'LIVE',hold:'HOLD',black:'BLACK'}[s]
+ id('standby').textContent={live:'实时',hold:'收束',black:'黑场'}[s]
  id('standby').classList.toggle('warn',s!=='live')
 }
 id('standby').onclick=()=>standby(stand==='live'?'hold':stand==='hold'?'black':'live')
@@ -613,11 +655,11 @@ function loop(ms){
  if(ms-prevPanel<100)return
  monitor(ms)
  id('masterLevel').textContent=Math.round(cl(q.vol)*100)+'%';prevPanel=ms
- let b=q.bands.slice(1).concat(q.attack,q.sustain,q.mel)
+ let b=q.bands.concat(q.attack,q.sustain,q.mel)
  bars.forEach((el,j)=>el.style.transform='scaleX('+b[j]+')')
  let [k,s]=(input||both?B:A).hits()
  lamps.forEach((el,j)=>el.style.opacity=.13+.87*cl([k,s,q.beat][j]))
- $('#bpm').textContent=(q.bpm?'≈ '+q.bpm:'—')+' BPM'
+ $('#bpm').textContent=(q.bpm?'≈ '+q.bpm:'—')+' 拍/分'
  if(!seeking)seek.value=song.currentTime;range(seek);$('#time').textContent=fmt(song.currentTime)+' / '+fmt(T.length/100)
  let fresh=latest&&ms-latest<500
  for(let ch of ['L','R']){
@@ -654,13 +696,13 @@ id('begin').onclick=begin;id('download').onclick=()=>{let a=document.createEleme
 
 id('remoteHelp').onclick=id('pair').onclick=()=>id('pairBox').showModal();id('close').onclick=()=>id('pairBox').close();
 async function load(bytes,name){
- cover=name==='Pulse · 原创节奏';let token=++loading;song.pause();T=[];fileBands=simBands=null;note.textContent='正在分析音频…'
+ cover=name==='原创节奏';let token=++loading;song.pause();T=[];fileBands=reference=null;note.textContent='正在分析音频…'
  try{
  let decoder=new OfflineAudioContext(2,1,48000),buf=await decoder.decodeAudioData(bytes.slice(0))
  if(token!==loading)return
- fileBands=analyse(buf);simBands=analyse(buf,100);reanalyse();if(url)URL.revokeObjectURL(url)
- url=URL.createObjectURL(new Blob([bytes],{type:name==='Pulse · 原创节奏'?'audio/wav':$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
- seek.max=buf.duration;frame=-1;$('#track').textContent=name;$('#jump').hidden=name!=='Pulse · 原创节奏';note.textContent='已就绪 · 导入和拾音仅在本机处理'
+ fileBands=audioCore.analyse(buf);reference=audioCore.reference(fileBands);reanalyse();if(url)URL.revokeObjectURL(url)
+ url=URL.createObjectURL(new Blob([bytes],{type:name==='原创节奏'?'audio/wav':$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
+ seek.max=buf.duration;frame=-1;$('#track').textContent=name;$('#jump').hidden=name!=='原创节奏';note.textContent='已就绪 · 导入和拾音仅在本机处理'
  }catch(e){note.textContent='无法解码，请选择 MP3 或 WAV'}
 }
 $('input[type=file]').onchange=async e=>{let f=e.target.files[0];if(f){mode.value='file';setMode();load(await f.arrayBuffer(),f.name)}}
@@ -675,15 +717,41 @@ document.onfullscreenchange=()=>{if(!document.fullscreenElement)document.body.cl
 window.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;let action={s:'hold',b:'black',l:'live'}[e.key.toLowerCase()];if(action)standby(action);if(e.key==='Escape')document.body.classList.remove('clean');if(e.key.toLowerCase()==='h')toggle();if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)play()}}
 requestAnimationFrame(loop)
 const compact=matchMedia('(max-width:1100px),(pointer:coarse)'),aside=$('aside'),nav=$('nav')
-const tune={beat:50,compression:0,quiet:2,volume:100}
-let fileBands=null,simBands=null
-function reanalyse(){
+let fileBands=null,reference=null
+function reanalyse(){bandDirty=false;
  if(!fileBands)return
- let fn=tracker()
- T=detect(fileBands).flatMap(q=>[q,{...q,kick:0,snare:0}])
- sim=simBands.map(f=>fn(f,{gain:0,gate:-75,attack:5,release:500}))
- if(sim.length<T.length)sim.push(silence())
- simIndex=frame=-1;forced=true
+ const a=audioCore.tracker(tune,reference),b=audioCore.tracker(tune)
+ const input={gain:0,gate:-75,attack:5,release:500}
+ T=fileBands.map(f=>a(f,input))
+ sim=mode.value==='sim'?fileBands.map(f=>b(f,input)):[]
+ frame=simIndex=-1;forced=true
+}
+function bandControls(){
+ const selector=id('whichBand'),host=id('envelopes')
+ for(let i=0;i<7;i++)selector.add(new Option(audioCore.names[i]+' · '+audioCore.edges[i]+'–'+audioCore.edges[i+1]+' 赫兹',i))
+ try{let saved=JSON.parse(localStorage.getItem('ortho84-bands'))
+ if(Array.isArray(saved)&&saved.length===7&&saved.every(x=>x.attack>=5&&x.attack<=200&&x.release>=30&&x.release<=1200&&x.gain>=0&&x.gain<=2))tune.bands=saved}catch{}
+ function commit(){
+ try{localStorage.setItem('ortho84-bands',JSON.stringify(tune.bands))}catch{}
+ if(isAB()||mode.value==='file')reanalyse()
+ else bandDirty=true
+ }
+ function show(){
+ let b=tune.bands[selector.selectedIndex]
+ host.replaceChildren()
+ for(let [key,label,lo,hi,step,unit] of [['gain','频段增益',0,200,1,'%'],['attack','起音时间',5,200,1,' 毫秒'],['release','释放时间',30,1200,10,' 毫秒']]){
+ let item=document.createElement('label')
+ item.innerHTML=label+'<output></output><input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">'
+ let el=item.lastChild
+ el.value=key==='gain'?Math.round(b.gain*100):b[key]
+ el.oninput=()=>{item.querySelector('output').textContent=el.value+unit;b[key]=+el.value/(key==='gain'?100:1)}
+ el.onchange=commit;el.oninput();host.append(item)
+ }
+ }
+ selector.onchange=show
+ id('resetBand').onclick=()=>{let i=selector.selectedIndex;tune.bands[i]=audioCore.defaults()[i];show();commit()}
+ id('resetAllBands').onclick=()=>{tune.bands=audioCore.defaults();show();commit()}
+ show()
 }
 function tuneControls(){
  const mount=id('dynamics')
@@ -693,11 +761,11 @@ function tuneControls(){
  let r=el.lastChild;r.value=tune[k];r.id='tune-'+k
  let sync=()=>el.querySelector('output').textContent=r.value+unit
  r.oninput=()=>{sync();if(k==='beat')return;tune[k]=+r.value;if(k==='volume')song.volume=tune.volume/100;else invalidate()}
- r.onchange=()=>{if(k==='beat'){tune.beat=+r.value;reanalyse()}}
+ r.onchange=()=>{if(k==='beat'){tune.beat=+r.value;if(['mic','line'].includes(mode.value))bandDirty=true;else reanalyse()}}
  sync();mount.append(el)
  }
 }
-function drawStrips(){
+function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定义运动参数'
  for(let [sel,box] of [[bank,'styles'],[mode,'sources']]){
  let host=id(box)
  if(host.children.length!==sel.options.length){
@@ -719,7 +787,7 @@ function layout(){
  $('footer').append(id('mic'))
  id('fold').textContent='设置'
  id('clean').textContent='演出'
- tuneControls();drawStrips()
+ tuneControls();bandControls();drawStrips()
  let oldReset=id('reset').onclick
  id('reset').onclick=()=>{oldReset();for(let [k,v] of Object.entries({beat:50,compression:0,quiet:2,volume:100})){let r=id('tune-'+k);r.value=v;r.oninput();r.onchange()}drawStrips()}
 }
@@ -761,6 +829,6 @@ function demo(){
  s[i]=.85*tanh(bass+pluck+pad+(bar>=2?kick+hat:0)+(bar>=4?snap:0))*min(1,t*10,32-t)
  w.setInt16(44+i*2,s[i]*32767,true)
  }
- load(wav,'Pulse · 原创节奏')
+ load(wav,'原创节奏')
 }
 demo()</script></html>
