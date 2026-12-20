@@ -1,35 +1,37 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.3 • Live</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#000;color:#f7f8ff;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;--blue:#83c3ff;--wash:#ffffff14;--rule:1px solid #ffffff1f;font-variant-numeric:tabular-nums}canvas{position:fixed;width:100%;height:100%;inset:0}button,select,.file{border:none;color:inherit;background:var(--wash);border-radius:12px;font:inherit;padding:9px 13px;cursor:pointer;white-space:nowrap}button:hover,select:hover,.file:hover{background:#ffffff30}button.on{background:#e5f2ff;color:#10181f}option{background:#181a20;color:white}
-header,footer,aside{position:fixed;z-index:1}header,.row,nav,.meter{display:flex;align-items:center;gap:9px}header{top:22px;left:26px;right:26px}strong{letter-spacing:3px;font-size:16px}em{color:var(--blue);font-style:normal}small,.hint{color:#b6bfce;font-size:12px}.space{flex:1}
-.glass{border:1px solid #ffffff30;box-shadow:0 14px 55px #0008,inset 0 1px #ffffff18;backdrop-filter:blur(30px) saturate(145%);background:linear-gradient(140deg,#353c48c4,#16181ede);border-radius:26px}
-aside{top:82px;right:24px;width:325px;max-height:calc(100dvh - 174px);overflow:auto;padding:17px;scrollbar-width:thin;scrollbar-color:#ffffff42 transparent}
-nav{gap:3px;background:#0004;padding:4px;border-radius:14px;margin:14px 0}nav button{flex:1;background:none;font-weight:500;padding:7px}nav .active{background:#ffffff32;box-shadow:0 2px 6px #0004}
-#params label{display:block;margin:13px 2px}output{margin-left:auto;color:var(--blue);font-size:13px}
-input[type=range]{appearance:none;width:100%;height:5px;border-radius:10px;margin:12px 0 7px;background:linear-gradient(to right,var(--blue) var(--fill),#ffffff25 var(--fill));cursor:pointer}
-input::-webkit-slider-thumb{appearance:none;background:white;border-radius:50%;width:16px;height:16px;box-shadow:0 1px 5px #0007}
-hr{border:0;border-top:var(--rule);margin:14px 0}#switches{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#switches button{font-size:12px;padding:8px 3px}#switches button[aria-pressed=true]{background:#68acff30;color:#bcddff}#switches button[aria-pressed=false]{color:#aaa;text-decoration:line-through}
-#meters{margin:12px 0}.meter{font-size:11px;color:#c0c8d6;height:17px}.meter span{width:36px}.bar{flex:1;height:4px;background:#ffffff18;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;width:100%;transform-origin:left;background:var(--blue)}
-#lamps{display:flex;justify-content:space-between;font-size:12px;color:#ced4e0}#lamps i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#85c8ff;margin-right:6px}
-footer{bottom:20px;left:24px;right:24px;padding:12px 18px;display:flex;align-items:center;gap:14px}#play{width:40px;height:40px;border-radius:50%;background:white;color:black;padding:0}#track{width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#seek{flex:1;min-width:40px;margin:0}#save{font-size:12px}#note{max-width:36vw}#bank{min-width:0;flex:1}#time{font-size:12px}
-body.fold aside,body.clean header,body.clean aside,body.clean footer{display:none}body.clean{cursor:none}
-@media(max-width:750px){header{left:10px;right:10px;top:10px;gap:5px}header button,.file{padding:8px}#note,#track,#jump{display:none}strong{letter-spacing:1px;font-size:13px}aside{top:58px;right:10px;width:min(325px,94vw);max-height:calc(100dvh - 146px)}footer{left:10px;right:10px;bottom:10px;padding:10px;gap:9px}}
-#input select{min-width:0;max-width:100%;flex:1}#input #device{display:block;width:100%;margin:9px 0}#input button{padding:8px 11px}#input p{font-size:12px;line-height:1.5;color:#bce1ff;margin:8px 0;overflow-wrap:anywhere}#input output{float:right}#knobs label{display:block;font-size:12px;margin:10px 0}#lr meter{width:60%;margin:0 7px}#lr{font:12px monospace}#input[hidden]{display:none}nav button{padding:7px 4px}aside{width:min(360px,94vw)}#guide{font-size:14px!important}#black{pointer-events:none;position:fixed;inset:0;background:#000;opacity:0;transition:opacity .42s}button:disabled{opacity:.4}dialog{color:white;background:#161922;border:1px solid #707580;border-radius:20px;text-align:center;max-width:90vw}dialog img{width:235px;display:block;margin:12px auto}dialog::backdrop{background:#0009}#labels{position:fixed;left:1%;top:10%;height:50%;pointer-events:none}#labels b{position:absolute;white-space:nowrap;font-size:12px}#labels b+b{top:100%}body.clean #labels{display:none}#standby{color:#b4e6ff}#standby.warn{background:#9f4724;color:#fff}#input small{display:block}header{flex-wrap:wrap}#guide.active{color:#afffbe}#note{font-size:11px}#pairLink{overflow-wrap:anywhere}#pairLink a{color:#afd8ff}@media(max-width:850px){#note,header strong{display:none}header{gap:3px}header button,.file{font-size:12px;padding:7px}#songFile{display:none}}#performance label{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font-size:13px}#performance select{font-size:13px;padding:8px 10px}#performance #timing label{display:block}#timing output{float:right}#perf{font:12px/1.8 monospace;padding:12px;border-radius:12px;background:#09162480;color:#acd9ff;margin:10px 0;white-space:pre-line}#performance small,#matchState{line-height:1.6;color:#bac7d6;font-size:12px}#performance button{font-size:12px}#gl{pointer-events:none}nav button{padding:7px 2px;font-size:13px}#summary{color:#b7dfff;font-size:12px}@media(max-width:1050px){#summary{display:none}}[hidden]{display:none!important}#mic{color:#c5e6ff}#mic.hot{background:#702b37;color:white}#dismiss,#hint{display:none}button,.file{touch-action:manipulation}#labels{pointer-events:none}#note{max-width:20vw}#gl{pointer-events:none}
-@media(max-width:1100px),(pointer:coarse){
-body{--t:max(8px,env(safe-area-inset-top));--b:max(8px,env(safe-area-inset-bottom));--l:max(10px,env(safe-area-inset-left));--r:max(10px,env(safe-area-inset-right))}
-body header,body footer{left:var(--l);right:var(--r);gap:5px}body header{top:var(--t);flex-wrap:nowrap}header #summary,header #note,header strong,header .space{display:none}
-button,.file,select{min-height:44px}header button,header .file{font-size:13px;padding:0 7px;flex:auto;background:#191d24e6;border:1px solid #ffffff1f}header #mic{background:#183042}select{font-size:16px;min-width:0}
-body aside.glass{left:auto;right:var(--r);width:min(410px,calc(100% - var(--l) - var(--r)));top:auto;bottom:var(--b);max-height:min(74dvh,calc(100dvh - var(--t) - var(--b) - 54px));padding:0 14px 24px;z-index:4;overscroll-behavior:contain;scrollbar-width:none;background:#11151be6}
-body:not(.fold) footer{display:none}
-nav{position:sticky;top:0;z-index:3;margin:0 -14px 12px;padding:6px 9px;background:#20242cf7;border-radius:0}nav button{font-size:14px;padding:0}#dismiss{display:block;color:#b5ddff;font-size:22px;flex:0 0 36px}#hint{display:block;margin:10px 0;line-height:1.45}#input p,#knobs label,#performance label{font-size:14px}
-body input[type=range]{height:30px;margin:3px 0;background-size:100% 5px;background-repeat:no-repeat;background-position:center;touch-action:pan-y}
-input::-webkit-slider-thumb{height:23px;width:23px}
-body footer{bottom:var(--b);display:grid;grid-template-columns:44px 1fr auto auto;gap:0 9px;padding:7px 11px}
-#play{grid-row:1/3;width:44px;height:44px}#track{display:block;width:auto;min-width:0;font-size:12px}#time{font-size:11px}#seek{grid-column:2/4;grid-row:2;margin:0}#clean{grid-column:4;grid-row:1/3}#jump{display:block;max-width:100%;margin-top:10px;width:100%}
-}
-@media(max-width:440px){body aside.glass{left:var(--l);width:auto}header button,header .file{padding:0 3px;font-size:12px}header #pair{display:none}header #standby{min-width:47px}}
-@media(max-height:510px) and (orientation:landscape){body aside.glass{max-height:calc(100dvh - var(--t) - var(--b) - 52px);width:min(380px,60vw)}body footer{max-width:590px;margin:auto}} @media(max-width:1100px),(pointer:coarse){#hint #note{display:block;max-width:none}#input button{padding:7px}#performance select{max-width:67%}#performance .row{flex-wrap:wrap}#performance #match{white-space:normal}#performance #matchState{overflow-wrap:anywhere}#lr{font-size:11px}#lr meter{width:52%}#input #mode{flex:1.3}}</style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>A · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><strong>ORTHO <em>08.3</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">LIVE</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
+body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
+canvas,#black{position:fixed;inset:0;width:100%;height:100%}#gl,#black,#labels{pointer-events:none}#black{background:#000;opacity:0;transition:opacity .4s}#labels{position:fixed;top:19%;height:50%;left:var(--l);font-size:12px}#labels b{position:absolute;white-space:nowrap}#labels b+b{top:100%}
+button,select,.file{font:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0;white-space:nowrap;touch-action:manipulation}
+button:disabled{opacity:.42}button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid #558ac8}
+[hidden],body.fold aside,body.clean header,body.clean aside,body.clean footer,body.clean #labels{display:none!important}body.clean{cursor:none}
+header,footer{position:fixed;left:var(--l);right:var(--r);z-index:2;text-shadow:0 1px 4px #000;color:var(--gray);pointer-events:none}header>* ,footer>*{pointer-events:auto}
+header{top:var(--t);height:66px}header strong{color:var(--white);letter-spacing:.04em}em{font-style:normal}
+#fold{position:absolute;left:0;top:29px;font-size:12px;color:var(--white)}#fold:before,#clean:before{content:'[+] '}.readings{position:absolute;left:50%;transform:translateX(-50%);top:0;text-align:center;font-weight:bold;letter-spacing:.05em;color:#eee;pointer-events:none}.readings small{display:block;color:var(--gray);font-size:12px}
+.strip{position:absolute;right:0;top:-6px;display:flex;max-width:44%;overflow:auto;scrollbar-width:none}.strip+.strip{top:28px;font-size:12px}.strip button{padding:6px 11px;border-bottom:2px solid transparent;text-shadow:inherit}.strip button.active{color:#fff;border-color:#9a9898}header button:hover,footer button:hover,.file:hover{color:#fff}
+footer{bottom:var(--b);display:flex;flex-wrap:wrap;align-items:center;gap:6px 17px;font-size:12px}
+.tools{width:100%;display:flex;gap:18px;align-items:center}#summary{margin-right:auto;font-size:12px}#play,#standby{color:#fff}#standby.warn{color:#ff977f}#mic:before{content:'[ ] '}#mic.hot:before{content:'[●] ';color:#30d158}#track{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:23vw}#seek{flex:1;min-width:40px}#time{white-space:nowrap}
+aside.glass{position:fixed;z-index:5;top:0;bottom:0;left:0;width:332px;color:var(--ink);background:rgba(255,255,255,.76);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-right:var(--rule);overflow-y:auto;overscroll-behavior:contain;padding:0 22px max(32px,env(safe-area-inset-bottom));scrollbar-width:thin;animation:slide .25s ease-out}
+@keyframes slide{from{transform:translateX(-100%)}}
+nav,.row,#lamps,.meter{display:flex;align-items:center;gap:7px}.space{flex:1}nav{position:sticky;top:0;background:#dddcdcfa;z-index:3;padding:max(12px,env(safe-area-inset-top)) 15px 8px;margin:0 -22px 18px;border-bottom:var(--rule);gap:0}
+nav button{flex:1;padding:7px 0;font-size:13px;color:#595555;border-bottom:2px solid transparent}nav button.active{color:#100000;border-color:currentColor;font-weight:bold}#dismiss{font-size:21px}
+aside button:not(nav button),aside select,dialog button{border:1px solid #201d1d47;border-radius:4px;padding:7px 10px;background:#ffffff26;font-size:13px}aside button:hover,aside button[aria-pressed=true]{background:#201d1d!important;color:white}aside select{min-width:0;flex:1;max-width:100%;text-overflow:ellipsis}option{background:#eee;color:var(--ink)}
+#device,#jump{display:block;width:100%;margin:10px 0}#mode{flex:1.3}#hint,#state,#levels,#guide,#matchState,aside small{display:block;color:#424245;font-size:12px;overflow-wrap:anywhere;margin:10px 0}#input .row{flex-wrap:wrap}#guide.active{color:#035b31;font-weight:bold}#lr div{display:flex;gap:8px;align-items:center;font-size:12px}meter{flex:1;min-width:0}
+hr{border:0;border-top:var(--rule);margin:19px 0}label:not(.file){display:block;margin:14px 0}output{float:right;margin-left:auto;font-size:13px}input[type=range]{appearance:none;display:block;width:100%;height:19px;margin:3px 0;background:linear-gradient(#646262,#646262) center/100% 1px no-repeat;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#201d1d}
+footer input[type=range]::-webkit-slider-thumb{background:#fff}footer input[type=range]{background-image:linear-gradient(to right,#fff var(--fill),#666 var(--fill))}
+#performance>label{display:flex;align-items:center;gap:10px}#performance select{max-width:67%}#performance .row{flex-wrap:wrap}#perf{white-space:pre-line;font-size:12px}#lamps,#switches{justify-content:space-between;font-size:12px;margin:14px 0}#switches{display:flex;gap:4px}#switches button{flex:1;padding:7px 2px}#lamps i{display:inline-block;width:7px;height:7px;background:#151313;margin-right:4px}.meter{font-size:12px}.meter span{width:46px}.bar{background:#0002;height:3px;flex:1}.bar i{display:block;background:#171515;height:100%;transform-origin:left}
+dialog{max-width:min(90vw,390px);background:#eee;color:var(--ink);border:0;padding:22px}dialog::backdrop{background:#0008}
+@media(max-width:1050px){.readings{left:34%}.strip{max-width:54%}.strip button{padding-inline:7px}}
+@media(max-width:760px),(pointer:coarse){:root{--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(10px,env(safe-area-inset-top));--b:max(9px,env(safe-area-inset-bottom))}
+button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.glass{width:min(365px,100%);padding-left:max(22px,env(safe-area-inset-left))}aside select{font-size:16px}aside input[type=range]{height:29px}input[type=range]::-webkit-slider-thumb{width:17px;height:17px}footer,.tools{gap:0 10px}#summary{display:none}#pair{margin-right:auto}#track{max-width:19vw}#fold{top:15px}.strip+.strip{top:30px}#seek{height:32px}}
+@media(max-width:670px){header{height:120px}header strong{font-size:12px}.readings{left:50%;font-size:12px}.readings small{font-size:10px}#fold{top:-8px;left:auto;right:0}.strip,.strip+.strip{left:0;right:0;max-width:none;top:32px;font-size:12px;justify-content:space-between}.strip+.strip{top:70px}.strip button{padding:4px 5px;flex:0 0 auto}footer,.tools{gap:0 8px;font-size:11px}#track{display:none}#play{width:27px}#mic{min-width:56px}#labels{top:25%}}
+@media(max-width:400px){aside.glass{width:100%}}
+@media(prefers-reduced-motion:reduce){aside.glass{animation:none}}
+@media(min-width:761px){body:not(.fold) footer{left:max(350px,calc(var(--l) + 334px))}body:not(.fold) #summary{display:none}body:not(.fold) #pair{margin-right:auto}body:not(.fold) #track{max-width:14vw}}@media(min-width:761px) and (max-width:1050px){body:not(.fold) #track{display:none}body:not(.fold) footer,body:not(.fold) .tools{gap:6px 10px}body:not(.fold) .readings{left:calc(332px + 3vw)}body:not(.fold) .strip{max-width:calc(100% - 421px)}}
+</style>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>A · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><strong>ORTHO <em>08.3</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">LIVE</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="hint"></small><section id="performance" hidden>
 <div class="row"><b>舞台输出</b><div class="space"></div><button id="safe">低负载</button></div>
@@ -48,9 +50,9 @@ body footer{bottom:var(--b);display:grid;grid-template-columns:44px 1fr auto aut
 <p id="state">麦克风关闭 · 不监听回放</p>
 <div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
 <div id="knobs"></div><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div><p id="guide">约 130 秒 · 只记录分析指标</p>
-<hr></div><div id="params"></div><hr>
+<hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
 <div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— BPM</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
-</aside><footer class="glass"><button id="play" aria-label="播放或暂停">▶</button><div id="track">Pulse · 原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
+</aside><footer><div class="tools" id="tools"></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">Pulse · 原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
 <script id="worklet" type="text/plain">class Capture extends AudioWorkletProcessor{
  constructor(){super();this.n=0;this.bins=new Float64Array(6);this.L=this.R=this.pl=this.pr=0;this.cfg={ch:0,cut:35};this.port.onmessage=e=>{this.cfg=e.data};this.dc=this.a=this.b=this.c=this.d=0;this.co=[105,280,950,3300].map(f=>1-Math.exp(-6.283*f/sampleRate))}
  process(inputs,outputs){
@@ -123,23 +125,25 @@ function detect(F){
  let q=T[i],dist=abs((i-phase)/lag-Math.round((i-phase)/lag))*lag,beat=exp(-dist*dist/19)
  q.bpm=conf>.18?Math.round((lag<=22?1500:3000)/lag):0;q.beat=beat*conf
  let peak=k=>q[k]>=(T[i-1]?.[k]||0)&&q[k]>(T[i+1]?.[k]||0)
- if(i-lastK>=12&&q.bass>.21&&q.hit>.29&&peak('hit')){lastK=i;q.kick=.48+.83*q.hit}
+ if(i-lastK>=12&&q.bass>.21&&q.hit>.29+(50-tune.beat)*.0026&&peak('hit')){lastK=i;q.kick=.48+.83*q.hit}
  let score=.62*q.snap+.16*q.attack+.12*q.air+.10*q.beat
- if(i-lastS>=9&&q.air>.55&&q.high>.29&&q.low>.22&&q.snap>.44&&score>.64&&peak('snap')){lastS=i;q.snare=score}
+ if(i-lastS>=9&&q.air>.55&&q.high>.29&&q.low>.22&&q.snap>.44&&score>.64+(50-tune.beat)*.002&&peak('snap')){lastS=i;q.snare=score}
  }
  return T
 }
 function engine(){const nx=118,ny=36,sz=nx*ny
-let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
-function clearField(){time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
+let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
+function clearField(){asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
 function step(q,P){
  const fast=P[17]??.65
  let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
- let gain=sens/.6,level=cl(q.vol*gain),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
+ quietTime=q.vol<.008?quietTime+.01:0
+ if(quietTime>=tune.quiet){if(!asleep){let keep=flow;clearField();flow=keep;quietTime=tune.quiet;asleep=true}return}asleep=false
+ let gain=sens/.6,rawLevel=cl(q.vol*gain),level=rawLevel/(1-.67*tune.compression*.01*(1-rawLevel)),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
  let k=(target>vol?.044:.022)*(1.45-inertia)
  if(target>vol)vol+=(target-vol)*fast*.17*q.attack
  vel=(vel+(target-vol)*k*.47)*sqrt(.68+.155*elastic)
- vol=max(0,min(.82,vol+vel*.5))
+ vol=max(0,min(.82,vol+vel*.5));if(quietTime>tune.quiet*.65){vol*=cl((tune.quiet-quietTime)/(.35*tune.quiet));vel*=.8}
  if(!level&&vol<.0005)vel=vol=0
  let kick=q.kick*bass*gain, snap=q.snare*snare*gain
  hitS=max(q.snare,hitS*.9);hitK=max(q.kick,hitK*.911)
@@ -260,7 +264,7 @@ function options(){bank.replaceChildren(...Object.keys(presets).map(name=>new Op
 options()
 try{let key=JSON.parse(localStorage.getItem('ortho83'))?.bank;if(key&&presets[key])bank.value=key}catch{}
 function range(el){el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%')}
-function build(){$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
+function build(){$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
  $('#params').replaceChildren()
  for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
  let el=document.createElement('label'),unit=i===12?' 条':i===13?' px':'%'
@@ -276,9 +280,9 @@ function build(){$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$('nav .active').classList.remove('active');b.classList.add('active');build()})
 function invalidate(){if(song.paused){P=settings();frame=-1;forced=true}}
 function choose(v){values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
-bank.onchange=()=>choose(presets[bank.value])
+bank.onchange=()=>{choose(presets[bank.value]);drawStrips()}
 $('#reset').onclick=()=>{bank.value='Rock';choose(rock)}
-$('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
+$('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;drawStrips();note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
 for(let [i,name] of ['低频','军鼓','旋律','高频'].entries()){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{switches[i]=!switches[i];build();remember();invalidate()};$('#switches').append(b)}
 build()
 $('#meters').innerHTML=['低频','低中','中频','高中','高频','起音','延音','旋律'].map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
@@ -464,9 +468,9 @@ function tracker(){
  let kick=0,snare=0,score=.62*snap+.16*attack+.12*air+.1*beat
  let cur={vol,bass,low,mid,high,air,attack,flux,center,sustain,mel,bands,hit,snap,kick,snare,beat,level,gate,bpm:confidence>.18?Math.round((period<=44?3000:6000)/period):0}
  if(prev){
- if(n-lastK>=24&&prev.bass>.23&&prev.hit>.40&&prev.hit>=before.hit&&prev.hit>hit){lastK=n;cur.kick=.48+.83*prev.hit}
+ if(n-lastK>=24&&prev.bass>.23&&prev.hit>.40+(50-tune.beat)*.003&&prev.hit>=before.hit&&prev.hit>hit){lastK=n;cur.kick=.48+.83*prev.hit}
  let sc=.62*prev.snap+.16*prev.attack+.12*prev.air+.1*prev.beat
- if(n-lastS>=18&&prev.air>.60&&prev.high>.29&&prev.low>.22&&prev.snap>.44&&sc>.70&&prev.attack>.35&&prev.snap>=before.snap&&prev.snap>snap){lastS=n;cur.snare=sc}
+ if(n-lastS>=18&&prev.air>.60&&prev.high>.29&&prev.low>.22&&prev.snap>.44&&sc>.70+(50-tune.beat)*.002&&prev.attack>.35&&prev.snap>=before.snap&&prev.snap>snap){lastS=n;cur.snare=sc}
  before=prev
  }
  prev=cur;return cur
@@ -539,7 +543,7 @@ async function connect(){
 id('connect').onclick=connect;id('stop').onclick=()=>disconnect()
 device.onchange=()=>{if(stream)connect()};channel.onchange=()=>{live=tracker();queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};sendConfig();if(testing)finish('声道已更改')}
 window.addEventListener('pagehide',()=>disconnect())
-function setMode(keep){forced=true;
+function setMode(keep){drawStrips();forced=true;
  let m=mode.value
  if(m==='file'||m==='sim'){if(ac)disconnect();showDevice(m==='sim'?'原曲预分析 / 因果实时模拟 · 不开麦':'文件播放 · 麦克风关闭')}
  else{if(m!=='ab')song.pause()
@@ -608,7 +612,7 @@ function loop(ms){
  }
  if(ms-prevPanel<100)return
  monitor(ms)
- prevPanel=ms
+ id('masterLevel').textContent=Math.round(cl(q.vol)*100)+'%';prevPanel=ms
  let b=q.bands.slice(1).concat(q.attack,q.sustain,q.mel)
  bars.forEach((el,j)=>el.style.transform='scaleX('+b[j]+')')
  let [k,s]=(input||both?B:A).hits()
@@ -650,11 +654,11 @@ id('begin').onclick=begin;id('download').onclick=()=>{let a=document.createEleme
 
 id('remoteHelp').onclick=id('pair').onclick=()=>id('pairBox').showModal();id('close').onclick=()=>id('pairBox').close();
 async function load(bytes,name){
- cover=name==='Pulse · 原创节奏';let token=++loading;song.pause();T=[];note.textContent='正在分析音频…'
+ cover=name==='Pulse · 原创节奏';let token=++loading;song.pause();T=[];fileBands=simBands=null;note.textContent='正在分析音频…'
  try{
  let decoder=new OfflineAudioContext(2,1,48000),buf=await decoder.decodeAudioData(bytes.slice(0))
  if(token!==loading)return
- let F=analyse(buf),fn=tracker();T=detect(F).flatMap(q=>[q,{...q,kick:0,snare:0}]);sim=analyse(buf,100).map(f=>fn(f,{gain:0,gate:-75,attack:5,release:500}));if(sim.length<T.length)sim.push(silence());simIndex=-1;if(url)URL.revokeObjectURL(url)
+ fileBands=analyse(buf);simBands=analyse(buf,100);reanalyse();if(url)URL.revokeObjectURL(url)
  url=URL.createObjectURL(new Blob([bytes],{type:name==='Pulse · 原创节奏'?'audio/wav':$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
  seek.max=buf.duration;frame=-1;$('#track').textContent=name;$('#jump').hidden=name!=='Pulse · 原创节奏';note.textContent='已就绪 · 导入和拾音仅在本机处理'
  }catch(e){note.textContent='无法解码，请选择 MP3 或 WAV'}
@@ -665,17 +669,61 @@ $('#play').onclick=play;song.onplay=()=>{cover=false;frame=-1;$('#play').textCon
 seek.oninput=()=>{if(T.length)song.currentTime=+seek.value;range(seek)}
 $('#jump').onchange=e=>{if(T.length&&e.target.value!==''){song.currentTime=+e.target.value;e.target.value='';if(song.paused)play()}}
 let toggle=()=>document.body.classList.toggle('clean')
-canvas.onclick=()=>{if(compact.matches&&!document.body.classList.contains('fold')&&!document.body.classList.contains('clean'))document.body.classList.add('fold');else toggle()};$('#clean').onclick=toggle;$('#fold').onclick=()=>document.body.classList.toggle('fold')
+canvas.onclick=()=>{if(!document.body.classList.contains('fold')&&!document.body.classList.contains('clean'))document.body.classList.add('fold');else toggle()};$('#clean').onclick=toggle;$('#fold').onclick=()=>document.body.classList.toggle('fold')
 $('#full').onclick=async()=>{try{await document.documentElement.requestFullscreen()}catch{}document.body.classList.add('clean')}
 document.onfullscreenchange=()=>{if(!document.fullscreenElement)document.body.classList.remove('clean')}
 window.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;let action={s:'hold',b:'black',l:'live'}[e.key.toLowerCase()];if(action)standby(action);if(e.key==='Escape')document.body.classList.remove('clean');if(e.key.toLowerCase()==='h')toggle();if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)play()}}
 requestAnimationFrame(loop)
 const compact=matchMedia('(max-width:1100px),(pointer:coarse)'),aside=$('aside'),nav=$('nav')
-function layout(){
- if(compact.matches){aside.prepend(nav);id('hint').after(id('jump'));id('hint').append(note);document.body.classList.add('fold')}
- else{aside.firstElementChild===nav&&aside.children[1].after(nav);id('clean').before(id('jump'));$('header strong').after(note);document.body.classList.remove('fold')}
+const tune={beat:50,compression:0,quiet:2,volume:100}
+let fileBands=null,simBands=null
+function reanalyse(){
+ if(!fileBands)return
+ let fn=tracker()
+ T=detect(fileBands).flatMap(q=>[q,{...q,kick:0,snare:0}])
+ sim=simBands.map(f=>fn(f,{gain:0,gate:-75,attack:5,release:500}))
+ if(sim.length<T.length)sim.push(silence())
+ simIndex=frame=-1;forced=true
 }
-layout();compact.addEventListener('change',layout)
+function tuneControls(){
+ const mount=id('dynamics')
+ for(let [k,title,a,b,step,unit] of [['beat','节拍灵敏度',0,100,1,'%'],['compression','视觉动态压缩',0,100,1,'%'],['quiet','静音收束',.5,6,.1,' s'],['volume','文件音量',0,100,1,'%']]){
+ let el=document.createElement('label')
+ el.innerHTML=title+'<output></output><input type="range" min="'+a+'" max="'+b+'" step="'+step+'">'
+ let r=el.lastChild;r.value=tune[k];r.id='tune-'+k
+ let sync=()=>el.querySelector('output').textContent=r.value+unit
+ r.oninput=()=>{sync();if(k==='beat')return;tune[k]=+r.value;if(k==='volume')song.volume=tune.volume/100;else invalidate()}
+ r.onchange=()=>{if(k==='beat'){tune.beat=+r.value;reanalyse()}}
+ sync();mount.append(el)
+ }
+}
+function drawStrips(){
+ for(let [sel,box] of [[bank,'styles'],[mode,'sources']]){
+ let host=id(box)
+ if(host.children.length!==sel.options.length){
+ host.replaceChildren()
+ for(let opt of sel.options){
+ let b=document.createElement('button')
+ b.textContent=opt.text;b.onclick=()=>{if(sel.value!==opt.value){sel.value=opt.value;sel.dispatchEvent(new Event('change'))}
+ if(sel===mode&&['mic','line','ab'].includes(mode.value)&&!stream){document.body.classList.remove('fold');nav.children[0].click()}}
+ host.append(b)
+ }}
+ Array.from(host.children).forEach((b,i)=>{let on=i===sel.selectedIndex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)})
+ }
+}
+function layout(){
+ aside.prepend(nav);id('hint').append(note);id('hint').after(id('jump'));document.body.classList.add('fold')
+ id('dismiss').textContent='×'
+ id('readings').prepend(id('bpm'))
+ id('tools').prepend(id('summary'),id('pair'),$('.file'),id('full'),id('standby'),id('clean'))
+ $('footer').append(id('mic'))
+ id('fold').textContent='设置'
+ id('clean').textContent='演出'
+ tuneControls();drawStrips()
+ let oldReset=id('reset').onclick
+ id('reset').onclick=()=>{oldReset();for(let [k,v] of Object.entries({beat:50,compression:0,quiet:2,volume:100})){let r=id('tune-'+k);r.value=v;r.oninput();r.onchange()}drawStrips()}
+}
+layout()
 id('dismiss').onclick=()=>document.body.classList.add('fold')
 nav.addEventListener('click',()=>aside.scrollTop=0)
 let touchY
