@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.5 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.6 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -34,8 +34,9 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(max-width:670px){#fxStrip{top:107px}#fxStrip button{font-size:12px}#fxStrip button.active{border-color:#dedede}}
 @media(min-width:671px) and (max-height:495px){#fxStrip{top:28px;left:0;right:auto;max-width:43%}#fold{top:-8px;left:105px}.readings{top:-4px}#fxStrip button{padding:2px 5px}}
 @media(max-width:670px) and (max-height:465px){#fxStrip{top:84px}.strip+.strip{top:52px}#styles{top:21px}.strip button{min-height:32px}}
-</style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button><button id="quick0"></button><button id="quick1"></button><button id="quick2"></button></div><strong>ORTHO <em>08.5</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+
+#fxStrip button{white-space:nowrap;flex:none}@media(max-width:960px){#fxStrip button{padding-inline:4px}}</style>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button><button id="quick0"></button><button id="quick1"></button><button id="quick2"></button><button id="quick3"></button><button id="quick4"></button></div><strong>ORTHO <em>08.6</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -203,31 +204,31 @@ function createVJAudio(){
 
 const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
 // Geometry and light treatment. Settings are shared, motion histories are per engine.
-const fxNames=['引力场','剥离','消隐']
+const fxNames=['引力场','剥离','消隐','辉光','流光']
 const fxSources=audioCore.names.concat('整体响度','起音','延音','节拍','低频冲击','军鼓','旋律')
 const fxProfiles={
- '微澜':[[36,0,33],0,2],
- '长涌':[[56,89,0],1,1],
- '脉冲':[[94,0,61],11,0],
- '翻卷':[[48,96,34],1,1],
- '裂浪':[[95,60,90],11,0]
+ '微澜':[[36,0,33,22,0],0,2],
+ '长涌':[[56,89,0,64,0],1,1],
+ '脉冲':[[94,0,61,0,84],11,0],
+ '翻卷':[[48,96,34,42,48],1,1],
+ '裂浪':[[95,60,90,54,98],11,0]
 }
 function factoryFX(style){
  const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
  return powers.map((p,i)=>({
-  on:p>0,strength:p||70,range:[52,74,55][i],attack:[45,175,65][i],release:[650,1150,540][i],
-  response:90,source:[source,13,7][i],trigger:[trigger,1,2][i],blend:0
+  on:p>0,strength:p||70,range:[52,74,55,48,45][i],attack:[45,175,65,110,25][i],release:[650,1150,540,810,380][i],
+  response:90,source:[source,13,7,9,5][i],trigger:[trigger,1,2,1,0][i],blend:0
  }))
 }
 let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
 function makeField(){
- let channels
+ let channels,halo
  function clear(){
   channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,meter:0,amount:0,width:0}))
  }
  clear()
  function advance(q,flow,speed){
-  for(let i=0;i<3;i++){
+  for(let i=0;i<effects.length;i++){
    const c=effects[i],u=channels[i]
    let raw=c.source<7?q.bands[c.source]:[q.vol,q.attack,q.sustain,q.beat,q.kick,q.snare,q.mel][c.source-7]
    raw=cl(raw||0)
@@ -270,21 +271,26 @@ function makeField(){
    total+=amount*u.meter
    return amount
   })
-  for(let i=0;i<3;i++){
+  for(let i=0;i<effects.length;i++){
    const type=effects[i].blend
    if(type===0)gain[i]/=1+max(0,total-.72)*.72
    if(type===1)gain[i]*=1.15
   }
   if(!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
-  let weights=[0,0,0],tilt=0
+  const luminous=gain[3]>.001
+  if(luminous){
+   if(!halo||halo.length!==Y.length)halo=new Float32Array(Y.length)
+   else halo.fill(0)
+  }
+  let weights=Array(effects.length).fill(0),tilt=0
   for(let x=0;x<cols;x++){
    const u=x/(cols-1)
    tilt=0
-   for(let j=0;j<3;j++){
+   for(let j=0;j<effects.length;j++){
     const c=channels[j];let sum=0,skew=0
     if(gain[j]>.001){
      for(let a of c.points){
-      const t=(u-a.x)/(max(.05,c.width)*(.73+.56*a.age))
+      const t=(u-a.x-(j===4?.52*a.age:0))/(max(.05,c.width)*(.73+.56*a.age)*(j===4?.5:1))
       if(abs(t)>3)continue
       const k=exp(-t*t)*a.amp*smooth((1.65-a.x)/.45)*smooth((9-a.age)/1.5)
       sum+=k;skew+=k*t
@@ -293,8 +299,8 @@ function makeField(){
     weights[j]=tanh(sum*(j===0?1.38:1.9))*gain[j]
     if(!j)tilt=tanh(skew*1.8)*gain[0]
    }
-   let [gravity,peel,fade]=weights
-   if(gravity+peel+fade<.0002)continue
+   let [gravity,peel,fade,glow,ray]=weights
+   if(gravity+peel+fade+glow+ray<.0002)continue
    let wave=sin(7*u-flow*5),center=.50+volume*.135*wave
    let join=smooth(u/.19)*smooth((1-u)/.19)
    let hole=.49+.155*sin(9*u-flow*6)+.04*sin(17*u-flow*8)
@@ -322,9 +328,19 @@ function makeField(){
      // Encode black below the original 16% floor for both GL and software drawing.
      l=(cl(l)+.16/.84)*(1-mask)-.16/.84
     }
+    // Follow the existing bright ridges. The fade mask also mutes emitted light.
+    const intensity=cl(.16+.84*l)
+    if(ray>.0001){
+     const path=.50+.24*sin(6*u-flow*4)+.07*wave
+     const dist=(v-path)/.105
+     const streak=ray*exp(-dist*dist)*smooth(intensity*2)
+     l+=streak*(1.4-.6*l)
+    }
+    if(luminous)halo[k]=min(1,glow*1.6)*intensity*intensity
     Y[k]=max(.009,min(.991,y));L[k]=min(1,l)
    }
   }
+  return luminous?halo:null
  }
  return {clear,advance,apply,meters:()=>channels.map(u=>u.meter)}
 }
@@ -430,8 +446,8 @@ function render(q,P,canvas,g,offset=0){
  for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
  for(let i=grid-cols-1;i>=0;i--)Y[i]=min(Y[i],Y[i+cols]-sep)
  }
- field.apply(Y,L,cols,rows,vol,flow)
- if(g.raster){g.raster(Y,L,cols,rows,P,W,H,offset);return Y}
+ const halo=field.apply(Y,L,cols,rows,vol,flow)
+ if(g.raster){g.raster(Y,L,cols,rows,P,W,H,offset,halo);return Y}
  if(!bitmap||bitmap.width!==W||bitmap.height!==H)bitmap=g.createImageData(W,H)
  let pix=bitmap.data;pix.fill(0)
  for(let r=0;r<rows;r++)for(let x=0;x<W;x++){
@@ -442,6 +458,17 @@ function render(q,P,canvas,g,offset=0){
  cy+=round*smooth((abs(2*r/(rows-1)-1)-.42)/.52)*(H*sm-cy)
  }
  let half=max(.48,P[13]*(.33+.47*l)*H/1080),value=255*P[15]*(.16+.84*l)
+ if(halo){
+  const power=(halo[i]+t*(halo[i+1]-halo[i]))*P[15]*135
+  if(power>1){
+   const spread=max(2,H*.009)
+   for(let y=max(0,Math.floor(cy-spread));y<min(H,cy+spread);y++){
+    let j=(y*W+x)*4,b=max(0,1-abs(y+.5-cy)/spread)
+    b*=b*power
+    if(b>pix[j]){pix[j]=pix[j+1]=pix[j+2]=b;pix[j+3]=255}
+   }
+  }
+ }
  for(let y=Math.floor(cy-half);y<cy+half;y++){let j=(y*W+x)*4,b=value*(min(cy+half,y+1)-max(cy-half,y));if(b>pix[j]){pix[j]=pix[j+1]=pix[j+2]=b;pix[j+3]=255}}
  }
  g.putImageData(bitmap,0,0)
@@ -522,7 +549,7 @@ function startGL(surface){
  uniform vec4 style;
  out float delta;
  out float radius;
- out float light;
+ out float light; out vec2 bloom;
  void main(){
  int x=gl_VertexID/2;
  int y=gl_InstanceID;
@@ -534,7 +561,7 @@ function startGL(surface){
  float b=texelFetch(grid,ivec2(min(size.x-1,x+1),y),0).r;
  float cy=pt.x+style.w*edge*(a+b-2.*pt.x)/6.;
  radius=max(.48,style.y*(.33+.47*pt.y)*style.x/1080.);
- delta=side*(radius+1.);
+ float power=texelFetch(grid,ivec2(x,y),0).b; bloom=vec2(power*style.z*.53,max(2.,style.x*.009)); delta=side*max(radius+1.,power>.002?bloom.y:0.);
  light=style.z*(.16+.84*pt.y);
  gl_Position=vec4(2.*float(x)/float(size.x-1)-1.,1.-2.*(cy+delta/style.x),0.,1.);
  }`)
@@ -542,11 +569,11 @@ function startGL(surface){
  precision highp float;
  in float delta;
  in float radius;
- in float light;
+ in float light; in vec2 bloom;
  out vec4 color;
  void main(){
  float coverage=clamp(min(radius,delta+.5)-max(-radius,delta-.5),0.,1.);
- color=vec4(vec3(light*coverage),1.);
+ color=vec4(vec3(max(light*coverage,bloom.x*pow(max(0.,1.-abs(delta)/bloom.y),2.))),1.);
  }`)
  gl.linkProgram(prog)
  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
@@ -556,13 +583,13 @@ function startGL(surface){
  for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST)
  gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE)
  let data
- return {begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset){
- if(!data||data.length!==Y.length*2){
- data=new Float32Array(Y.length*2)
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,cols,rows,0,gl.RG,gl.FLOAT,null)
+ return {begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo){
+ if(!data||data.length!==Y.length*4){
+ data=new Float32Array(Y.length*4)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,cols,rows,0,gl.RGBA,gl.FLOAT,null)
  }
- for(let i=0;i<Y.length;i++){data[i*2]=Y[i];data[i*2+1]=L[i]}
- gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,cols,rows,gl.RG,gl.FLOAT,data)
+ for(let i=0;i<Y.length;i++){data[i*4]=Y[i];data[i*4+1]=L[i];data[i*4+2]=halo?halo[i]:0}
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,cols,rows,gl.RGBA,gl.FLOAT,data)
  gl.viewport(0,offset,W,H);gl.uniform4f(style,H,P[13],P[15],P[16])
  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,cols*2,rows)
  }}
@@ -923,7 +950,7 @@ function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定�
 let fxSaved={},fxMeters=[]
 function loadFX(){
  try{
-  const s=JSON.parse(localStorage.getItem('ortho85fx'))
+  const s=JSON.parse(localStorage.getItem('ortho86fx')||localStorage.getItem('ortho85fx'))
   if(s&&Number.isFinite(s.master))fxMaster=cl(s.master/100)*100
   if(s?.banks)fxSaved=s.banks
  }catch{}
@@ -931,11 +958,11 @@ function loadFX(){
 }
 function persistFX(){
  fxSaved[bank.value]=effects.map(c=>({...c}))
- try{localStorage.setItem('ortho85fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
+ try{localStorage.setItem('ortho86fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
 }
 function selectFX(reset=false){
  let saved=fxSaved[bank.value]
- effects=(!reset&&Array.isArray(saved)&&saved.length===3)?saved.map(c=>({...c})):factoryFX(bank.value)
+ effects=factoryFX(bank.value).map((c,i)=>!reset&&saved?.[i]?{...c,...saved[i]}:c)
  renderFX()
 }
 function changedFX(rebuild=false){
