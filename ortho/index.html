@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.7 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.7.1 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,7 +47,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.7</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.7.1</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -231,7 +231,7 @@ function factoryFX(style){
   response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0][i],blend:0
  }))
 }
-let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
+let previewSlice=false;let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
 function makeField(){
  let channels,halo,tick,history,frames
  function clear(){
@@ -280,21 +280,14 @@ function makeField(){
    u.meter=cl((power*1.3+.35*u.env)*u.amount)
   }
  }
+ function record(Y,L){
+  if(frames[0]?.Y.length!==Y.length)frames=[]
+  while(frames.length&&tick-frames[0].t>119)frames.shift()
+  if(!frames.length||tick-frames.at(-1).t>=4)frames.push({t:tick,Y:Y.slice(),L:L.slice()})
+ }
  function apply(Y,L,cols,rows,volume,flow){
-  // Store the undistorted grid so delayed slices never feed back into themselves.
-  let past=[]
-  if(!effects[11].on||frames[0]?.Y.length!==Y.length)frames=[]
-  if(effects[11].on&&volume>.008){
-   while(frames.length&&tick-frames[0].t>55)frames.shift()
-   for(const delay of [10,21,34]){
-    const t=tick-delay
-    const hi=frames.findIndex(f=>f.t>=t)
-    if(hi<0){past.push(null);continue}
-    const b=frames[hi],a=frames[max(0,hi-1)]
-    past.push({a,b,t:cl((t-a.t)/max(1,b.t-a.t)),mix:smooth((t-frames[0].t+1)/6)})
-   }
-   if(!frames.length||tick-frames.at(-1).t>=4)frames.push({t:tick,Y:Y.slice(),L:L.slice()})
-  }
+  if(effects[11].on)record(Y,L)
+  else frames=[]
   if(fxDry||!fxMaster||volume<.008)return
   let total=0
   const gain=channels.map((u,i)=>{
@@ -305,10 +298,24 @@ function makeField(){
   })
   for(let i=0;i<effects.length;i++){
    const type=effects[i].blend
-   if(type===0)gain[i]/=1+max(0,total-.72)*(i<3?.72:.22)
+   if(type===0&&i!==11)gain[i]/=1+max(0,total-.72)*(i<3?.72:.22)
    if(type===1)gain[i]*=1.15
   }
-  if(!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
+  if(!previewSlice&&!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
+  // Study 07: each vertical slit reads one position along a 100 Hz timeline.
+  const amount=channels[11],range=effects[11].range/100
+  const activation=cl(Math.max(amount.meter/max(.01,amount.amount),previewSlice?1:0)*1.65)
+  const strength=cl(activation*gain[11]*1.55)
+  const slits=[]
+  if(strength>.0002){
+   for(let n=0;n<=15;n++){
+    const target=tick-n*7
+    const hi=frames.findIndex(f=>f.t>=target)
+    if(hi<0)continue
+    const b=frames[hi],a=frames[max(0,hi-1)]
+    slits[n]={a,b,t:cl((target-a.t)/max(1,b.t-a.t)),mix:smooth((target-frames[0].t+1)/7)}
+   }
+  }
   const luminous=gain.slice(3,8).some(g=>g>.001)
   if(luminous){
    if(!halo||halo.length!==Y.length*3)halo=new Float32Array(Y.length*3)
@@ -321,6 +328,7 @@ function makeField(){
    tilt=0
    for(let j=0;j<effects.length;j++){
     const c=channels[j];let sum=0,skew=0
+    if(j===11)continue
     if(gain[j]>.001){
      for(let a of c.points){
       const t=(u-a.x-(j===4?.86*a.age:0))/(max(.05,c.width)*(.73+.56*a.age)*(j===4?.74:1))
@@ -334,6 +342,12 @@ function makeField(){
     if(!j)tilt=tanh(skew*1.8)*gain[0]
    }
    let [gravity,peel,fade,glow,ray,blur,trail,split,weave,diffraction,fault,slice]=weights
+   const pos=(1600*u-100)/109,band=Math.floor(pos),part=pos-band
+   const old=slits[band+1]
+   const focus=exp(-(((u-.53125)/(.16+.23*range))**2))
+   slice=old?strength*old.mix:0
+   const margin=1600/109/(cols-1)
+   const gap=focus>.2&&(part<margin||part>1-margin)
    const dx=u-(.36+.115*sin(flow*3.4)),phase=tick*.12
    for(let j=3;j<8;j++)weights[j]=min(1,weights[j]+gain[j]*channels[j].env*.74)
    glow=weights[3];blur=weights[5];trail=weights[6];split=weights[7]
@@ -345,14 +359,11 @@ function makeField(){
     const k=r*cols+x,v=r/(rows-1)
     let y=Y[k],l=L[k]
     if(slice>.001){
-     // Successive ribbons borrow different time offsets, feathering the edges.
-     const lane=(v+.043*sin(9*u-flow*5))*9+1
-     const f=past[Math.floor(lane)%3]
-     if(f){
-      const a=cl(slice*1.55)*smooth((.5-abs(lane%1-.5))/.115)
-      y+=(f.a.Y[k]+(f.b.Y[k]-f.a.Y[k])*f.t-y)*a*f.mix
-      l+=(f.a.L[k]+(f.b.L[k]-f.a.L[k])*f.t-l)*a*f.mix
-     }
+     const {a,b,t}=old
+     const py=a.Y[k]+t*(b.Y[k]-a.Y[k])
+     const pl=a.L[k]+t*(b.L[k]-a.L[k])
+     y+=(py-y+focus*(59*sin(band*.81+v*1.2)-33*Math.cos(band*.43))/900*smooth(volume/.32))*slice
+     l+=(pl-l)*slice
     }
     if(weave>.001){
      const braid=sin(19*u-10*flow+5*v+1.6*sin(6*u-3*flow))
@@ -411,6 +422,12 @@ function makeField(){
      halo[k*3+1]=Math.round(1023*cl(blur*1.85*smooth((focus-.045)/.27)))*1024+Math.round(1023*cl(split*(.45+focus)*1.7))
      halo[k*3+2]=trail
     }
+    if(slice>.001){
+     const base=cl(.16+.84*l)
+     const shade=gap?0:base*(.50+.57*part)+.30*exp(-((1-part)**2)*169)
+     l=(base+(shade-base)*slice-.16)/.84
+     if(luminous&&gap)halo[k*3]*=1-slice
+    }
     Y[k]=max(.009,min(.991,y));L[k]=max(-.16/.84,min(1,l))
    }
   }
@@ -432,7 +449,7 @@ function makeField(){
   if(!history.length||tick-history.at(-1).t>=3)history.push({t:tick,Y,L})
   return out
  }
- return {clear,advance,apply,echoes,meters:()=>channels.map(u=>u.meter)}
+ return {clear,advance,apply,record,echoes,meters:()=>channels.map(u=>u.meter)}
 }
 function engine(){const field=makeField();const nx=118,ny=36,sz=nx*ny
 let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
@@ -536,6 +553,7 @@ function render(q,P,canvas,g,offset=0){
  for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
  for(let i=grid-cols-1;i>=0;i--)Y[i]=min(Y[i],Y[i+cols]-sep)
  }
+ if(g.historyOnly){field.record(Y,L);return Y}
  const halo=field.apply(Y,L,cols,rows,vol,flow)
  const echoes=field.echoes(Y,L,halo)
  if(g.raster){
@@ -549,7 +567,7 @@ function render(q,P,canvas,g,offset=0){
  if(round>0){
  let a=Y[i-(k>0?1:0)],b=Y[i],c=Y[i+1],d=Y[i+(k<cols-2?2:1)]
  let sm=(a*(1-t)**3+b*(4-6*t*t+3*t*t*t)+c*(1+3*t+3*t*t-3*t*t*t)+d*t*t*t)/6
- cy+=round*smooth((abs(2*r/(rows-1)-1)-.42)/.52)*(H*sm-cy)
+ cy+=round*smooth((l+.19)/.15)*smooth((abs(2*r/(rows-1)-1)-.42)/.52)*(H*sm-cy)
  }
  let half=max(.48,P[13]*(.33+.47*l)*H/1080),value=255*P[15]*(.16+.84*l)
  if(halo){
@@ -663,7 +681,7 @@ function startGL(surface){
  float edge=smoothstep(.42,.94,abs(2.*float(y)/float(size.y-1)-1.));
  float a=texelFetch(grid,ivec2(max(0,x-1),y),0).r;
  float b=texelFetch(grid,ivec2(min(size.x-1,x+1),y),0).r;
- float cy=pt.x+style.w*edge*(a+b-2.*pt.x)/6.;
+ float cy=pt.x+smoothstep(-.19,-.04,pt.y)*style.w*edge*(a+b-2.*pt.x)/6.;
  radius=max(.48,style.y*(.33+.47*pt.y)*style.x/1080.);
  vec2 optics=texelFetch(grid,ivec2(x,y),0).ba;
  float focus=floor(optics.y/1024.)/1023.;
@@ -898,13 +916,13 @@ function loop(ms){
  qa=T[i]
  if(frame!==i){
  if(frame<0||i<frame||i-frame>36){A.clearField();frame=max(-1,i-250);P=dest;A.shift(frame*.003)}
- while(frame<i){frame++;advance();A.step(stand==='live'?T[frame]:silence(),P)}
+ while(frame<i){frame++;advance();A.step(stand==='live'?T[frame]:silence(),P);if(effects[11].on&&i-frame>=4&&i-frame<=116&&(i-frame)%5===0)A.render(T[frame],P,canvas,{historyOnly:true})}
  dirty=true
  }
  q=qa
  if(mode.value==='sim'){
  if(simIndex<0||i<simIndex||i-simIndex>36){B.clearField();simIndex=max(-1,i-250);B.shift(simIndex*.003);dirty=true}
- while(simIndex<i){simIndex++;B.step(stand==='live'?sim[simIndex]:silence(),P)}
+ while(simIndex<i){simIndex++;B.step(stand==='live'?sim[simIndex]:silence(),P);if(effects[11].on&&i-simIndex>=4&&i-simIndex<=116&&(i-simIndex)%5===0)B.render(sim[simIndex],P,canvas,{historyOnly:true})}
  q=sim[i]
  }
  }
@@ -1074,7 +1092,7 @@ function persistFX(){
  fxSaved[bank.value]=effects.map(c=>({...c}))
  try{localStorage.setItem('ortho87fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
 }
-function selectFX(reset=false){
+function selectFX(reset=false){previewSlice=false;
  let saved=fxSaved[bank.value]
  effects=factoryFX(bank.value).map((c,i)=>!reset&&saved?.[i]?{...c,...saved[i]}:c)
  renderFX()
@@ -1108,10 +1126,22 @@ function renderFX(){
   let meter=div.querySelector('i');fxMeters.push(meter)
   if(j>=8){
    const hint=document.createElement('small')
-   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，分带回看约 100、210、340 毫秒前的波形。'][j-8]
+   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，从左往右每片回看约 70 毫秒，最右约 1 秒。'][j-8]
    detail.append(hint)
   }
-  const flip=()=>{c.on=!c.on;changedFX(true)}
+  if(j===11){
+   const btn=document.createElement('button')
+   btn.textContent='持续预览切片'
+   btn.onclick=()=>{
+    previewSlice=!previewSlice
+    if(previewSlice)c.on=true
+    btn.textContent=previewSlice?'恢复音乐触发':'持续预览切片'
+    btn.classList.toggle('active',previewSlice)
+    changedFX(true)
+   }
+   detail.prepend(btn)
+  }
+  const flip=()=>{if(j===11&&previewSlice)detail.firstChild.click();c.on=!c.on;changedFX(true)}
   id('quick'+j).onclick=id('switch'+j).onclick=flip
   for(let [key,label,opts] of [['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
    let wrap=document.createElement('label'),sel=document.createElement('select')
