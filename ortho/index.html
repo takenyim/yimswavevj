@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.4 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.5 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -30,10 +30,21 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(max-width:400px){aside.glass{width:100%}}
 @media(prefers-reduced-motion:reduce){aside.glass{animation:none}}
 @media(min-width:761px){body:not(.fold) footer{left:max(350px,calc(var(--l) + 334px))}body:not(.fold) #summary{display:none}body:not(.fold) #pair{margin-right:auto}body:not(.fold) #track{max-width:14vw}}@media(min-width:761px) and (max-width:1050px){body:not(.fold) #track{display:none}body:not(.fold) footer,body:not(.fold) .tools{gap:6px 10px}body:not(.fold) .readings{left:calc(332px + 3vw)}body:not(.fold) .strip{max-width:calc(100% - 421px)}}
-#bias{margin:12px 0 5px;line-height:1.5;display:block}#whichBand{margin-top:12px;width:100%}.meter span{width:49px}#envelopes label{margin:8px 0}#resetAllBands,#resetBand{flex:1}</style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><strong>ORTHO <em>08.4</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+#bias{margin:12px 0 5px;line-height:1.5;display:block}#whichBand{margin-top:12px;width:100%}.meter span{width:49px}#envelopes label{margin:8px 0}#resetAllBands,#resetBand{flex:1}#fxStrip{top:59px}#fxStrip button{font-size:12px}#fxStrip #fxMenu{color:white}#fxPage .selectLine{display:flex;align-items:center;gap:10px}#fxPage .row button{flex:1}#fxPage .bar{flex:.7}#compare{touch-action:none;user-select:none;-webkit-user-select:none}#lanes .bar i{transform:scaleX(0)}#lanes .row button{min-width:78px}#fxPage small{line-height:1.55}nav button{font-size:12px}#dismiss{flex:0 0 23px}
+@media(max-width:670px){#fxStrip{top:107px}#fxStrip button{font-size:12px}#fxStrip button.active{border-color:#dedede}}
+@media(min-width:671px) and (max-height:495px){#fxStrip{top:28px;left:0;right:auto;max-width:43%}#fold{top:-8px;left:105px}.readings{top:-4px}#fxStrip button{padding:2px 5px}}
+@media(max-width:670px) and (max-height:465px){#fxStrip{top:84px}.strip+.strip{top:52px}#styles{top:21px}.strip button{min-height:32px}}
+</style>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button><button id="quick0"></button><button id="quick1"></button><button id="quick2"></button></div><strong>ORTHO <em>08.5</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
-<nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="performance" hidden>
+<nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
+<div class="row"><b>特效总量</b><output id="mixNum"></output></div>
+<input id="mix" type="range" min="0" max="100" aria-label="特效总量">
+<div class="row"><button id="compare">按住看原图</button><button id="fxReset">恢复此风格</button></div>
+<small>总量为零保留原始光栅。点名称开关特效，点右侧参数展开调节。</small>
+<div id="lanes"></div>
+<small>自适应会在多个效果同时增强时降低叠加强度。优先会突出此项，独立则只受本项参数与总量控制。</small>
+</section><section id="performance" hidden>
 <div class="row"><b>舞台输出</b><div class="space"></div><button id="safe">低负载</button></div>
 <label>绘制方式<select id="backend"><option value="auto">自动 · 优先图形加速</option><option value="cpu">处理器绘制</option></select></label>
 <label>渲染长边<select id="res"><option value="0">自动 · 上限 1680</option><option value="854">854 像素 · 480p</option><option value="960">960 像素 · 540p</option><option value="1280">1280 像素 · 720p</option><option value="1600">1600 像素 · 900p</option><option value="1920">1920 像素 · 1080p</option><option value="2560">2560 像素 · 1440p</option><option value="3840">3840 像素 · 2160p</option></select></label>
@@ -191,9 +202,135 @@ function createVJAudio(){
 }
 
 const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
-function engine(){const nx=118,ny=36,sz=nx*ny
+// Geometry and light treatment. Settings are shared, motion histories are per engine.
+const fxNames=['引力场','剥离','消隐']
+const fxSources=audioCore.names.concat('整体响度','起音','延音','节拍','低频冲击','军鼓','旋律')
+const fxProfiles={
+ '微澜':[[36,0,33],0,2],
+ '长涌':[[56,89,0],1,1],
+ '脉冲':[[94,0,61],11,0],
+ '翻卷':[[48,96,34],1,1],
+ '裂浪':[[95,60,90],11,0]
+}
+function factoryFX(style){
+ const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
+ return powers.map((p,i)=>({
+  on:p>0,strength:p||70,range:[52,74,55][i],attack:[45,175,65][i],release:[650,1150,540][i],
+  response:90,source:[source,13,7][i],trigger:[trigger,1,2][i],blend:0
+ }))
+}
+let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
+function makeField(){
+ let channels
+ function clear(){
+  channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,meter:0,amount:0,width:0}))
+ }
+ clear()
+ function advance(q,flow,speed){
+  for(let i=0;i<3;i++){
+   const c=effects[i],u=channels[i]
+   let raw=c.source<7?q.bands[c.source]:[q.vol,q.attack,q.sustain,q.beat,q.kick,q.snare,q.mel][c.source-7]
+   raw=cl(raw||0)
+   let diff=raw-u.prev,peak=raw-u.mean,drop=u.mean-raw
+   let pulse=c.source<7?q.events[c.source]:c.source===11||c.source===12?raw:0
+   u.mean+=peak*.047;u.prev=raw
+   let drive=c.trigger===0?cl(max(pulse,peak*2.3+max(0,diff)*1.7)):c.trigger===1?smooth((raw-.04)*1.35):smooth((drop-.075)*3.5)
+   if(c.trigger!==1){
+    u.hold=max(drive,u.hold*.925);drive=u.hold
+   }else u.hold=0
+   drive=drive*(c.response/100)+(1-c.response/100)*smooth(q.vol)*.32
+   u.env+=(drive-u.env)*(1-exp(-10/(drive>u.env?c.attack:c.release)))
+   u.width+=((.072+.00265*c.range)-u.width)*.1
+   u.amount+=((c.on?c.strength*.01:0)-u.amount)*.16
+   let points=u.points
+   for(let a of points){
+    a.x+=speed*(.72+.16*sin(a.phase+a.age*2))
+    a.age+=.01
+    a.amp+=(a.peak-a.amp)*(1-exp(-10/c.attack))
+    a.peak*=exp(-10/max(c.release,c.attack*1.4))
+   }
+   while(points.length&&(points[0].x>1.65||points[0].age>5||points[0].peak<.002&&points[0].amp<.004))points.shift()
+   u.cool--
+   if(u.cool<=0&&drive>.1&&(c.trigger===1||pulse>.08||drive>=u.env*.84)){
+    const phase=flow*7.3+i*2.17
+    points.push({x:.20+.065*sin(phase),phase,age:0,amp:0,peak:drive})
+    u.cool=c.trigger===1?38:i===2?46:24
+   }
+   let power=0
+   for(let a of points)power=max(power,a.amp)
+   u.meter=cl((power*1.3+.35*u.env)*u.amount)
+  }
+ }
+ function apply(Y,L,cols,rows,volume,flow){
+  if(fxDry||!fxMaster||volume<.008)return
+  let total=0
+  const gain=channels.map((u,i)=>{
+   const c=effects[i]
+   let amount=u.amount*fxMaster*.01*smooth(volume/.19)
+   total+=amount*u.meter
+   return amount
+  })
+  for(let i=0;i<3;i++){
+   const type=effects[i].blend
+   if(type===0)gain[i]/=1+max(0,total-.72)*.72
+   if(type===1)gain[i]*=1.15
+  }
+  if(!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
+  let weights=[0,0,0],tilt=0
+  for(let x=0;x<cols;x++){
+   const u=x/(cols-1)
+   tilt=0
+   for(let j=0;j<3;j++){
+    const c=channels[j];let sum=0,skew=0
+    if(gain[j]>.001){
+     for(let a of c.points){
+      const t=(u-a.x)/(max(.05,c.width)*(.73+.56*a.age))
+      if(abs(t)>3)continue
+      const k=exp(-t*t)*a.amp*smooth((1.65-a.x)/.45)*smooth((9-a.age)/1.5)
+      sum+=k;skew+=k*t
+     }
+    }
+    weights[j]=tanh(sum*(j===0?1.38:1.9))*gain[j]
+    if(!j)tilt=tanh(skew*1.8)*gain[0]
+   }
+   let [gravity,peel,fade]=weights
+   if(gravity+peel+fade<.0002)continue
+   let wave=sin(7*u-flow*5),center=.50+volume*.135*wave
+   let join=smooth(u/.19)*smooth((1-u)/.19)
+   let hole=.49+.155*sin(9*u-flow*6)+.04*sin(17*u-flow*8)
+   for(let r=0;r<rows;r++){
+    const k=r*cols+x,v=r/(rows-1)
+    let y=Y[k],l=L[k]
+    if(gravity>.0001){
+     let z=(y-center)/max(.18,volume*.48),attract=exp(-1.36*z*z)
+     y+=(center-y)*min(.98,gravity*1.18)*attract+volume*.31*tilt*attract
+     l+=.37*gravity*attract
+    }
+    if(peel>.0001){
+     // Move the same strand IDs outward. Both ends taper with the travelling envelope.
+     let upper=smooth((v-.125)/.021)*smooth((.334-v)/.025)
+     let lower=smooth((v-.655)/.022)*smooth((.81-v)/.025)
+     let bend=sin(10*u-flow*8+v*7)
+     const lift=(.88+.17*bend+.08*wave)*peel*join
+     y-=upper*(y-.024)*(.79*tanh(1.28*lift))
+     y+=lower*lift*(.965-y)*.36
+     l+=join*peel*(upper*.43+lower*.18)
+    }
+    if(fade>.0001){
+     let d=abs(v-hole+.26*(y-Y[k]))
+     let mask=smooth((.035+fade*.35-d)/.12)*smooth(fade*1.7)
+     // Encode black below the original 16% floor for both GL and software drawing.
+     l=(cl(l)+.16/.84)*(1-mask)-.16/.84
+    }
+    Y[k]=max(.009,min(.991,y));L[k]=min(1,l)
+   }
+  }
+ }
+ return {clear,advance,apply,meters:()=>channels.map(u=>u.meter)}
+}
+function engine(){const field=makeField();const nx=118,ny=36,sz=nx*ny
 let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
-function clearField(){asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
+function clearField(){field.clear();asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
 function step(q,P){
  const fast=P[17]??.65
  let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
@@ -211,7 +348,7 @@ function step(q,P){
  trigger+=.1876*(q.attack-trigger)
  pressure=.954*pressure+kick*.55;glow=.8544*glow+snap
  let speed=.5*rate*(.012+.004*q.sustain)
- flow+=speed
+ flow+=speed;field.advance(q,flow,speed)
  mx+=.0646*(cl(.5+1.75*(q.center-.39))-mx)
  let x0=.2+.11*sin(flow*8),sy=.45+.22*cos(flow*13)
  pulses=pulses.filter(q=>q.age<1.85)
@@ -293,6 +430,7 @@ function render(q,P,canvas,g,offset=0){
  for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
  for(let i=grid-cols-1;i>=0;i--)Y[i]=min(Y[i],Y[i+cols]-sep)
  }
+ field.apply(Y,L,cols,rows,vol,flow)
  if(g.raster){g.raster(Y,L,cols,rows,P,W,H,offset);return Y}
  if(!bitmap||bitmap.width!==W||bitmap.height!==H)bitmap=g.createImageData(W,H)
  let pix=bitmap.data;pix.fill(0)
@@ -310,7 +448,7 @@ function render(q,P,canvas,g,offset=0){
  return Y
 }
 let bitmap
-return {render,step,clearField,hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
+return {render,step,clearField,fx:field,hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
 
 const $=x=>document.querySelector(x),canvas=$('canvas'),ctx=canvas.getContext('2d'),song=new Audio(),bank=$('#bank'),seek=$('#seek'),note=$('#note')
 const defs=['流速','翻涌','弹性','纵深','运动惯性','弥散','画面响应强度','上下展开','低频','军鼓','旋律','高频','光栅数量','线宽','对比度','亮度','边缘圆润度']
@@ -343,7 +481,7 @@ function remember(){try{localStorage.setItem('ortho84',JSON.stringify({values,sw
 function options(){bank.replaceChildren(...Object.keys(presets).map(name=>new Option(name,name)))}
 options();bank.value=current
 function range(el){el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%')}
-function build(){$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
+function build(){$('#fxPage').hidden=tab!==4;$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
  $('#params').replaceChildren()
  for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
  let el=document.createElement('label'),unit=i===12?' 条':i===13?' 像素':'%'
@@ -358,10 +496,10 @@ function build(){$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!=
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$('nav .active').classList.remove('active');b.classList.add('active');build()})
 function invalidate(){if(song.paused){P=settings();frame=-1;forced=true}}
-function choose(v){values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
+function choose(v){selectFX();values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
 bank.onchange=()=>{choose(presets[bank.value]);drawStrips()}
 $('#reset').onclick=()=>{bank.value='脉冲';choose(presets['脉冲'])}
-$('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;drawStrips();note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
+$('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;persistFX();drawStrips();note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
 for(let [i,name] of ['低频','军鼓','旋律','高频'].entries()){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{switches[i]=!switches[i];build();remember();invalidate()};$('#switches').append(b)}
 build()
 $('#meters').innerHTML=audioCore.names.concat('起音','延音','旋律').map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
@@ -657,7 +795,10 @@ function loop(ms){
  id('masterLevel').textContent=Math.round(cl(q.vol)*100)+'%';prevPanel=ms
  let b=q.bands.concat(q.attack,q.sustain,q.mel)
  bars.forEach((el,j)=>el.style.transform='scaleX('+b[j]+')')
- let [k,s]=(input||both?B:A).hits()
+ let sourceEngine=input||both?B:A
+ let meters=sourceEngine.fx.meters()
+ if(tab===4)fxMeters.forEach((item,i)=>item.style.transform='scaleX('+(fxDry?0:meters[i]*fxMaster/100)+')')
+ let [k,s]=sourceEngine.hits()
  lamps.forEach((el,j)=>el.style.opacity=.13+.87*cl([k,s,q.beat][j]))
  $('#bpm').textContent=(q.bpm?'≈ '+q.bpm:'—')+' 拍/分'
  if(!seeking)seek.value=song.currentTime;range(seek);$('#time').textContent=fmt(song.currentTime)+' / '+fmt(T.length/100)
@@ -779,6 +920,84 @@ function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定�
  Array.from(host.children).forEach((b,i)=>{let on=i===sel.selectedIndex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)})
  }
 }
+let fxSaved={},fxMeters=[]
+function loadFX(){
+ try{
+  const s=JSON.parse(localStorage.getItem('ortho85fx'))
+  if(s&&Number.isFinite(s.master))fxMaster=cl(s.master/100)*100
+  if(s?.banks)fxSaved=s.banks
+ }catch{}
+ selectFX()
+}
+function persistFX(){
+ fxSaved[bank.value]=effects.map(c=>({...c}))
+ try{localStorage.setItem('ortho85fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
+}
+function selectFX(reset=false){
+ let saved=fxSaved[bank.value]
+ effects=(!reset&&Array.isArray(saved)&&saved.length===3)?saved.map(c=>({...c})):factoryFX(bank.value)
+ renderFX()
+}
+function changedFX(rebuild=false){
+ persistFX()
+ forced=true
+ if(rebuild&&song.paused){frame=-1;simIndex=-1}
+ showFX()
+}
+function showFX(){
+ id('mix').value=fxMaster;id('mixNum').textContent=fxMaster+'%'
+ id('fxMenu').textContent=fxDry?'原图':'特效 '+fxMaster+'%'
+ for(let j=0;j<3;j++){
+  let c=effects[j],name=fxNames[j]
+  for(let b of [id('quick'+j),id('switch'+j)]){
+   b.classList.toggle('active',c.on)
+   b.setAttribute('aria-pressed',c.on)
+   b.textContent=(c.on?'− ':'+ ')+name
+  }
+ }
+}
+function renderFX(){
+ const host=id('lanes');host.replaceChildren();fxMeters=[]
+ for(let [j,c] of effects.entries()){
+  let div=document.createElement('div')
+  div.innerHTML='<hr><div class="row"><button id="switch'+j+'"></button><div class="bar"><i></i></div><button class="params">参数 ＋</button></div><div class="detail" hidden></div>'
+  host.append(div)
+  let detail=div.lastChild,expand=div.querySelector('.params')
+  expand.onclick=()=>{detail.hidden=!detail.hidden;expand.textContent=detail.hidden?'参数 ＋':'参数 −';expand.setAttribute('aria-expanded',!detail.hidden)}
+  let meter=div.querySelector('i');fxMeters.push(meter)
+  const flip=()=>{c.on=!c.on;changedFX(true)}
+  id('quick'+j).onclick=id('switch'+j).onclick=flip
+  for(let [key,label,opts] of [['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
+   let wrap=document.createElement('label'),sel=document.createElement('select')
+   wrap.className='selectLine';wrap.append(label,sel);detail.append(wrap)
+   opts.forEach((n,i)=>sel.add(new Option(n,i)));sel.selectedIndex=c[key]
+   sel.onchange=()=>{c[key]=sel.selectedIndex;changedFX(true)}
+  }
+  for(let [key,label,lo,hi,step,unit] of [['strength','强度',0,100,1,'%'],['range','影响范围',0,100,1,'%'],['attack','起音',5,400,5,' 毫秒'],['release','释放',100,2400,10,' 毫秒'],['response','音频响应',0,100,1,'%']]){
+   let wrap=document.createElement('label')
+   wrap.innerHTML=label+'<output></output><input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">'
+   detail.append(wrap)
+   let el=wrap.lastChild,update=()=>wrap.querySelector('output').textContent=el.value+unit
+   el.value=c[key];update()
+   el.oninput=()=>{c[key]=+el.value;update();changedFX()}
+   el.onchange=()=>changedFX(true)
+  }
+ }
+ showFX()
+}
+function initFX(){
+ id('mix').oninput=()=>{fxMaster=+id('mix').value;changedFX()}
+ id('fxReset').onclick=()=>{selectFX(true);changedFX(true)}
+ id('fxMenu').onclick=()=>{document.body.classList.remove('fold');id('fxTab').click()}
+ const dry=active=>{fxDry=active;forced=true;id('compare').textContent=active?'原图对照':'按住看原图';showFX()}
+ id('compare').onpointerdown=e=>{e.preventDefault();id('compare').setPointerCapture(e.pointerId);dry(true)}
+ id('compare').onlostpointercapture=()=>dry(false)
+ id('compare').oncontextmenu=e=>e.preventDefault()
+ window.addEventListener('keydown',e=>{if(!e.repeat&&e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey)dry(true)})
+ window.addEventListener('keyup',e=>{if(e.code==='KeyV')dry(false)})
+ window.addEventListener('blur',()=>{if(fxDry)dry(false)})
+ loadFX()
+}
 function layout(){
  aside.prepend(nav);id('hint').append(note);id('hint').after(id('jump'));document.body.classList.add('fold')
  id('dismiss').textContent='×'
@@ -787,9 +1006,9 @@ function layout(){
  $('footer').append(id('mic'))
  id('fold').textContent='设置'
  id('clean').textContent='演出'
- tuneControls();bandControls();drawStrips()
+ tuneControls();bandControls();drawStrips();initFX()
  let oldReset=id('reset').onclick
- id('reset').onclick=()=>{oldReset();for(let [k,v] of Object.entries({beat:50,compression:0,quiet:2,volume:100})){let r=id('tune-'+k);r.value=v;r.oninput();r.onchange()}drawStrips()}
+ id('reset').onclick=()=>{oldReset();fxMaster=80;selectFX(true);changedFX(true);for(let [k,v] of Object.entries({beat:50,compression:0,quiet:2,volume:100})){let r=id('tune-'+k);r.value=v;r.oninput();r.onchange()}drawStrips()}
 }
 layout()
 id('dismiss').onclick=()=>document.body.classList.add('fold')
