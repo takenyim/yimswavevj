@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.8.1 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.8.2 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,7 +47,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.8.1</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.8.2</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -565,16 +565,21 @@ function makeField(){
  return {rest:()=>tick++,clear,advance,apply,record,echoes,grains,meters:()=>channels.map(u=>u.meter)}
 }
 function engine(){const field=makeField();const nx=118,ny=36,sz=nx*ny
-let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
-function clearField(sleep=false){field.clear(sleep);asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
+let liveTime=0,lastLive=0,sub=0,previousSub=0,dryState=false;let impetus=0,low=0,levelLag=0,hitLag=0,lightLag=0,stamp=0,prior=-1,ys,ls;let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
+function clearField(sleep=false){field.clear(sleep);impetus=low=levelLag=hitLag=lightLag=stamp=0;prior=-1;asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
 function step(q,P){
- const fast=P[17]??.65
+ const fast=P[17]??.65,soft=P[18]??.6;stamp++
  let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
  quietTime=q.vol<.008?quietTime+.01:0
  if(quietTime>=tune.quiet){if(!asleep){let keep=flow;clearField(true);flow=keep;quietTime=tune.quiet;asleep=true}field.rest();return}asleep=false
- let gain=sens/.6,rawLevel=cl(q.vol*gain),level=rawLevel/(1-.67*tune.compression*.01*(1-rawLevel)),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
+ // Keep the detected attacks intact while spreading their visual impulse.
+ const follow=1/(1+3.5*soft)
+ low+=(q.bass-low)*follow
+ levelLag+=(q.vol-levelLag)/(1+2.5*soft)
+ hitLag+=(q.attack-hitLag)*follow
+ let gain=sens/.6,rawLevel=cl(levelLag*gain),level=rawLevel/(1-.67*tune.compression*.01*(1-rawLevel)),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
  let k=(target>vol?.044:.022)*(1.45-inertia)
- if(target>vol)vol+=(target-vol)*fast*.17*q.attack
+ if(target>vol)vol+=(target-vol)*fast*.17*hitLag
  vel=(vel+(target-vol)*k*.47)*sqrt(.68+.155*elastic)
  vol=max(0,min(.82,vol+vel*.5));if(quietTime>tune.quiet*.65){vol*=cl((tune.quiet-quietTime)/(.35*tune.quiet));vel*=.8}
  if(!level&&vol<.0005)vel=vol=0
@@ -582,14 +587,17 @@ function step(q,P){
  hitS=max(q.snare,hitS*.9);hitK=max(q.kick,hitK*.911)
  let attack=max(0,q.attack-trigger-.06)*gain
  trigger+=.1876*(q.attack-trigger)
- pressure=.954*pressure+kick*.55;glow=.8544*glow+snap
+ impetus=.954*impetus+kick*.55
+ pressure+=(impetus-pressure)/(1+5*soft)
+ lightLag=.8544*lightLag+snap
+ glow+=(lightLag-glow)*follow
  let speed=.5*rate*(.012+.004*q.sustain)
  flow+=speed;field.advance(q,flow,speed)
  mx+=.0646*(cl(.5+1.75*(q.center-.39))-mx)
  let x0=.2+.11*sin(flow*8),sy=.45+.22*cos(flow*13)
  pulses=pulses.filter(q=>q.age<1.85)
  for(let q of pulses){q.age+=.01;q.x+=speed*.72}
- if(kick>.05)pulses.push({x:x0,y:sy,age:.02*fast,power:kick})
+ if(kick>.05)pulses.push({x:x0,y:sy,age:.02*fast*(1-.85*soft),power:kick})
  let tension=.045+.115*diff,damp=.917+.067*inertia
  for(let y=0;y<ny;y++){
  let v=y/(ny-1),speedRow=speed*(1+evo*.66*sin(8*v+flow*4))*(nx-1)
@@ -633,12 +641,12 @@ function render(q,P,canvas,g,offset=0){
  let rings=0
  for(let pulse of pulses){
  let dx=(u-pulse.x)*min(2,W/H),dy=(v-pulse.y)*max(.32,vol),r=sqrt(dx*dx+dy*dy+.0001),a=r-pulse.age*.62
- rings+=pulse.power*smooth(pulse.age/(.08-.05*(P[17]??.65)))*exp(-1.36*pulse.age-a*a*25)*cos(a*30)
+ rings+=pulse.power*smooth(pulse.age/(.08-.05*(P[17]??.65)+.045*(P[18]??.6)))*exp(-1.36*pulse.age-a*a*25)*cos(a*30)
  }
  let sheet=sin(phase)+.37*cos(17*d-5*h+flow*2)
  let gap=h-(.5-mx)*.66-.08*sin(9*d+flow)
  let focus=mel*q.mel*exp(-gap*gap*54)
- let bend=depth*(.049*sheet*(.45+q.bass)+.048*z+.035*rings)-.72*gap*focus
+ let bend=depth*(.049*sheet*(.45+((P[18]??.6)>0?low:q.bass))+.048*z+.035*rings)-.72*gap*focus
  // Blend the original rectified displacement with a rounded envelope and signed wave.
  let original=.58*abs(z)+2*abs(rings)
  let envelope=.58*(sqrt(z*z+.24)-.49)+2*(sqrt(rings*rings+.0324)-.18)
@@ -668,6 +676,20 @@ function render(q,P,canvas,g,offset=0){
  }
  if(g.historyOnly){field.record(Y,L);return Y}
  const halo=field.apply(Y,L,cols,rows,vol,flow)
+ // Integrate the final strand positions on the presentation clock.
+ const ease=P[18]??.6, dry=fxDry||fxMaster===0
+ if(ease>0){
+  if(prior<0||stamp-prior>25||ys.length!==grid||dry!==dryState){ys=Y.slice();ls=L.slice()}
+  else if(stamp>prior){
+   const dt=liveTime&&lastLive?max(.5,min(stamp-prior+1,liveTime-lastLive)):stamp-prior+sub-previousSub
+   const follow=cl(dt/max(dt,dt+ease*3.8-sub))
+   for(let i=0;i<grid;i++){
+    ys[i]+=follow*(Y[i]-ys[i])
+    ls[i]+=follow*(L[i]-ls[i])
+   }
+  }
+  prior=stamp;lastLive=liveTime;previousSub=sub;dryState=dry;Y.set(ys);L.set(ls)
+ }else prior=-1
  const particles=field.grains(Y,L,halo,cols,rows,W,H,flow,P[15])
  const echoes=field.echoes(Y,L,halo)
  if(g.raster){
@@ -720,7 +742,7 @@ function render(q,P,canvas,g,offset=0){
  return Y
 }
 let bitmap
-return {render,step,clearField,fx:field,hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
+return {render,step,clearField,fx:field,clock:(t,live=false)=>{sub=live?0:t-Math.floor(t);liveTime=live?t:0},hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
 
 const $=x=>document.querySelector(x),canvas=$('canvas'),ctx=canvas.getContext('2d'),song=new Audio(),bank=$('#bank'),seek=$('#seek'),note=$('#note')
 const defs=['流速','翻涌','弹性','纵深','运动惯性','弥散','画面响应强度','上下展开','低频','军鼓','旋律','高频','光栅数量','线宽','对比度','亮度','边缘圆润度']
@@ -777,7 +799,7 @@ build()
 $('#meters').innerHTML=audioCore.names.concat('起音','延音','旋律').map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
 $('#lamps').innerHTML=['低频冲击','军鼓','节拍'].map(n=>'<span><i></i>'+n+'</span>').join('')
 let bars=document.querySelectorAll('.bar i'),lamps=document.querySelectorAll('#lamps i')
-function settings(){return values.map((v,i)=>i>=8&&i<=11&&!switches[i-8]?0:i===12||i===13?v:v/100).concat(Number($("#response")?.value??65)/100)}
+function settings(){return values.map((v,i)=>i>=8&&i<=11&&!switches[i-8]?0:i===12||i===13?v:v/100).concat(Number($("#response")?.value??65)/100,Number($("#softness")?.value??60)/100)}
 let P=settings()
 function startGL(surface){
  const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true})
@@ -876,7 +898,7 @@ function startGL(surface){
  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,cols*2,rows)
  }}
 }
-const surface=$('#gl'),widgets=['backend','res','fps'],timers=[['response','瞬态响应',0,100,65,'%'],['lead','文件画面提前',-200,200,0,' 毫秒'],['delay','现场画面延时',0,200,0,' 毫秒']]
+const surface=$('#gl'),widgets=['backend','res','fps'],timers=[['response','瞬态响应',0,100,65,'%'],['softness','波形平滑',0,100,60,'%'],['lead','文件画面提前',-200,200,0,' 毫秒'],['delay','现场画面延时',0,200,0,' 毫秒']]
 let gpu=null,glError='',forced=true,deadline=0,measured=0,drawCount=0,drawSum=0,periodStart=0,drawCost=0,match=null
 let pref={}
 try{pref=JSON.parse(localStorage.getItem('ortho83output')||'{}')||{}}catch{}
@@ -1058,7 +1080,7 @@ let prevPanel=0,displayQ=null,needsPaint=false
 function loop(ms){
  requestAnimationFrame(loop)
  let dt=min(100,ms-lastMs);lastMs=ms
- let input=['ab','mic','line'].includes(mode.value),both=isAB(),i=min(T.length-1,max(0,Math.floor(((cover&&mode.value==='file'&&song.paused&&song.currentTime===0?18.35:song.currentTime)+Number($('#lead').value)/1000)*100))),q=silence(),qa=silence(),dirty=false,dest=settings()
+ let input=['ab','mic','line'].includes(mode.value),both=isAB(),position=((cover&&mode.value==='file'&&song.paused&&song.currentTime===0?18.35:song.currentTime)+Number($('#lead').value)/1000)*100,i=min(T.length-1,max(0,Math.floor(position))),q=silence(),qa=silence(),dirty=false,dest=settings()
  carry+=dt
  let ticks=Math.floor(carry/10);carry-=ticks*10
  let advance=()=>{P=P.map((a,j)=>a+.0673*(dest[j]-a))}
@@ -1092,6 +1114,7 @@ function loop(ms){
  qa=q=silence()
  if(song.paused)for(let j=0;j<ticks;j++){A.step(q,P);if(!input)B.step(q,P);dirty=true}
  }
+ A.clock(position);B.clock(input?ms/10:position,input)
  needsPaint||=dirty
  if(forced||(needsPaint&&ms>=deadline-1)){
  let interval=1000/Number($('#fps').value)
