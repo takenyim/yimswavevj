@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.6.2 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.7 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -37,12 +37,17 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 
 #fxStrip button{white-space:nowrap;flex:none}@media(max-width:960px){#fxStrip button{padding-inline:4px}}
 @media(max-width:400px){#fxStrip button{padding-inline:2px;letter-spacing:-.3px}}
-#optStrip{top:92px;font-size:12px}#optStrip button{white-space:nowrap;flex:none;padding-inline:7px}
-@media(max-width:670px){#optStrip{top:148px}#optStrip button{padding-inline:3px}}
-@media(min-width:671px) and (max-height:495px){#optStrip{top:68px}}
-@media(max-width:670px) and (max-height:465px){#optStrip{top:118px}}
+:is(#optStrip,#waveStrip){top:92px;font-size:12px}:is(#optStrip,#waveStrip) button{white-space:nowrap;flex:none;padding-inline:7px}
+@media(max-width:670px){:is(#optStrip,#waveStrip){top:148px}:is(#optStrip,#waveStrip) button{padding-inline:3px}}
+@media(min-width:671px) and (max-height:495px){:is(#optStrip,#waveStrip){top:68px}}
+@media(max-width:670px) and (max-height:465px){:is(#optStrip,#waveStrip){top:118px}}
+
+#optStrip{top:126px}
+@media(max-width:670px){#optStrip{top:189px}}
+@media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
+@media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.6.2</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.7</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -210,27 +215,27 @@ function createVJAudio(){
 
 const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
 // Geometry and light treatment. Settings are shared, motion histories are per engine.
-const fxNames=['引力场','剥离','消隐','辉光','掠光','景深','余晖','色散']
+const fxNames=['引力场','剥离','消隐','辉光','掠光','景深','余晖','色散','编织','衍射','断层','时间切片']
 const fxSources=audioCore.names.concat('整体响度','起音','延音','节拍','低频冲击','军鼓','旋律')
 const fxProfiles={
- '微澜':[[36,0,33,26,0,68,0,0],0,2],
- '长涌':[[56,89,0,61,0,0,87,0],1,1],
- '脉冲':[[94,0,61,48,84,0,0,0],11,0],
- '翻卷':[[48,96,34,0,0,65,0,76],1,1],
- '裂浪':[[95,60,90,88,98,0,0,0],11,0]
+ '微澜':[[36,0,33,26,0,68,0,0,0,0,0,0],0,2],
+ '长涌':[[56,89,0,61,0,0,87,0,32,0,0,0],1,1],
+ '脉冲':[[94,0,61,48,84,0,0,0,0,72,68,0],11,0],
+ '翻卷':[[48,96,34,0,0,65,0,76,87,0,0,50],1,1],
+ '裂浪':[[95,60,90,88,98,0,0,0,0,89,90,78],11,0]
 }
 function factoryFX(style){
  const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
  return powers.map((p,i)=>({
-  on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56][i],attack:[45,175,65,110,25,130,60,55][i],release:[650,1150,540,810,380,680,920,510][i],
-  response:90,source:[source,13,7,9,5,3,9,4][i],trigger:[trigger,1,2,1,0,1,1,1][i],blend:0
+  on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320][i],
+  response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0][i],blend:0
  }))
 }
 let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
 function makeField(){
- let channels,halo,tick,history
+ let channels,halo,tick,history,frames
  function clear(){
-  tick=0;history=[];channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,meter:0,amount:0,width:0}))
+  tick=0;frames=[];history=[];channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,last:-100,meter:0,amount:0,width:0}))
  }
  clear()
  function advance(q,flow,speed){
@@ -243,7 +248,13 @@ function makeField(){
    let pulse=c.source<7?q.events[c.source]:c.source===11||c.source===12?raw:0
    u.mean+=peak*.047;u.prev=raw
    let drive=c.trigger===0?cl(max(pulse,peak*2.3+max(0,diff)*1.7)):c.trigger===1?smooth((raw-.04)*1.35):smooth((drop-.075)*3.5)
-   if(c.trigger!==1){
+   if(i>=10&&c.trigger===0){
+    const strong=drive>(i===10?.65:.42)&&diff>.06&&tick-u.last>=11
+    const repeated=tick-u.last<=36
+    if(strong)u.last=tick
+    drive=strong&&(i===10||repeated)?drive:0
+    u.hold=0
+   }else if(c.trigger!==1){
     u.hold=max(drive,u.hold*.925);drive=u.hold
    }else u.hold=0
    drive=drive*(c.response/100)+(1-c.response/100)*smooth(q.vol)*.32
@@ -261,8 +272,8 @@ function makeField(){
    u.cool--
    if(u.cool<=0&&drive>.1&&(c.trigger===1||pulse>.08||drive>=u.env*.84)){
     const phase=flow*7.3+i*2.17
-    points.push({x:.20+.065*sin(phase),phase,age:0,amp:0,peak:drive})
-    u.cool=c.trigger===1?38:i===2?46:24
+    points.push({x:i>=10?.45+.19*sin(phase):.20+.065*sin(phase),phase,age:0,amp:0,peak:drive})
+    u.cool=i>=10?15:c.trigger===1?38:i===2?46:24
    }
    let power=0
    for(let a of points)power=max(power,a.amp)
@@ -270,12 +281,26 @@ function makeField(){
   }
  }
  function apply(Y,L,cols,rows,volume,flow){
+  // Store the undistorted grid so delayed slices never feed back into themselves.
+  let past=[]
+  if(!effects[11].on||frames[0]?.Y.length!==Y.length)frames=[]
+  if(effects[11].on&&volume>.008){
+   while(frames.length&&tick-frames[0].t>55)frames.shift()
+   for(const delay of [10,21,34]){
+    const t=tick-delay
+    const hi=frames.findIndex(f=>f.t>=t)
+    if(hi<0){past.push(null);continue}
+    const b=frames[hi],a=frames[max(0,hi-1)]
+    past.push({a,b,t:cl((t-a.t)/max(1,b.t-a.t)),mix:smooth((t-frames[0].t+1)/6)})
+   }
+   if(!frames.length||tick-frames.at(-1).t>=4)frames.push({t:tick,Y:Y.slice(),L:L.slice()})
+  }
   if(fxDry||!fxMaster||volume<.008)return
   let total=0
   const gain=channels.map((u,i)=>{
    const c=effects[i]
    let amount=u.amount*fxMaster*.01*smooth(volume/.19)
-   if(i<3)total+=amount*u.meter
+   if(i<3||i>=8)total+=amount*u.meter
    return amount
   })
   for(let i=0;i<effects.length;i++){
@@ -284,11 +309,12 @@ function makeField(){
    if(type===1)gain[i]*=1.15
   }
   if(!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
-  const luminous=gain.slice(3).some(g=>g>.001)
+  const luminous=gain.slice(3,8).some(g=>g>.001)
   if(luminous){
    if(!halo||halo.length!==Y.length*3)halo=new Float32Array(Y.length*3)
    else halo.fill(0)
   }
+  
   let weights=Array(effects.length).fill(0),tilt=0
   for(let x=0;x<cols;x++){
    const u=x/(cols-1)
@@ -300,22 +326,55 @@ function makeField(){
       const t=(u-a.x-(j===4?.86*a.age:0))/(max(.05,c.width)*(.73+.56*a.age)*(j===4?.74:1))
       if(abs(t)>3)continue
       const k=exp(-t*t)*a.amp*smooth((1.65-a.x)/.45)*smooth((9-a.age)/1.5)
-      sum+=k;skew+=k*t
+      const gate=j>=10&&effects[j].trigger===0?smooth((max(.12,effects[j].release*.0025)-a.age)/.09):1
+      sum+=k*gate;skew+=k*t
      }
     }
     weights[j]=tanh(sum*(j===0?1.38:1.9))*gain[j]
     if(!j)tilt=tanh(skew*1.8)*gain[0]
    }
-   let [gravity,peel,fade,glow,ray,blur,trail,split]=weights
+   let [gravity,peel,fade,glow,ray,blur,trail,split,weave,diffraction,fault,slice]=weights
+   const dx=u-(.36+.115*sin(flow*3.4)),phase=tick*.12
    for(let j=3;j<8;j++)weights[j]=min(1,weights[j]+gain[j]*channels[j].env*.74)
    glow=weights[3];blur=weights[5];trail=weights[6];split=weights[7]
-   if(gravity+peel+fade+glow+ray+blur+trail+split<.0002)continue
+   if(gravity+peel+fade+glow+ray+blur+trail+split+weave+diffraction+fault+slice<.0002)continue
    let wave=sin(7*u-flow*5),center=.50+volume*.135*wave
    let join=smooth(u/.19)*smooth((1-u)/.19)
    let hole=.49+.155*sin(9*u-flow*6)+.04*sin(17*u-flow*8)
    for(let r=0;r<rows;r++){
     const k=r*cols+x,v=r/(rows-1)
     let y=Y[k],l=L[k]
+    if(slice>.001){
+     // Successive ribbons borrow different time offsets, feathering the edges.
+     const lane=(v+.043*sin(9*u-flow*5))*9+1
+     const f=past[Math.floor(lane)%3]
+     if(f){
+      const a=cl(slice*1.55)*smooth((.5-abs(lane%1-.5))/.115)
+      y+=(f.a.Y[k]+(f.b.Y[k]-f.a.Y[k])*f.t-y)*a*f.mix
+      l+=(f.a.L[k]+(f.b.L[k]-f.a.L[k])*f.t-l)*a*f.mix
+     }
+    }
+    if(weave>.001){
+     const braid=sin(19*u-10*flow+5*v+1.6*sin(6*u-3*flow))
+     const strand=sin(v*38+1.7*sin(8*u-flow*6))
+     const a=weave*sin(Math.PI*v)
+     y+=volume*.106*a*strand*braid
+     l+=.47*a*strand*sin(19*u-10*flow+5*v+1.56)
+    }
+    if(diffraction>.001){
+     const z=(v-.5)*.73
+     const r1=Math.sqrt(dx*dx+(z+.14)**2+.004),r2=Math.sqrt(dx*dx+(z-.14)**2+.004)
+     const fringe=.5*(sin(43*r1-phase)+sin(43*r2-phase))
+     const a=diffraction*sin(Math.PI*v)
+     y+=volume*.108*a*fringe
+     l+=.67*a*fringe
+    }
+    if(fault>.001){
+     const d=v-.43-.135*sin(6*u-3*flow)
+     const offset=tanh(d*62)*exp(-d*d*13)
+     y+=volume*.096*fault*offset
+     l+=fault*(.45*offset-.38*exp(-d*d*700))
+    }
     if(gravity>.0001){
      let z=(y-center)/max(.18,volume*.48),attract=exp(-1.36*z*z)
      y+=(center-y)*min(.98,gravity*1.18)*attract+volume*.31*tilt*attract
@@ -352,7 +411,7 @@ function makeField(){
      halo[k*3+1]=Math.round(1023*cl(blur*1.85*smooth((focus-.045)/.27)))*1024+Math.round(1023*cl(split*(.45+focus)*1.7))
      halo[k*3+2]=trail
     }
-    Y[k]=max(.009,min(.991,y));L[k]=min(1,l)
+    Y[k]=max(.009,min(.991,y));L[k]=max(-.16/.84,min(1,l))
    }
   }
   return luminous?halo:null
@@ -1005,7 +1064,7 @@ function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定�
 let fxSaved={},fxMeters=[]
 function loadFX(){
  try{
-  const s=JSON.parse(localStorage.getItem('ortho86fx')||localStorage.getItem('ortho85fx'))
+  const s=JSON.parse(localStorage.getItem('ortho87fx')||localStorage.getItem('ortho86fx')||localStorage.getItem('ortho85fx'))
   if(s&&Number.isFinite(s.master))fxMaster=cl(s.master/100)*100
   if(s?.banks)fxSaved=s.banks
  }catch{}
@@ -1013,7 +1072,7 @@ function loadFX(){
 }
 function persistFX(){
  fxSaved[bank.value]=effects.map(c=>({...c}))
- try{localStorage.setItem('ortho86fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
+ try{localStorage.setItem('ortho87fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
 }
 function selectFX(reset=false){
  let saved=fxSaved[bank.value]
@@ -1043,10 +1102,15 @@ function renderFX(){
  for(let [j,c] of effects.entries()){
   let div=document.createElement('div')
   div.innerHTML='<hr><div class="row"><button id="switch'+j+'"></button><div class="bar"><i></i></div><button class="params">参数 ＋</button></div><div class="detail" hidden></div>'
-  if(j===0||j===3){const section=document.createElement('h4');section.textContent=j?'光学滤镜':'形变与材质';host.append(section)}host.append(div)
+  if(j===0||j===3||j===8){const section=document.createElement('h4');section.textContent=j===8?'波形与时间':j?'光学滤镜':'形变与材质';host.append(section)}host.append(div)
   let detail=div.lastChild,expand=div.querySelector('.params')
   expand.onclick=()=>{detail.hidden=!detail.hidden;expand.textContent=detail.hidden?'参数 ＋':'参数 −';expand.setAttribute('aria-expanded',!detail.hidden)}
   let meter=div.querySelector('i');fxMeters.push(meter)
+  if(j>=8){
+   const hint=document.createElement('small')
+   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，分带回看约 100、210、340 毫秒前的波形。'][j-8]
+   detail.append(hint)
+  }
   const flip=()=>{c.on=!c.on;changedFX(true)}
   id('quick'+j).onclick=id('switch'+j).onclick=flip
   for(let [key,label,opts] of [['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
@@ -1071,7 +1135,7 @@ function initFX(){
  fxNames.forEach((name,j)=>{
   const b=document.createElement('button')
   b.id='quick'+j
-  id(j<3?'fxStrip':'optStrip').append(b)
+  id(j>=8?'waveStrip':j<3?'fxStrip':'optStrip').append(b)
  })
  id('mix').oninput=()=>{fxMaster=+id('mix').value;changedFX()}
  id('fxReset').onclick=()=>{selectFX(true);changedFX(true)}
