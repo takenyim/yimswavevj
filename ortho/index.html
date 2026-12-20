@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.8 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.8.1 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,7 +47,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.8</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.8.1</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -214,50 +214,73 @@ function createVJAudio(){
 }
 
 const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
-// Stable particle identities, sampled from the same displaced grid as the lines.
+// Emit from live strands once. No grid attraction or audio-dependent displacement after birth.
 let previewDust=false,linkFX=true
 function makeDust(){
  let seed=616,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const pool=new Float32Array(48000*6),vertices=new Float32Array(48000*4)
- let ready=0
+ const pool=new Float32Array(48000*9),vertices=new Float32Array(48000*4)
+ let alive=0,previous=-1,credit=0
  return function scatter(Y,L,halo,cols,rows,W,H,level,flow,tick,brightness){
-  if(level<.012)return null
+  const dt=previous<0?.02:max(0,(tick-previous)*.01)
+  previous=tick
+  const c=effects[12],wind=c.wind*.0046,turb=c.turbulence*.01
   const count=min(48000,max(5000,Math.round(W*H*.047)))
-  while(ready<count*6){
-   pool[ready++]=random()
-   pool[ready++]=random()+random()+random()-1.5
-   pool[ready++]=random()
-   pool[ready++]=random()+random()+random()-1.5
-   pool[ready++]=random()
-   pool[ready++]=.4+random()
-  }
-  const width=.075+effects[12].range*.00155
-  const centers=new Float32Array(rows),masks=new Float32Array(rows)
+  const width=.075+c.range*.00155
   const center=.49+.078*sin(flow*1.7),phase=.85+.24*sin(flow*1.2)
+  const centers=new Float32Array(rows),masks=new Float32Array(rows)
   for(let r=0;r<rows;r++){
    const v=r/(rows-1)
    centers[r]=center+.131*sin(v*5+phase)+.128*v
    masks[r]=.42+.58*exp(-((v-.5)**2)*6.25)
   }
-  let size=0
-  for(let i=0;i<count*6;i+=6){
-   const r=Math.floor(pool[i]*rows),v=r/(rows-1)
-   const t=pool[i+1]*1.08,u=centers[r]+width*t
-   if(u<0||u>=1)continue
-   const p=u*(cols-1),j=Math.floor(p),k=r*cols+j,f=p-j
-   const m=exp(-t*t)*masks[r],a=(pool[i+2]+tick*.007+flow*.12)%1
-   const amp=a*Math.sqrt(a)*m*level,noise=pool[i+3]
-   const x=u+amp*(.225+.09*sin(v*15)+noise*.025)
-   let y=Y[k]+f*(Y[k+1]-Y[k])
-   y-=level*m*(.058*sin(u*14.4+v*6)+.013)
-   y+=noise*(.002+amp*.095)-amp*(.16*sin(x*9.6+v*9)+.039)
-   const l=cl(.16+.84*(L[k]+f*(L[k+1]-L[k])))
-   const b=1.48*l*level*pool[i+5]*smooth(m*2.6)*smooth(a*12)*smooth((1-a)*8)*brightness
-   if(x>=1||y<=0||y>=1||b<.015)continue
+  // Advect through an evolving curl field. Substep long frames on slower devices.
+  let keep=0,size=0
+  const steps=Math.ceil(dt/.035),step=dt/max(1,steps),drag=1-exp(-step*4)
+  for(let i=0;i<alive;i+=9){
+   let x=pool[i],y=pool[i+1],vx=pool[i+2],vy=pool[i+3]
+   const age=pool[i+4]+dt,life=pool[i+5],spin=pool[i+6]
+   if(age>=life)continue
+   for(let n=0;n<steps;n++){
+    const t=tick*.01-dt+n*step
+    const a=16*x-3.6*t,b=11*y+1.8*t
+    const fine=sin(32*x+19*y-4.3*t+spin)
+    const ax=wind+turb*(.20*sin(b)+.078*fine)
+    const ay=turb*(.36*sin(a)+.25*sin(8*x-6*y+t)-.13*fine+.23*spin)
+    vx+=drag*(max(.018,ax)-vx)
+    vy+=drag*(ay-vy)
+    x+=step*vx;y+=step*vy
+   }
+   if(x>=1||y<=0||y>=1)continue
+   const radius=pool[i+7],light=pool[i+8]
+   pool[keep++]=x;pool[keep++]=y;pool[keep++]=vx;pool[keep++]=vy
+   pool[keep++]=age;pool[keep++]=life;pool[keep++]=spin
+   pool[keep++]=radius;pool[keep++]=light
    vertices[size++]=x;vertices[size++]=y
-   vertices[size++]=max(1,(.62+pool[i+4]**6*1.8)*H/900)
-   vertices[size++]=b
+   vertices[size++]=max(1,radius*H/900)
+   vertices[size++]=light*smooth((1-age/life)*1.85)*brightness
   }
+  alive=keep
+  if(level>=.012){
+   credit+=count*min(dt,.1)*level*.98
+   const births=Math.floor(credit)
+   credit-=births
+   for(let i=0;i<births&&alive<count*9;i++){
+    const r=Math.floor(random()*rows),v=r/(rows-1)
+    const t=(random()+random()+random()-1.5)*1.08,x=centers[r]+width*t
+    if(x<0||x>=1)continue
+    const p=x*(cols-1),j=Math.floor(p),k=r*cols+j,f=p-j
+    const m=exp(-t*t)*masks[r],spin=random()*2-1
+    const y=Y[k]+f*(Y[k+1]-Y[k])-level*m*(.058*sin(x*14.4+v*6)+.013)
+    const light=1.55*cl(.16+.84*(L[k]+f*(L[k+1]-L[k])))*(.42+random())*smooth(m*2.6)
+    if(y<=0||y>=1||light<.015)continue
+    const radius=.65+random()**6*1.85
+    pool[alive++]=x;pool[alive++]=y
+    pool[alive++]=wind*(.6+random()*.8)+.02
+    pool[alive++]=turb*(.52*spin+.19*sin(v*16+flow))
+    pool[alive++]=0;pool[alive++]=.82+random()*.91
+    pool[alive++]=spin;pool[alive++]=radius;pool[alive++]=light
+    vertices[size++]=x;vertices[size++]=y;vertices[size++]=max(1,radius*H/900);vertices[size++]=light*brightness
+   }
   for(let r=0;r<rows;r++){
    const v=r/(rows-1)
    for(let x=0;x<cols;x++){
@@ -269,7 +292,8 @@ function makeDust(){
     if(halo)halo[k*3]*=keep
    }
   }
-  return vertices.subarray(0,size)
+  }
+  return size?vertices.subarray(0,size):null
  }
 }
 function paintDust(pix,pts,W,H){
@@ -295,18 +319,18 @@ const fxProfiles={
 function factoryFX(style){
  const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
  return powers.map((p,i)=>({
-  on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79,62][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35,95][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320,520][i],
+  ...(i===12?{wind:57,turbulence:78}:{}),on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79,62][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35,95][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320,520][i],
   response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8,5][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0,1][i],blend:0
  }))
 }
 let previewSlice=false;let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
 function makeField(){
- let dustLevel=0,scatter,channels,halo,tick,history,frames
- function clear(){
-  tick=0;frames=[];history=[];channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,last:-100,meter:0,amount:0,width:0}))
+ let audible=false,dustLevel=0,scatter,channels,halo,tick,history,frames
+ function clear(sleep=false){
+  if(!sleep){scatter=null;tick=0}frames=[];history=[];channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,last:-100,meter:0,amount:0,width:0}))
  }
  clear()
- function advance(q,flow,speed){
+ function advance(q,flow,speed){audible=q.vol>.008;
   tick++
   for(let i=0;i<effects.length;i++){
    const c=effects[i],u=channels[i]
@@ -381,6 +405,7 @@ function makeField(){
    if(effects[3].blend===0)gain[3]*=1-.56*dustLevel
    if(effects[6].blend===0)gain[6]*=1-.48*dustLevel
   }
+  if(!audible)dustLevel=0
   if(!previewSlice&&!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
   // Study 07: each vertical slit reads one position along a 100 Hz timeline.
   const amount=channels[11],range=effects[11].range/100
@@ -530,20 +555,23 @@ function makeField(){
   return out
  }
  function grains(Y,L,halo,cols,rows,W,H,flow,brightness){
-  if(dustLevel<.012)return null
+  if(!effects[12].on||!fxMaster){scatter=null;return null}
+  if(dustLevel<.012&&!scatter)return null
   scatter??=makeDust()
-  return scatter(Y,L,halo,cols,rows,W,H,dustLevel,flow,tick,brightness)
+  const points=scatter(Y,L,halo,cols,rows,W,H,dustLevel,flow,tick,brightness)
+  if(!points&&dustLevel<.012)scatter=null
+  return fxDry?null:points
  }
- return {clear,advance,apply,record,echoes,grains,meters:()=>channels.map(u=>u.meter)}
+ return {rest:()=>tick++,clear,advance,apply,record,echoes,grains,meters:()=>channels.map(u=>u.meter)}
 }
 function engine(){const field=makeField();const nx=118,ny=36,sz=nx*ny
 let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
-function clearField(){field.clear();asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
+function clearField(sleep=false){field.clear(sleep);asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
 function step(q,P){
  const fast=P[17]??.65
  let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
  quietTime=q.vol<.008?quietTime+.01:0
- if(quietTime>=tune.quiet){if(!asleep){let keep=flow;clearField();flow=keep;quietTime=tune.quiet;asleep=true}return}asleep=false
+ if(quietTime>=tune.quiet){if(!asleep){let keep=flow;clearField(true);flow=keep;quietTime=tune.quiet;asleep=true}field.rest();return}asleep=false
  let gain=sens/.6,rawLevel=cl(q.vol*gain),level=rawLevel/(1-.67*tune.compression*.01*(1-rawLevel)),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
  let k=(target>vol?.044:.022)*(1.45-inertia)
  if(target>vol)vol+=(target-vol)*fast*.17*q.attack
@@ -1251,7 +1279,7 @@ function renderFX(){
   let meter=div.querySelector('i');fxMeters.push(meter)
   if(j>=8){
    const hint=document.createElement('small')
-   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，从左往右每片回看约 70 毫秒，最右约 1 秒。','高频延音将线束拆散成向右漂移的颗粒。影响范围控制散开区域的宽度。'][j-8]
+   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，从左往右每片回看约 70 毫秒，最右约 1 秒。','高频延音释放颗粒，离开线束后随风四散、淡出。风速控制向右推进，湍流控制上下翻飞。'][j-8]
    detail.append(hint)
   }
   if(j===11){
@@ -1286,7 +1314,7 @@ function renderFX(){
    opts.forEach((n,i)=>sel.add(new Option(n,i)));sel.selectedIndex=c[key]
    sel.onchange=()=>{c[key]=sel.selectedIndex;changedFX(true)}
   }
-  for(let [key,label,lo,hi,step,unit] of [['strength','强度',0,100,1,'%'],['range','影响范围',0,100,1,'%'],['attack','起音',5,400,5,' 毫秒'],['release','释放',100,2400,10,' 毫秒'],['response','音频响应',0,100,1,'%']]){
+  for(let [key,label,lo,hi,step,unit] of [['strength','强度',0,100,1,'%'],['range','影响范围',0,100,1,'%'],['attack','起音',5,400,5,' 毫秒'],['release','释放',100,2400,10,' 毫秒'],['response','音频响应',0,100,1,'%'],...(j===12?[['wind','风速',0,100,1,'%'],['turbulence','湍流',0,100,1,'%']]:[])]){
    let wrap=document.createElement('label')
    wrap.innerHTML=label+'<output></output><input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">'
    detail.append(wrap)
