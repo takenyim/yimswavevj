@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.7.1 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.8 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,14 +47,14 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.7.1</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.8</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
 <input id="mix" type="range" min="0" max="100" aria-label="特效总量">
 <div class="row"><button id="compare">按住看原图</button><button id="fxReset">恢复此风格</button></div>
 <small>总量为零保留原始光栅。点名称开关特效，点右侧参数展开调节。</small>
-<div id="lanes"></div>
+<div class="row"><button id="linkFX">特效联动</button></div><small>自适应模式下，断层增强颗粒，时间切片压低颗粒，颗粒散开时收敛辉光和余晖。</small><div id="lanes"></div>
 <small>自适应会在多个效果同时增强时降低叠加强度。优先会突出此项，独立则只受本项参数与总量控制。</small>
 </section><section id="performance" hidden>
 <div class="row"><b>舞台输出</b><div class="space"></div><button id="safe">低负载</button></div>
@@ -214,26 +214,94 @@ function createVJAudio(){
 }
 
 const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
+// Stable particle identities, sampled from the same displaced grid as the lines.
+let previewDust=false,linkFX=true
+function makeDust(){
+ let seed=616,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const pool=new Float32Array(48000*6),vertices=new Float32Array(48000*4)
+ let ready=0
+ return function scatter(Y,L,halo,cols,rows,W,H,level,flow,tick,brightness){
+  if(level<.012)return null
+  const count=min(48000,max(5000,Math.round(W*H*.047)))
+  while(ready<count*6){
+   pool[ready++]=random()
+   pool[ready++]=random()+random()+random()-1.5
+   pool[ready++]=random()
+   pool[ready++]=random()+random()+random()-1.5
+   pool[ready++]=random()
+   pool[ready++]=.4+random()
+  }
+  const width=.075+effects[12].range*.00155
+  const centers=new Float32Array(rows),masks=new Float32Array(rows)
+  const center=.49+.078*sin(flow*1.7),phase=.85+.24*sin(flow*1.2)
+  for(let r=0;r<rows;r++){
+   const v=r/(rows-1)
+   centers[r]=center+.131*sin(v*5+phase)+.128*v
+   masks[r]=.42+.58*exp(-((v-.5)**2)*6.25)
+  }
+  let size=0
+  for(let i=0;i<count*6;i+=6){
+   const r=Math.floor(pool[i]*rows),v=r/(rows-1)
+   const t=pool[i+1]*1.08,u=centers[r]+width*t
+   if(u<0||u>=1)continue
+   const p=u*(cols-1),j=Math.floor(p),k=r*cols+j,f=p-j
+   const m=exp(-t*t)*masks[r],a=(pool[i+2]+tick*.007+flow*.12)%1
+   const amp=a*Math.sqrt(a)*m*level,noise=pool[i+3]
+   const x=u+amp*(.225+.09*sin(v*15)+noise*.025)
+   let y=Y[k]+f*(Y[k+1]-Y[k])
+   y-=level*m*(.058*sin(u*14.4+v*6)+.013)
+   y+=noise*(.002+amp*.095)-amp*(.16*sin(x*9.6+v*9)+.039)
+   const l=cl(.16+.84*(L[k]+f*(L[k+1]-L[k])))
+   const b=1.48*l*level*pool[i+5]*smooth(m*2.6)*smooth(a*12)*smooth((1-a)*8)*brightness
+   if(x>=1||y<=0||y>=1||b<.015)continue
+   vertices[size++]=x;vertices[size++]=y
+   vertices[size++]=max(1,(.62+pool[i+4]**6*1.8)*H/900)
+   vertices[size++]=b
+  }
+  for(let r=0;r<rows;r++){
+   const v=r/(rows-1)
+   for(let x=0;x<cols;x++){
+    const u=x/(cols-1),t=(u-centers[r])/width
+    if(abs(t)>2.5)continue
+    const k=r*cols+x,m=exp(-t*t)*masks[r],keep=1-smooth(1.85*m*level)
+    L[k]=((.16+.84*L[k])*keep-.16)/.84
+    Y[k]=max(.009,min(.991,Y[k]-level*m*(.058*sin(u*14.4+v*6)+.013)))
+    if(halo)halo[k*3]*=keep
+   }
+  }
+  return vertices.subarray(0,size)
+ }
+}
+function paintDust(pix,pts,W,H){
+ for(let i=0;i<pts.length;i+=4){
+  const x=pts[i]*W,y=pts[i+1]*H,r=pts[i+2]*.5,b=255*pts[i+3]
+  for(let j=max(0,Math.floor(y-r));j<min(H,y+r);j++)for(let k=max(0,Math.floor(x-r));k<min(W,x+r);k++){
+   const p=(j*W+k)*4,l=b*cl(r+.5-Math.sqrt((x-k-.5)**2+(y-j-.5)**2))
+   if(l>pix[p]){pix[p]=pix[p+1]=pix[p+2]=l;pix[p+3]=255}
+  }
+ }
+}
+
 // Geometry and light treatment. Settings are shared, motion histories are per engine.
-const fxNames=['引力场','剥离','消隐','辉光','掠光','景深','余晖','色散','编织','衍射','断层','时间切片']
+const fxNames=['引力场','剥离','消隐','辉光','掠光','景深','余晖','色散','编织','衍射','断层','时间切片','颗粒化']
 const fxSources=audioCore.names.concat('整体响度','起音','延音','节拍','低频冲击','军鼓','旋律')
 const fxProfiles={
- '微澜':[[36,0,33,26,0,68,0,0,0,0,0,0],0,2],
- '长涌':[[56,89,0,61,0,0,87,0,32,0,0,0],1,1],
- '脉冲':[[94,0,61,48,84,0,0,0,0,72,68,0],11,0],
- '翻卷':[[48,96,34,0,0,65,0,76,87,0,0,50],1,1],
- '裂浪':[[95,60,90,88,98,0,0,0,0,89,90,78],11,0]
+ '微澜':[[36,0,33,26,0,68,0,0,0,0,0,0,0],0,2],
+ '长涌':[[56,89,0,61,0,0,87,0,32,0,0,0,0],1,1],
+ '脉冲':[[94,0,61,48,84,0,0,0,0,72,68,0,0],11,0],
+ '翻卷':[[48,96,34,0,0,65,0,76,87,0,0,50,74],1,1],
+ '裂浪':[[95,60,90,88,98,0,0,0,0,89,90,78,95],11,0]
 }
 function factoryFX(style){
  const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
  return powers.map((p,i)=>({
-  on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320][i],
-  response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0][i],blend:0
+  on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79,62][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35,95][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320,520][i],
+  response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8,5][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0,1][i],blend:0
  }))
 }
 let previewSlice=false;let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
 function makeField(){
- let channels,halo,tick,history,frames
+ let dustLevel=0,scatter,channels,halo,tick,history,frames
  function clear(){
   tick=0;frames=[];history=[];channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,last:-100,meter:0,amount:0,width:0}))
  }
@@ -248,7 +316,7 @@ function makeField(){
    let pulse=c.source<7?q.events[c.source]:c.source===11||c.source===12?raw:0
    u.mean+=peak*.047;u.prev=raw
    let drive=c.trigger===0?cl(max(pulse,peak*2.3+max(0,diff)*1.7)):c.trigger===1?smooth((raw-.04)*1.35):smooth((drop-.075)*3.5)
-   if(i>=10&&c.trigger===0){
+   if((i===10||i===11)&&c.trigger===0){
     const strong=drive>(i===10?.65:.42)&&diff>.06&&tick-u.last>=11
     const repeated=tick-u.last<=36
     if(strong)u.last=tick
@@ -286,6 +354,7 @@ function makeField(){
   if(!frames.length||tick-frames.at(-1).t>=4)frames.push({t:tick,Y:Y.slice(),L:L.slice()})
  }
  function apply(Y,L,cols,rows,volume,flow){
+  dustLevel=0;
   if(effects[11].on)record(Y,L)
   else frames=[]
   if(fxDry||!fxMaster||volume<.008)return
@@ -293,13 +362,24 @@ function makeField(){
   const gain=channels.map((u,i)=>{
    const c=effects[i]
    let amount=u.amount*fxMaster*.01*smooth(volume/.19)
-   if(i<3||i>=8)total+=amount*u.meter
+   if(i<3||i>=8&&i<12)total+=amount*u.meter
    return amount
   })
   for(let i=0;i<effects.length;i++){
    const type=effects[i].blend
    if(type===0&&i!==11)gain[i]/=1+max(0,total-.72)*(i<3?.72:.22)
    if(type===1)gain[i]*=1.15
+  }
+  const linked=linkFX&&effects[12].on
+  const impact=channels[10].meter*fxMaster*.01,cut=channels[11].meter*fxMaster*.01
+  const dust=channels[12]
+  const energy=previewDust?1:cl(max(dust.env,dust.meter/max(.01,dust.amount))*1.65)
+  dustLevel=cl(gain[12]*energy*1.45)
+  if(linked){
+   // Only auto lanes share energy. A fracture ejects grains, then slices take precedence.
+   if(effects[12].blend===0) dustLevel=cl(dustLevel+impact*gain[12]*.66)*(1-.58*cut)
+   if(effects[3].blend===0)gain[3]*=1-.56*dustLevel
+   if(effects[6].blend===0)gain[6]*=1-.48*dustLevel
   }
   if(!previewSlice&&!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
   // Study 07: each vertical slit reads one position along a 100 Hz timeline.
@@ -328,7 +408,7 @@ function makeField(){
    tilt=0
    for(let j=0;j<effects.length;j++){
     const c=channels[j];let sum=0,skew=0
-    if(j===11)continue
+    if(j>=11)continue
     if(gain[j]>.001){
      for(let a of c.points){
       const t=(u-a.x-(j===4?.86*a.age:0))/(max(.05,c.width)*(.73+.56*a.age)*(j===4?.74:1))
@@ -449,7 +529,12 @@ function makeField(){
   if(!history.length||tick-history.at(-1).t>=3)history.push({t:tick,Y,L})
   return out
  }
- return {clear,advance,apply,record,echoes,meters:()=>channels.map(u=>u.meter)}
+ function grains(Y,L,halo,cols,rows,W,H,flow,brightness){
+  if(dustLevel<.012)return null
+  scatter??=makeDust()
+  return scatter(Y,L,halo,cols,rows,W,H,dustLevel,flow,tick,brightness)
+ }
+ return {clear,advance,apply,record,echoes,grains,meters:()=>channels.map(u=>u.meter)}
 }
 function engine(){const field=makeField();const nx=118,ny=36,sz=nx*ny
 let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
@@ -555,10 +640,11 @@ function render(q,P,canvas,g,offset=0){
  }
  if(g.historyOnly){field.record(Y,L);return Y}
  const halo=field.apply(Y,L,cols,rows,vol,flow)
+ const particles=field.grains(Y,L,halo,cols,rows,W,H,flow,P[15])
  const echoes=field.echoes(Y,L,halo)
  if(g.raster){
   for(const [y,l] of echoes)g.raster(y,l,cols,rows,P,W,H,offset,null)
-  g.raster(Y,L,cols,rows,P,W,H,offset,halo);return Y
+  g.raster(Y,L,cols,rows,P,W,H,offset,halo);if(particles)g.grains?.(particles);return Y
  }
  if(!bitmap||bitmap.width!==W||bitmap.height!==H)bitmap=g.createImageData(W,H)
  let pix=bitmap.data;pix.fill(0);for(const [Y0,L0,lightMap] of [...echoes,[Y,L,halo]]){const Y=Y0,L=L0,halo=lightMap
@@ -578,6 +664,14 @@ function render(q,P,canvas,g,offset=0){
   const spread=power>1?max(4,H*.021):0
   const radius=half+focus*max(3,H*.009)
   const extent=max(radius+shift+1,spread)
+  if(shift===0&&focus===0){
+   for(let y=max(0,Math.floor(cy-extent));y<min(H,cy+extent);y++){
+    const j=(y*W+x)*4,d=abs(y+.5-cy)
+    const l=max(value*cl(half+.5-d),spread?power*max(0,1-d/spread)**2:0)
+    if(l>pix[j]){pix[j]=pix[j+1]=pix[j+2]=l;pix[j+3]=255}
+   }
+   continue
+  }
   for(let y=max(0,Math.floor(cy-extent));y<min(H,cy+extent);y++){
    const j=(y*W+x)*4,d=y+.5-cy,b=spread?power*max(0,1-abs(d)/spread)**2:0
    for(let c=0;c<3;c++){
@@ -593,6 +687,7 @@ function render(q,P,canvas,g,offset=0){
  for(let y=Math.floor(cy-half);y<cy+half;y++){let j=(y*W+x)*4,b=value*(min(cy+half,y+1)-max(cy-half,y));if(b>pix[j]){pix[j]=pix[j+1]=pix[j+2]=b;pix[j+3]=255}}
  }
  }
+ if(particles)paintDust(pix,particles,W,H)
  g.putImageData(bitmap,0,0)
  return Y
 }
@@ -660,10 +755,10 @@ function startGL(surface){
  const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true})
  if(!gl||gl.isContextLost())throw Error('WebGL 2 不可用')
  const prog=gl.createProgram()
- function shader(type,s){
+ function shader(type,s,program=prog){
  let obj=gl.createShader(type);gl.shaderSource(obj,s);gl.compileShader(obj)
  if(!gl.getShaderParameter(obj,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(obj))
- gl.attachShader(prog,obj);gl.deleteShader(obj)
+ gl.attachShader(program,obj);gl.deleteShader(obj)
  }
  shader(gl.VERTEX_SHADER,`#version 300 es
  precision highp float;
@@ -715,7 +810,34 @@ function startGL(surface){
  for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST)
  gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE)
  let data
- return {begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo){
+ const dustProgram=gl.createProgram()
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec4 particle;
+ out float light;
+ void main(){
+  gl_Position=vec4(particle.x*2.-1.,1.-particle.y*2.,0.,1.);
+  gl_PointSize=particle.z;
+  light=particle.w;
+ }`,dustProgram)
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in float light;
+ out vec4 color;
+ void main(){color=vec4(vec3(light*(1.-smoothstep(.27,.62,length(gl_PointCoord-.5)))),1.);}`,dustProgram)
+ gl.linkProgram(dustProgram)
+ if(!gl.getProgramParameter(dustProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(dustProgram))
+ const dustVA=gl.createVertexArray(),dustBuffer=gl.createBuffer()
+ gl.bindVertexArray(dustVA);gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer)
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
+ gl.bindVertexArray(null)
+ function grains(points){
+  gl.useProgram(dustProgram);gl.bindVertexArray(dustVA)
+  gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STREAM_DRAW)
+  gl.drawArrays(gl.POINTS,0,points.length/4)
+  gl.bindVertexArray(null);gl.useProgram(prog)
+ }
+
+ return {grains,begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo){
  if(!data||data.length!==Y.length*4){
  data=new Float32Array(Y.length*4)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,cols,rows,0,gl.RGBA,gl.FLOAT,null)
@@ -1082,17 +1204,17 @@ function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定�
 let fxSaved={},fxMeters=[]
 function loadFX(){
  try{
-  const s=JSON.parse(localStorage.getItem('ortho87fx')||localStorage.getItem('ortho86fx')||localStorage.getItem('ortho85fx'))
+  const s=JSON.parse(localStorage.getItem('ortho88fx')||localStorage.getItem('ortho87fx')||localStorage.getItem('ortho86fx')||localStorage.getItem('ortho85fx'))
   if(s&&Number.isFinite(s.master))fxMaster=cl(s.master/100)*100
-  if(s?.banks)fxSaved=s.banks
+  if(typeof s?.linkFX==="boolean")linkFX=s.linkFX; if(s?.banks)fxSaved=s.banks
  }catch{}
  selectFX()
 }
 function persistFX(){
  fxSaved[bank.value]=effects.map(c=>({...c}))
- try{localStorage.setItem('ortho87fx',JSON.stringify({master:fxMaster,banks:fxSaved}))}catch{}
+ try{localStorage.setItem('ortho88fx',JSON.stringify({linkFX,master:fxMaster,banks:fxSaved}))}catch{}
 }
-function selectFX(reset=false){previewSlice=false;
+function selectFX(reset=false){previewSlice=false;previewDust=false;
  let saved=fxSaved[bank.value]
  effects=factoryFX(bank.value).map((c,i)=>!reset&&saved?.[i]?{...c,...saved[i]}:c)
  renderFX()
@@ -1104,6 +1226,9 @@ function changedFX(rebuild=false){
  showFX()
 }
 function showFX(){
+ id('linkFX').textContent=linkFX?'特效联动 · 开':'特效联动 · 关'
+ id('linkFX').setAttribute('aria-pressed',linkFX)
+ id('linkFX').classList.toggle('active',linkFX)
  id('mix').value=fxMaster;id('mixNum').textContent=fxMaster+'%'
  id('fxMenu').textContent=fxDry?'原图':'特效 '+fxMaster+'%'
  for(let j=0;j<effects.length;j++){
@@ -1126,7 +1251,7 @@ function renderFX(){
   let meter=div.querySelector('i');fxMeters.push(meter)
   if(j>=8){
    const hint=document.createElement('small')
-   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，从左往右每片回看约 70 毫秒，最右约 1 秒。'][j-8]
+   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，从左往右每片回看约 70 毫秒，最右约 1 秒。','高频延音将线束拆散成向右漂移的颗粒。影响范围控制散开区域的宽度。'][j-8]
    detail.append(hint)
   }
   if(j===11){
@@ -1141,7 +1266,19 @@ function renderFX(){
    }
    detail.prepend(btn)
   }
-  const flip=()=>{if(j===11&&previewSlice)detail.firstChild.click();c.on=!c.on;changedFX(true)}
+  if(j===12){
+   const btn=document.createElement('button')
+   btn.textContent='持续预览颗粒'
+   btn.onclick=()=>{
+    previewDust=!previewDust
+    if(previewDust)c.on=true
+    btn.textContent=previewDust?'恢复音乐触发':'持续预览颗粒'
+    btn.classList.toggle('active',previewDust)
+    changedFX(true)
+   }
+   detail.prepend(btn)
+  }
+  const flip=()=>{if(j===12&&previewDust)detail.firstChild.click();if(j===11&&previewSlice)detail.firstChild.click();c.on=!c.on;changedFX(true)}
   id('quick'+j).onclick=id('switch'+j).onclick=flip
   for(let [key,label,opts] of [['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
    let wrap=document.createElement('label'),sel=document.createElement('select')
@@ -1161,11 +1298,11 @@ function renderFX(){
  }
  showFX()
 }
-function initFX(){
+function initFX(){id('linkFX').onclick=()=>{linkFX=!linkFX;changedFX()}
  fxNames.forEach((name,j)=>{
   const b=document.createElement('button')
   b.id='quick'+j
-  id(j>=8?'waveStrip':j<3?'fxStrip':'optStrip').append(b)
+  id(j===12?'fxStrip':j>=8?'waveStrip':j<3?'fxStrip':'optStrip').append(b)
  })
  id('mix').oninput=()=>{fxMaster=+id('mix').value;changedFX()}
  id('fxReset').onclick=()=>{selectFX(true);changedFX(true)}
