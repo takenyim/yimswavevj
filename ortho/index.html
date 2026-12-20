@@ -1,19 +1,79 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><title>ORTHO 08.3 · 手机舞台</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.3 • Live</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;color:#fafafa;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#000;overflow:hidden;font-variant-numeric:tabular-nums}canvas,#tap{position:fixed;inset:0;width:100%;height:100%}button,select,.file{font:inherit;color:inherit;background:#ffffff12;border:1px solid #ffffff19;border-radius:22px;min-height:44px;padding:0 15px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}button:active,.file:active{background:#ffffff40}#tap{background:none;border:none}header,footer{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));display:flex;align-items:center;gap:9px}header{top:max(14px,env(safe-area-inset-top));text-shadow:0 1px 6px #000}strong{letter-spacing:3px;font-size:16px}em{color:#acdfff;font:500 12px monospace}small{color:#a9b5be}header div{flex:1}footer,aside,header button,.file{background:#14171cba;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border:1px solid #ffffff21}footer{bottom:max(14px,env(safe-area-inset-bottom));border-radius:24px;padding:12px 14px;max-width:680px;margin:auto}#play{background:#d5edff;color:#071728;width:50px;height:50px;font-size:19px;border-radius:50%;padding:0;flex-shrink:0}#track{min-width:0;flex:1}#top{display:flex;align-items:center;gap:4px}#name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;font-weight:600}#time{font:11px monospace}input[type=range]{width:100%;height:28px;accent-color:#b6deff;margin:0;display:block}#seek{margin-bottom:-6px}#tip{position:fixed;text-align:center;left:10px;right:10px;bottom:calc(110px + env(safe-area-inset-bottom));text-shadow:0 1px 5px #000;color:#c0d1df;pointer-events:none;font-size:12px}aside{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));padding:16px 18px;max-height:calc(100% - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;width:min(370px,calc(100% - 24px));border-radius:25px}aside div,aside label{display:flex;justify-content:space-between;align-items:center;gap:6px}aside label{margin-top:10px}#knobs{display:block}#knobs label{display:block}output{float:right;color:#b8e2ff}option{background:#14171c}select{font-size:16px}body.clean :is(header,footer,#tip),body.panel :is(header,footer,#tip),[hidden]{display:none!important}@media(max-height:470px){footer{max-width:540px;padding:7px 13px;bottom:max(6px,env(safe-area-inset-bottom))}header{top:7px}#tip{display:none}}@media(max-width:365px){header button,.file{padding:0 10px}strong{letter-spacing:1px}}
-</style>
-<canvas id="cpu"></canvas><canvas id="gl" hidden></canvas><button id="tap" aria-label="切换纯净画面"></button>
-<header><div><strong>ORTHO</strong> <em>08.3</em></div><label class="file">导入<input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a" hidden></label><button id="settings">调节</button></header>
-<div id="tip">点播放试听 · 导入的音乐只在本机处理</div>
-<footer><button id="play" aria-label="播放或暂停">▶</button><div id="track"><div id="top"><span id="name">Pulse · 原创节奏</span><small id="time"></small></div><input id="seek" aria-label="播放进度" type="range" step=".01" min="0" max="32" value="0"></div><button id="pure">纯净</button></footer>
-<aside hidden><div><b>舞台设置</b><button id="close">完成</button></div><small id="status"></small>
-<label>画质 · 长边<select id="size"><option>854</option><option selected>1280</option><option>1600</option><option>1920</option></select></label>
-<label>帧率上限<select id="fps"><option>24</option><option selected>30</option><option>50</option><option>60</option></select></label>
-<label>绘制方式<select id="backend"><option value="auto">自动</option><option value="cpu">CPU</option></select></label>
-<label>音乐风格<select id="bank"></select></label>
-<div id="knobs"></div>
-<div><button id="reset">恢复默认</button><button id="jump">跳至强拍</button></div></aside>
-<audio id="audio" playsinline preload="metadata"></audio><script>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#f7f8ff;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;--blue:#83c3ff;--wash:#ffffff14;--rule:1px solid #ffffff1f;font-variant-numeric:tabular-nums}canvas{position:fixed;width:100%;height:100%;inset:0}button,select,.file{border:none;color:inherit;background:var(--wash);border-radius:12px;font:inherit;padding:9px 13px;cursor:pointer;white-space:nowrap}button:hover,select:hover,.file:hover{background:#ffffff30}button.on{background:#e5f2ff;color:#10181f}option{background:#181a20;color:white}
+header,footer,aside{position:fixed;z-index:1}header,.row,nav,.meter{display:flex;align-items:center;gap:9px}header{top:22px;left:26px;right:26px}strong{letter-spacing:3px;font-size:16px}em{color:var(--blue);font-style:normal}small,.hint{color:#b6bfce;font-size:12px}.space{flex:1}
+.glass{border:1px solid #ffffff30;box-shadow:0 14px 55px #0008,inset 0 1px #ffffff18;backdrop-filter:blur(30px) saturate(145%);background:linear-gradient(140deg,#353c48c4,#16181ede);border-radius:26px}
+aside{top:82px;right:24px;width:325px;max-height:calc(100dvh - 174px);overflow:auto;padding:17px;scrollbar-width:thin;scrollbar-color:#ffffff42 transparent}
+nav{gap:3px;background:#0004;padding:4px;border-radius:14px;margin:14px 0}nav button{flex:1;background:none;font-weight:500;padding:7px}nav .active{background:#ffffff32;box-shadow:0 2px 6px #0004}
+#params label{display:block;margin:13px 2px}output{margin-left:auto;color:var(--blue);font-size:13px}
+input[type=range]{appearance:none;width:100%;height:5px;border-radius:10px;margin:12px 0 7px;background:linear-gradient(to right,var(--blue) var(--fill),#ffffff25 var(--fill));cursor:pointer}
+input::-webkit-slider-thumb{appearance:none;background:white;border-radius:50%;width:16px;height:16px;box-shadow:0 1px 5px #0007}
+hr{border:0;border-top:var(--rule);margin:14px 0}#switches{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#switches button{font-size:12px;padding:8px 3px}#switches button[aria-pressed=true]{background:#68acff30;color:#bcddff}#switches button[aria-pressed=false]{color:#aaa;text-decoration:line-through}
+#meters{margin:12px 0}.meter{font-size:11px;color:#c0c8d6;height:17px}.meter span{width:36px}.bar{flex:1;height:4px;background:#ffffff18;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;width:100%;transform-origin:left;background:var(--blue)}
+#lamps{display:flex;justify-content:space-between;font-size:12px;color:#ced4e0}#lamps i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#85c8ff;margin-right:6px}
+footer{bottom:20px;left:24px;right:24px;padding:12px 18px;display:flex;align-items:center;gap:14px}#play{width:40px;height:40px;border-radius:50%;background:white;color:black;padding:0}#track{width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#seek{flex:1;min-width:40px;margin:0}#save{font-size:12px}#note{max-width:36vw}#bank{min-width:0;flex:1}#time{font-size:12px}
+body.fold aside,body.clean header,body.clean aside,body.clean footer{display:none}body.clean{cursor:none}
+@media(max-width:750px){header{left:10px;right:10px;top:10px;gap:5px}header button,.file{padding:8px}#note,#track,#jump{display:none}strong{letter-spacing:1px;font-size:13px}aside{top:58px;right:10px;width:min(325px,94vw);max-height:calc(100dvh - 146px)}footer{left:10px;right:10px;bottom:10px;padding:10px;gap:9px}}
+#input select{min-width:0;max-width:100%;flex:1}#input #device{display:block;width:100%;margin:9px 0}#input button{padding:8px 11px}#input p{font-size:12px;line-height:1.5;color:#bce1ff;margin:8px 0;overflow-wrap:anywhere}#input output{float:right}#knobs label{display:block;font-size:12px;margin:10px 0}#lr meter{width:60%;margin:0 7px}#lr{font:12px monospace}#input[hidden]{display:none}nav button{padding:7px 4px}aside{width:min(360px,94vw)}#guide{font-size:14px!important}#black{pointer-events:none;position:fixed;inset:0;background:#000;opacity:0;transition:opacity .42s}button:disabled{opacity:.4}dialog{color:white;background:#161922;border:1px solid #707580;border-radius:20px;text-align:center;max-width:90vw}dialog img{width:235px;display:block;margin:12px auto}dialog::backdrop{background:#0009}#labels{position:fixed;left:1%;top:10%;height:50%;pointer-events:none}#labels b{position:absolute;white-space:nowrap;font-size:12px}#labels b+b{top:100%}body.clean #labels{display:none}#standby{color:#b4e6ff}#standby.warn{background:#9f4724;color:#fff}#input small{display:block}header{flex-wrap:wrap}#guide.active{color:#afffbe}#note{font-size:11px}#pairLink{overflow-wrap:anywhere}#pairLink a{color:#afd8ff}@media(max-width:850px){#note,header strong{display:none}header{gap:3px}header button,.file{font-size:12px;padding:7px}#songFile{display:none}}#performance label{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font-size:13px}#performance select{font-size:13px;padding:8px 10px}#performance #timing label{display:block}#timing output{float:right}#perf{font:12px/1.8 monospace;padding:12px;border-radius:12px;background:#09162480;color:#acd9ff;margin:10px 0;white-space:pre-line}#performance small,#matchState{line-height:1.6;color:#bac7d6;font-size:12px}#performance button{font-size:12px}#gl{pointer-events:none}nav button{padding:7px 2px;font-size:13px}#summary{color:#b7dfff;font-size:12px}@media(max-width:1050px){#summary{display:none}}[hidden]{display:none!important}#mic{color:#c5e6ff}#mic.hot{background:#702b37;color:white}#dismiss,#hint{display:none}button,.file{touch-action:manipulation}#labels{pointer-events:none}#note{max-width:20vw}#gl{pointer-events:none}
+@media(max-width:1100px),(pointer:coarse){
+body{--t:max(8px,env(safe-area-inset-top));--b:max(8px,env(safe-area-inset-bottom));--l:max(10px,env(safe-area-inset-left));--r:max(10px,env(safe-area-inset-right))}
+body header,body footer{left:var(--l);right:var(--r);gap:5px}body header{top:var(--t);flex-wrap:nowrap}header #summary,header #note,header strong,header .space{display:none}
+button,.file,select{min-height:44px}header button,header .file{font-size:13px;padding:0 7px;flex:auto;background:#191d24e6;border:1px solid #ffffff1f}header #mic{background:#183042}select{font-size:16px;min-width:0}
+body aside.glass{left:auto;right:var(--r);width:min(410px,calc(100% - var(--l) - var(--r)));top:auto;bottom:var(--b);max-height:min(74dvh,calc(100dvh - var(--t) - var(--b) - 54px));padding:0 14px 24px;z-index:4;overscroll-behavior:contain;scrollbar-width:none;background:#11151be6}
+body:not(.fold) footer{display:none}
+nav{position:sticky;top:0;z-index:3;margin:0 -14px 12px;padding:6px 9px;background:#20242cf7;border-radius:0}nav button{font-size:14px;padding:0}#dismiss{display:block;color:#b5ddff;font-size:22px;flex:0 0 36px}#hint{display:block;margin:10px 0;line-height:1.45}#input p,#knobs label,#performance label{font-size:14px}
+body input[type=range]{height:30px;margin:3px 0;background-size:100% 5px;background-repeat:no-repeat;background-position:center;touch-action:pan-y}
+input::-webkit-slider-thumb{height:23px;width:23px}
+body footer{bottom:var(--b);display:grid;grid-template-columns:44px 1fr auto auto;gap:0 9px;padding:7px 11px}
+#play{grid-row:1/3;width:44px;height:44px}#track{display:block;width:auto;min-width:0;font-size:12px}#time{font-size:11px}#seek{grid-column:2/4;grid-row:2;margin:0}#clean{grid-column:4;grid-row:1/3}#jump{display:block;max-width:100%;margin-top:10px;width:100%}
+}
+@media(max-width:440px){body aside.glass{left:var(--l);width:auto}header button,header .file{padding:0 3px;font-size:12px}header #pair{display:none}header #standby{min-width:47px}}
+@media(max-height:510px) and (orientation:landscape){body aside.glass{max-height:calc(100dvh - var(--t) - var(--b) - 52px);width:min(380px,60vw)}body footer{max-width:590px;margin:auto}} @media(max-width:1100px),(pointer:coarse){#hint #note{display:block;max-width:none}#input button{padding:7px}#performance select{max-width:67%}#performance .row{flex-wrap:wrap}#performance #match{white-space:normal}#performance #matchState{overflow-wrap:anywhere}#lr{font-size:11px}#lr meter{width:52%}#input #mode{flex:1.3}}</style>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>A · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><strong>ORTHO <em>08.3</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">LIVE</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
+<nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="hint"></small><section id="performance" hidden>
+<div class="row"><b>舞台输出</b><div class="space"></div><button id="safe">低负载</button></div>
+<label>绘制方式<select id="backend"><option value="auto">自动 · 优先 WebGL 2</option><option value="cpu">CPU · Canvas 2D</option></select></label>
+<label>渲染长边<select id="res"><option value="0">自动 · 上限 1680</option><option value="854">854 px · 480p</option><option value="960">960 px · 540p</option><option value="1280">1280 px · 720p</option><option value="1600">1600 px · 900p</option><option value="1920">1920 px · 1080p</option><option value="2560">2560 px · 1440p</option><option value="3840">3840 px · 2160p</option></select></label>
+<label>帧率上限<select id="fps"><option>24</option><option>25</option><option>30</option><option>50</option><option selected>60</option></select></label>
+<div id="perf"></div><small>保持窗口比例，横竖屏自动适配。实际帧率受设备和屏幕刷新率限制。</small><hr>
+<b>起音与同步</b>
+<div id="timing"></div>
+<small>文件提前量为正时画面先行。现场输入只能追加延时，画面落后时保持 0。A/B 模拟使用同一文件时钟。</small>
+<hr><div class="row"><button id="match">输入增益匹配 · 5 秒</button><button id="restore">默认</button></div><p id="matchState">启用输入后，在演奏典型强度时匹配。仅调整软件增益。</p>
+</section><div id="input">
+<div class="row"><select id="mode" aria-label="输入模式"><option value="file">文件</option><option value="mic">MIC 拾音</option><option value="line">LINE 线路</option><option value="ab">A/B 房间</option><option value="sim">A/B 模拟</option></select><select id="channel" aria-label="声道"><option>L · CH1</option><option>R · CH2</option><option>L + R</option></select></div>
+<select id="device" aria-label="输入设备"><option value="">授权后优选 FLOW 8 MIC 1/2</option></select>
+<div class="row"><button id="connect">启用输入</button><button id="refresh">刷新</button><button id="stop">断开</button></div>
+<p id="state">麦克风关闭 · 不监听回放</p>
+<div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
+<div id="knobs"></div><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div><p id="guide">约 130 秒 · 只记录分析指标</p>
+<hr></div><div id="params"></div><hr>
+<div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— BPM</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
+</aside><footer class="glass"><button id="play" aria-label="播放或暂停">▶</button><div id="track">Pulse · 原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
+<script id="worklet" type="text/plain">class Capture extends AudioWorkletProcessor{
+ constructor(){super();this.n=0;this.bins=new Float64Array(6);this.L=this.R=this.pl=this.pr=0;this.cfg={ch:0,cut:35};this.port.onmessage=e=>{this.cfg=e.data};this.dc=this.a=this.b=this.c=this.d=0;this.co=[105,280,950,3300].map(f=>1-Math.exp(-6.283*f/sampleRate))}
+ process(inputs,outputs){
+ for(let c of outputs[0])c.fill(0)
+ let channels=inputs[0],l=channels[0],r=channels[1],f=this.cfg,co=this.co
+ if(!l)return true
+ let hp=1-Math.exp(-6.283*f.cut/sampleRate)
+ for(let i=0;i<l.length;i++){
+ let x=l[i],y=r?r[i]:0
+ this.L+=x*x;this.R+=y*y;this.pl=Math.max(this.pl,Math.abs(x));this.pr=Math.max(this.pr,Math.abs(y))
+ let v=f.ch===1?y:f.ch===2&&r?(x+y)*.5:x
+ this.dc+=hp*(v-this.dc);if(hp)v-=this.dc
+ this.a+=co[0]*(v-this.a);this.b+=co[1]*(v-this.b);this.c+=co[2]*(v-this.c);this.d+=co[3]*(v-this.d)
+ let B=this.bins;B[0]+=v*v;B[1]+=this.a*this.a;B[2]+=(this.b-this.a)**2;B[3]+=(this.c-this.b)**2;B[4]+=(this.d-this.c)**2;B[5]+=(v-this.d)**2
+ if(++this.n>=Math.round(sampleRate/100)){
+ this.port.postMessage({f:Array.from(B,z=>Math.sqrt(z/this.n)),l:Math.sqrt(this.L/this.n),r:Math.sqrt(this.R/this.n),pl:this.pl,pr:this.pr,channels:channels.length})
+ this.n=this.pl=this.pr=this.L=this.R=0;B.fill(0)
+ }
+ }
+ return true
+ }
+}
+registerProcessor("ortho",Capture)</script><script>let cover=true;
 
 const {sin,cos,exp,sqrt,abs,min,max,PI,tanh}=Math,cl=x=>max(0,min(1,x)),smooth=x=>cl(x)**2*(3-2*cl(x)),hz=50
 function analyse(buf,hz=50){
@@ -188,7 +248,44 @@ function render(q,P,canvas,g,offset=0){
 let bitmap
 return {render,step,clearField,hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
 
+const $=x=>document.querySelector(x),canvas=$('canvas'),ctx=canvas.getContext('2d'),song=new Audio(),bank=$('#bank'),seek=$('#seek'),note=$('#note')
+const defs=['流速','翻涌','弹性','纵深','运动惯性','弥散','输入灵敏度','纵向展开','低频','军鼓','旋律','高频','光栅数量','线宽','对比度','亮度','边缘圆润度']
 const rock=[55,55,60,65,45,55,60,75,80,85,65,40,65,2,70,85],presets={'Rock':rock,'Jazz':[40,45,65,58,55,50,62,72,55,65,85,55,61,2,68,85],'Classical':[30,40,70,65,75,75,70,82,40,25,90,45,73,1.8,68,87],'Electronic':[70,65,40,78,25,40,54,78,95,90,50,70,69,2.4,80,85],'Ambient':[20,70,85,68,90,90,69,70,45,10,65,30,61,2,60,80]}
+let savedSwitches={};for(let row of Object.values(presets))row[16]=75
+let values=rock.slice(),switches=[true,true,true,true],tab=-1,T=[],frame=-1,url='',stamp=0,loading=0
+try{let x=JSON.parse(localStorage.getItem('ortho83')||localStorage.getItem('ortho8'));if(x){values=x.values;switches=x.switches;Object.assign(presets,x.presets);savedSwitches=x.savedSwitches||{}}}catch{}
+values[16]??=75;for(let row of Object.values(presets))row[16]??=75
+function remember(){try{localStorage.setItem('ortho83',JSON.stringify({values,switches,presets,savedSwitches,bank:bank.value}));return true}catch{return false}}
+function options(){bank.replaceChildren(...Object.keys(presets).map(name=>new Option(name,name)))}
+options()
+try{let key=JSON.parse(localStorage.getItem('ortho83'))?.bank;if(key&&presets[key])bank.value=key}catch{}
+function range(el){el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%')}
+function build(){$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
+ $('#params').replaceChildren()
+ for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
+ let el=document.createElement('label'),unit=i===12?' 条':i===13?' px':'%'
+ el.innerHTML='<div class="row">'+defs[i]+'<output></output></div><input type="range" min="'+(i===12?25:i===13?.6:0)+'" max="'+(i===12?109:i===13?5:100)+'" step="'+(i===13?.1:1)+'">'
+ let slider=el.querySelector('input')
+ slider.value=values[i]
+ function refresh(){range(slider);el.querySelector('output').textContent=slider.value+unit}
+ refresh();slider.oninput=()=>{values[i]=+slider.value;refresh();remember();invalidate()}
+ $('#params').append(el)
+ }
+ document.querySelectorAll('#switches button').forEach((b,i)=>b.setAttribute('aria-pressed',switches[i]))
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$('nav .active').classList.remove('active');b.classList.add('active');build()})
+function invalidate(){if(song.paused){P=settings();frame=-1;forced=true}}
+function choose(v){values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
+bank.onchange=()=>choose(presets[bank.value])
+$('#reset').onclick=()=>{bank.value='Rock';choose(rock)}
+$('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
+for(let [i,name] of ['低频','军鼓','旋律','高频'].entries()){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{switches[i]=!switches[i];build();remember();invalidate()};$('#switches').append(b)}
+build()
+$('#meters').innerHTML=['低频','低中','中频','高中','高频','起音','延音','旋律'].map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
+$('#lamps').innerHTML=['低频冲击','军鼓','节拍'].map(n=>'<span><i></i>'+n+'</span>').join('')
+let bars=document.querySelectorAll('.bar i'),lamps=document.querySelectorAll('#lamps i')
+function settings(){return values.map((v,i)=>i>=8&&i<=11&&!switches[i-8]?0:i===12||i===13?v:v/100).concat(Number($("#response")?.value??65)/100)}
+let P=settings()
 function startGL(surface){
  const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true})
  if(!gl||gl.isContextLost())throw Error('WebGL 2 不可用')
@@ -249,86 +346,351 @@ function startGL(surface){
  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,cols*2,rows)
  }}
 }
-const $=id=>document.getElementById(id),song=$('audio'),surface=$('gl'),canvas=$('cpu'),ctx=canvas.getContext('2d'),e=engine()
-let gpu=null,cached=null,T=[],frame=-1,deadline=0,force=true,preview=true,gen=0,media='',counter=0,stamp=0,rate=0,drag=false
-for(let row of Object.values(presets))row.push(75,65,0)
-let v=rock.slice()
-for(let k of Object.keys(presets))$('bank').add(new Option(k,k))
-const fields=[['流速',0],['翻涌',1],['运动惯性',4],['瞬态响应',17],['低频冲击',8],['边缘圆润度',16],['画面提前',18]]
-function sliders(){
- $('knobs').replaceChildren()
- for(let [name,i] of fields){
- let label=document.createElement('label')
- label.innerHTML=name+'<output></output><input type="range" min="'+(i===18?-200:0)+'" max="'+(i===18?200:100)+'" step="'+(i===18?10:1)+'">'
- let s=label.lastChild;s.value=v[i]
- s.oninput=()=>{v[i]=+s.value;label.querySelector('output').textContent=s.value+(i===18?' ms':'%');force=true;if(song.paused)frame=-1}
- s.oninput();$('knobs').append(label)
- }
+const surface=$('#gl'),widgets=['backend','res','fps'],timers=[['response','瞬态响应',0,100,65,'%'],['lead','文件画面提前',-200,200,0,' ms'],['delay','现场画面延时',0,200,0,' ms']]
+let gpu=null,glError='',forced=true,deadline=0,measured=0,drawCount=0,drawSum=0,periodStart=0,drawCost=0,match=null
+let pref={}
+try{pref=JSON.parse(localStorage.getItem('ortho83output')||'{}')||{}}catch{}
+if(matchMedia('(max-width:1100px),(pointer:coarse)').matches)pref={res:'1280',fps:'30',...pref}
+function saveOutput(){
+ let obj={}
+ for(let key of widgets)obj[key]=$('#'+key).value
+ try{localStorage.setItem('ortho83output',JSON.stringify(obj))}catch{}
 }
-$('bank').onchange=()=>{v=presets[$('bank').value].slice();sliders()}
-$('reset').onclick=()=>{$('bank').value='Rock';$('bank').onchange();$('size').value=1280;$('fps').value=30;$('backend').value='auto';resize()}
 function resize(){
- gpu=null
- if($('backend').value==='auto')try{gpu=cached??=startGL(surface)}catch{}
- let scale=+$('size').value/max(1,innerWidth,innerHeight)
- for(let c of [surface,canvas]){
- c.hidden=c===surface?!gpu:!!gpu
- c.width=c.hidden?2:max(2,Math.round(innerWidth*scale));c.height=c.hidden?2:max(2,Math.round(innerHeight*scale))
+ let size=+$('#res').value,long=max(1,innerWidth,innerHeight),scale=size?size/long:min(devicePixelRatio,1680/long)
+ canvas.width=max(2,Math.round(innerWidth*scale));canvas.height=max(2,Math.round(innerHeight*scale))
+ surface.width=gpu?canvas.width:2;surface.height=gpu?canvas.height:2
+ surface.hidden=!gpu;canvas.style.opacity=gpu?'0':'1'
+ forced=true;deadline=0;periodStart=performance.now();drawCount=drawSum=measured=drawCost=0
+}
+function applyOutput(){
+ gpu=null;glError=''
+ if($('#backend').value==='auto'){
+ try{gpu=cachedGL??=startGL(surface)}catch(e){glError=' · 已回退';console.warn(e)}
  }
- force=true;deadline=0
+ resize();saveOutput()
 }
-surface.addEventListener('webglcontextlost',ev=>{ev.preventDefault();cached=null;$('backend').value='cpu';resize()})
-window.onresize=resize;$('size').onchange=$('backend').onchange=resize
-const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-function panel(open){document.body.classList.toggle('panel',open);document.querySelector('aside').hidden=!open}
-$('settings').onclick=()=>panel(true);$('close').onclick=()=>panel(false)
-$('tap').onclick=$('pure').onclick=()=>{if(document.body.classList.contains('panel'))panel(false);else document.body.classList.toggle('clean')}
-function seekTo(t){preview=false;song.currentTime=t;force=true}
-$('jump').onclick=()=>{seekTo(16);panel(false)}
-$('seek').oninput=()=>{drag=true;seekTo(+$('seek').value)}
-$('seek').onchange=$('seek').onpointercancel=()=>drag=false
-$('play').onclick=()=>{if(song.paused){preview=false;song.play().catch(()=>{$('tip').textContent='播放失败，请重新选择音乐';document.body.classList.remove('clean')})}else song.pause()}
-song.onplay=()=>{$('play').textContent='Ⅱ';$('tip').textContent=''}
-song.onpause=()=>{$('play').textContent='▶'}
-song.onended=()=>document.body.classList.remove('clean')
-song.onloadedmetadata=()=>{$('seek').max=song.duration}
-function install(blob,data,name,duration){
- if(media)URL.revokeObjectURL(media)
- song.src=media=URL.createObjectURL(blob);T=data;preview=true;frame=-1;force=true
- $('name').textContent=name;$('seek').max=duration;$('jump').hidden=!!gen
+let cachedGL=null
+surface.addEventListener('webglcontextlost',e=>{e.preventDefault();cachedGL=gpu=null;glError=' · 已回退';resize()})
+surface.addEventListener('webglcontextrestored',applyOutput)
+for(let [key,title,lo,hi,val,unit] of timers){
+ let label=document.createElement('label')
+ label.innerHTML=title+'<output></output><input type="range" id="'+key+'" min="'+lo+'" max="'+hi+'" step="'+(key==='response'?1:10)+'">'
+ $('#timing').append(label)
+ let el=$('#'+key);el.value=val
+ el.oninput=()=>{label.querySelector('output').textContent=el.value+unit;range(el);saveOutput()}
+ widgets.push(key)
 }
-$('file').onchange=async ev=>{
- let file=ev.target.files[0];if(!file)return
- let token=++gen;song.pause();$('tip').textContent='正在分析音乐…';$('play').disabled=true
+for(let key of widgets){
+ let el=$('#'+key)
+ if(pref[key]!=null&&(el.tagName!=='SELECT'||Array.from(el.options).some(o=>o.value===pref[key])))el.value=pref[key]
+ if(el.oninput)el.oninput()
+ else el.onchange=applyOutput
+}
+$('#safe').onclick=()=>{$('#res').value='1280';$('#fps').value='30';applyOutput()}
+$('#restore').onclick=()=>{
+ for(let [key,,,val] of timers){let el=$('#'+key);el.value=val;el.oninput()}
+ $('#backend').value='auto';$('#fps').value='60';$('#res').value='0';applyOutput()
+}
+$('#match').onclick=()=>{
+ if(!stream||!latest||performance.now()-latest>300){$('#matchState').textContent='请先启用输入';return}
+ match=[];$('#matchState').textContent='演奏中 · 正在测量…'
+}
+function sampleGain(f){
+ if(!match)return
+ match.push(db(f[0]))
+ if(match.length<500)return
+ let v=match.sort((a,b)=>a-b)[474];match=null
+ if(v<-65){$('#matchState').textContent='信号过低，已保留原增益';return}
+ $('#gain').value=Math.round(-15-v);$('#gain').oninput()
+ $('#matchState').textContent='匹配完成 · '+cfg.gain+' dB，请复查噪声门'
+}
+function monitor(ms){
+ if(ms-periodStart>=1000){
+ measured=1000*drawCount/(ms-periodStart);drawCost=drawSum/max(1,drawCount)
+ drawSum=drawCount=0;periodStart=ms
+ }
+ let label=(gpu?'WebGL 2':'CPU'+glError)+' · '+canvas.width+' × '+canvas.height
+ $('#summary').textContent=label+' · '+measured.toFixed(0)+' FPS'
+ $('#perf').textContent=label+'\n实绘 '+measured.toFixed(1)+' / '+$('#fps').value+' FPS · 提交 '+drawCost.toFixed(1)+' ms\n音频 10 ms · 输入队列 '+queue.length+' 帧'
+}
+function paint(input,both,q,qa){
+ let start=performance.now(),W=canvas.width,H=canvas.height
+ if(gpu){
+ gpu.begin()
+ if(both){
+ let h=Math.floor(H/2)
+ A.render(qa,P,{width:W,height:H-h},gpu,h)
+ B.render(q,P,{width:W,height:h},gpu,0)
+ }else (input?B:A).render(q,P,canvas,gpu,0)
+ }else if(both){
+ if(temp.width!==W||temp.height!==Math.floor(H/2)){temp.width=W;temp.height=Math.floor(H/2)}
+ ctx.clearRect(0,0,W,H)
+ A.render(qa,P,temp,gc);ctx.drawImage(temp,0,0)
+ B.render(q,P,temp,gc);ctx.drawImage(temp,0,temp.height)
+ }else (input?B:A).render(q,P,canvas,ctx)
+ drawCount++;drawSum+=performance.now()-start
+}
+window.onresize=resize;applyOutput();if(innerWidth<750)document.body.classList.add("fold")
+function fmt(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+const db=x=>20*Math.log10(max(1e-6,x))
+function tracker(){
+ let prev=null,before={hit:0,snap:0},avg=Array(6).fill(0),ref=[.18,.13,.12,.11,.09,.075],history=[],n=0,period=0,phase=0,confidence=0,gate=0,sustain=0,mel=0,base=0,center=0,lastK=-90,lastS=-90
+ return function process(f,cfg){
+ n++;let gain=10**(cfg.gain/20),level=db(f[0]*gain),target=smooth((level-cfg.gate+3)/6)
+ gate+=(target-gate)*(1-exp(-10/(target>gate?cfg.attack:cfg.release)))
+ if(gate<.001)gate=0
+ let bands=f.map((x,i)=>{let s=x*gain*gate;ref[i]=max([.07,.055,.05,.045,.03,.064][i],ref[i]*.999,s,i===5?ref[0]*.31:0);return cl((s/ref[i])**.67)})
+ let rise=bands.map((x,k)=>max(0,x-avg[k]))
+ let [vol,bass,low,mid,high,air]=bands,[dv,dbass,dl,dm,dh,da]=rise
+ let attack=cl(1.4*dv+dm+dh*.7+da*.6),flux=cl(dbass*1.7+dh+da+.5*dv)
+ center+=((mid*.34+high*.77+air*.95)/(low+mid+high+air+.001)-center)*.0835
+ sustain+=((mid*.65+high*.35)-sustain)*.03875;base+=(sustain-base)*.00652
+ mel+=(cl(.65*sustain+1.7*max(0,sustain-base)+.52*max(0,mid-bass)+.4*dm-.23*air)-mel)*.054
+ let hit=cl(dbass*2.25+.42*dl+.24*dv-.53*da-.12*avg[1]),snap=cl(da*1.05+dh*.87+dm*.68+dl*.44+dv*.43-dbass*.43)
+ bands.forEach((x,k)=>avg[k]+=(x-avg[k])*.0593)
+ history.push(flux);if(history.length>1200)history.shift()
+ if(n>=300&&n%100===0){
+ let best=0
+ for(let j=40;j<=100;j++){
+ let a=.01,b=.01,s=0
+ for(let i=j;i<history.length;i++){let v=history[i],u=history[i-j];a+=v*v;b+=u*u;s+=u*v}
+ s/=sqrt(a*b);if(s>best){best=s;period=j}
+ }
+ confidence=cl((best-.23)*2);let score=0
+ for(let j=0;j<period;j++){let a=0;for(let i=j;i<history.length;i+=period)a+=history[i];if(a>score){phase=n-history.length+1+j;score=a}}
+ }
+ let beat=period?confidence*exp(-((n-phase-Math.round((n-phase)/period)*period)**2)/76):0
+ let kick=0,snare=0,score=.62*snap+.16*attack+.12*air+.1*beat
+ let cur={vol,bass,low,mid,high,air,attack,flux,center,sustain,mel,bands,hit,snap,kick,snare,beat,level,gate,bpm:confidence>.18?Math.round((period<=44?3000:6000)/period):0}
+ if(prev){
+ if(n-lastK>=24&&prev.bass>.23&&prev.hit>.40&&prev.hit>=before.hit&&prev.hit>hit){lastK=n;cur.kick=.48+.83*prev.hit}
+ let sc=.62*prev.snap+.16*prev.attack+.12*prev.air+.1*prev.beat
+ if(n-lastS>=18&&prev.air>.60&&prev.high>.29&&prev.low>.22&&prev.snap>.44&&sc>.70&&prev.attack>.35&&prev.snap>=before.snap&&prev.snap>snap){lastS=n;cur.snare=sc}
+ before=prev
+ }
+ prev=cur;return cur
+ }
+}
+const id=s=>document.getElementById(s),mode=id('mode'),channel=id('channel'),device=id('device'),statusLine=id('state'),guide=id('guide'),B=engine(),A=engine()
+const temp=document.createElement('canvas'),gc=temp.getContext('2d')
+const controls=[['gain','输入增益',-24,24,1,' dB'],['gate','噪声门',-80,-20,1,' dBFS'],['cut','低切',0,150,5,' Hz'],['attack','开门',5,200,5,' ms'],['release','释放',100,3000,50,' ms']]
+let cfg={gain:6,gate:-50,cut:35,attack:20,release:800},live=tracker(),sim=[],stream=null,ac,processor,session=0,queue=[],readout={},micQ,latest=0,lastMs=0,carry=0,stand='live',simIndex=-1,ready=false,report=null,testing=false
+const silence=()=>({bands:[0,0,0,0,0,0],bass:0,vol:0,mid:0,low:0,high:0,air:0,sustain:0,attack:0,mel:0,center:.4,snare:0,kick:0,bpm:0,beat:0})
+const isAB=()=>['sim','ab'].includes(mode.value)
+function showDevice(s){statusLine.textContent=s}
+function sendConfig(){processor?.port.postMessage({cut:cfg.cut,ch:channel.selectedIndex})}
+for(let [key,name,minV,maxV,stepV,unit] of controls){
+ let label=document.createElement('label');label.innerHTML=name+'<output></output><input type="range" id="'+key+'" min="'+minV+'" max="'+maxV+'" step="'+stepV+'">'
+ id('knobs').append(label)
+ let input=id(key);input.value=cfg[key];input.oninput=()=>{cfg[key]=+input.value;label.querySelector('output').textContent=input.value+unit;range(input);sendConfig()};input.oninput()
+}
+for(let ch of ['L','R'])id('lr').insertAdjacentHTML('beforeend','<div>'+ch+'<meter min="-75" max="0" low="-12" high="-3" optimum="-20" id="m'+ch+'"></meter><span id="n'+ch+'">—</span></div>')
+async function refresh(){
+ let list=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'),prior=device.value
+ device.replaceChildren(new Option('自动 · 优选 FLOW 8 MIC 1/2',''))
+ for(let [i,d] of list.entries())device.add(new Option(d.label||'输入 '+(i+1),d.deviceId))
+ device.value=list.some(d=>d.deviceId===prior)?prior:''
+ return list
+}
+id('refresh').onclick=()=>refresh().catch(e=>showDevice(e.message))
+function disconnect(message='采集已停止 · 麦克风关闭'){
+ session++;let s=stream;stream=null;processor?.disconnect();processor=null;s?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});ac=null;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};latest=0;readout={};showDevice(message)
+ if(testing)finish('中断');micState(false);id('connect').disabled=false;id('connect').textContent='启用输入'
+}
+async function connect(){
+ disconnect();let ticket=session
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){showDevice('请用 Safari 或 Chrome 直接打开 HTTPS 网址，并允许麦克风');return}
+ if(!['line','mic','ab'].includes(mode.value)){mode.value='mic';setMode()}
+ let chosen=device.value,request=d=>navigator.mediaDevices.getUserMedia({audio:{...(d?{deviceId:{exact:d}}:{}),channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})
+ showDevice('正在请求音频权限…')
  try{
- let ac=new OfflineAudioContext(2,1,44100),buf=await ac.decodeAudioData(await file.arrayBuffer())
- if(token!==gen)return
- install(file,detect(analyse(buf)),file.name,buf.duration);$('tip').textContent='已就绪 · 点击播放'
- }catch{if(token===gen)$('tip').textContent='无法读取，请尝试 MP3 或 WAV'}
- finally{if(token===gen)$('play').disabled=false}
+ let context=ac=new AudioContext({latencyHint:'interactive'});id('connect').disabled=true;let pending=request(chosen);pending.catch(()=>{});context.resume().catch(()=>{});let input=await pending;if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}stream=input;await context.resume()
+ let path=URL.createObjectURL(new Blob([id('worklet').textContent],{type:'text/javascript'}))
+ try{await context.audioWorklet.addModule(path)}finally{URL.revokeObjectURL(path)}
+ if(ticket!==session)return
+ 
+ if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}
+ stream=input
+ let list=await refresh().catch(()=>[])
+ if(ticket!==session)return
+ let preferred=list.find(d=>/FLOW 8/i.test(d.label)&&/MIC\s*1\s*\/\s*2/i.test(d.label))
+ if(!chosen&&preferred&&input.getAudioTracks()[0].getSettings().deviceId!==preferred.deviceId){
+ input.getTracks().forEach(t=>t.stop());input=await request(preferred.deviceId)
+ if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}
+ stream=input
+ }
+ let track=input.getAudioTracks()[0],info=track.getSettings()
+ if(info.channelCount===1)channel.selectedIndex=0;device.value=info.deviceId||''
+ let source=context.createMediaStreamSource(input),node=processor=new AudioWorkletNode(context,'ortho',{outputChannelCount:[1]})
+ live=tracker();sendConfig()
+ node.port.onmessage=({data})=>{
+ if(session!==ticket)return
+ latest=performance.now();readout=data;let q=live(data.f,cfg);micQ=q;sampleGain(data.f);queue.push({at:latest,q});if(queue.length>36)queue.shift()
+ if(testing)collect(q,data)
+ }
+ source.connect(node);node.connect(context.destination)
+ track.onended=()=>{if(ticket===session)disconnect('输入断开 · 请重新启用')}
+ track.onmute=()=>showDevice('设备暂时静音');track.onunmute=()=>showDevice(track.label)
+ showDevice(track.label+' · '+context.sampleRate+' Hz · '+(info.channelCount||'?')+' ch · 无回放')
+ micState(true);id('connect').disabled=false;id('connect').textContent='重新连接'
+ }catch(e){if(ticket===session)disconnect(e.name==='NotAllowedError'?'未获得权限 · 请在浏览器中允许麦克风后重试':e.name+' · '+e.message)}
 }
+id('connect').onclick=connect;id('stop').onclick=()=>disconnect()
+device.onchange=()=>{if(stream)connect()};channel.onchange=()=>{live=tracker();queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};sendConfig();if(testing)finish('声道已更改')}
+window.addEventListener('pagehide',()=>disconnect())
+function setMode(keep){forced=true;
+ let m=mode.value
+ if(m==='file'||m==='sim'){if(ac)disconnect();showDevice(m==='sim'?'原曲预分析 / 因果实时模拟 · 不开麦':'文件播放 · 麦克风关闭')}
+ else{if(m!=='ab')song.pause()
+ if(!stream)showDevice('请点击启用输入 · 确认硬件监听已关闭')
+ }
+ if(keep!==true&&(m==='line'||m==='mic')){
+ let defaults=m==='line'?[0,-65,0,10,500]:[6,-50,35,20,800]
+ controls.forEach(([key],i)=>{id(key).value=defaults[i];id(key).oninput()})
+ }
+ id('labels').hidden=!isAB();id('labelB').textContent=m==='sim'?'B · 实时模拟':'B · 房间拾音'
+ frame=simIndex=-1;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};B.clearField();live=tracker()
+}
+mode.onchange=setMode
+function standby(s){
+ if(s==='live'&&stand!=='live'&&song.paused)frame=simIndex=-1
+ stand=s;id('black').style.opacity=s==='black'?1:0
+ id('standby').textContent={live:'LIVE',hold:'HOLD',black:'BLACK'}[s]
+ id('standby').classList.toggle('warn',s!=='live')
+}
+id('standby').onclick=()=>standby(stand==='live'?'hold':stand==='hold'?'black':'live')
+
+let prevPanel=0,displayQ=null,needsPaint=false
 function loop(ms){
  requestAnimationFrame(loop)
- if(!T.length||(!force&&ms<deadline-1))return
- let period=1000/+$('fps').value
- deadline=force||ms>deadline+period?ms+period:deadline+period
- let t=preview?min(18.35,T.length/100):song.currentTime
- let i=min(2*T.length-1,max(0,Math.floor((t+v[18]/1000)*100)))
- if(i!==frame||force){
- let P=v.map((a,j)=>j===12||j===13?a:a/100)
- if(frame<0||i<frame||i-frame>40){e.clearField();frame=max(-1,i-160);e.shift(frame*.003)}
- while(frame<i){frame++;let q=T[frame>>1];e.step(frame%2?{...q,kick:0,snare:0}:q,P)}
- if(gpu)gpu.begin()
- e.render(T[i>>1],P,gpu?surface:canvas,gpu||ctx)
- force=false;counter++
+ let dt=min(100,ms-lastMs);lastMs=ms
+ let input=['ab','mic','line'].includes(mode.value),both=isAB(),i=min(T.length-1,max(0,Math.floor(((cover&&mode.value==='file'&&song.paused&&song.currentTime===0?18.35:song.currentTime)+Number($('#lead').value)/1000)*100))),q=silence(),qa=silence(),dirty=false,dest=settings()
+ carry+=dt
+ let ticks=Math.floor(carry/10);carry-=ticks*10
+ let advance=()=>{P=P.map((a,j)=>a+.0673*(dest[j]-a))}
+ if((!input||both)&&i>=0){
+ qa=T[i]
+ if(frame!==i){
+ if(frame<0||i<frame||i-frame>36){A.clearField();frame=max(-1,i-250);P=dest;A.shift(frame*.003)}
+ while(frame<i){frame++;advance();A.step(stand==='live'?T[frame]:silence(),P)}
+ dirty=true
  }
- if(ms-stamp>=1000){rate=Math.round(1000*counter/(ms-stamp));stamp=ms;counter=0}
- let c=gpu?surface:canvas
- $('status').textContent=(gpu?'WebGL 2':'CPU')+' · '+c.width+' × '+c.height+' · '+rate+' FPS'
- if(!drag)$('seek').value=song.currentTime
- $('time').textContent=fmt(song.currentTime)+' / '+fmt(+$('seek').max)
+ q=qa
+ if(mode.value==='sim'){
+ if(simIndex<0||i<simIndex||i-simIndex>36){B.clearField();simIndex=max(-1,i-250);B.shift(simIndex*.003);dirty=true}
+ while(simIndex<i){simIndex++;B.step(stand==='live'?sim[simIndex]:silence(),P)}
+ q=sim[i]
+ }
+ }
+ if(input){
+ let until=performance.now()-Number($('#delay').value),consumed=0
+ while(queue.length&&queue[0].at<=until){
+ let x=queue.shift().q;displayQ=x;if(!both||song.paused)advance()
+ B.step(stand==='live'?x:silence(),P);dirty=true;consumed++
+ }
+ if(!consumed&&(!latest||until-latest>=120)){
+ displayQ=null
+ for(let j=0;j<ticks;j++){B.step(silence(),P);dirty=true}
+ }
+ q=displayQ||silence()
+ }
+ if(stand!=='live'){
+ qa=q=silence()
+ if(song.paused)for(let j=0;j<ticks;j++){A.step(q,P);if(!input)B.step(q,P);dirty=true}
+ }
+ needsPaint||=dirty
+ if(forced||(needsPaint&&ms>=deadline-1)){
+ let interval=1000/Number($('#fps').value)
+ deadline=forced||ms>deadline+interval?ms+interval:deadline+interval
+ forced=needsPaint=false
+ paint(input,both,q,qa)
+ }
+ if(ms-prevPanel<100)return
+ monitor(ms)
+ prevPanel=ms
+ let b=q.bands.slice(1).concat(q.attack,q.sustain,q.mel)
+ bars.forEach((el,j)=>el.style.transform='scaleX('+b[j]+')')
+ let [k,s]=(input||both?B:A).hits()
+ lamps.forEach((el,j)=>el.style.opacity=.13+.87*cl([k,s,q.beat][j]))
+ $('#bpm').textContent=(q.bpm?'≈ '+q.bpm:'—')+' BPM'
+ if(!seeking)seek.value=song.currentTime;range(seek);$('#time').textContent=fmt(song.currentTime)+' / '+fmt(T.length/100)
+ let fresh=latest&&ms-latest<500
+ for(let ch of ['L','R']){
+ let v=fresh?db(readout[ch.toLowerCase()]): -120
+ id('m'+ch).value=v;id('n'+ch).textContent=v<=-100?'—':v.toFixed(1)+' dB'
+ }
+ id('levels').textContent=fresh?((readout.channels===1?'单声道 · ':'')+'峰值 '+db(max(readout.pl,readout.pr)).toFixed(1)+' dBFS · '+(q.gate>.2?'开门':'闭门')+(max(readout.pl,readout.pr)>.985?' · 削波风险':'')):(stream?'等待输入信号':'未采集')
+ if(testing){let part=stage();if(part===6)finish(!fresh?'输入信号中断':'完成');else guide.textContent=tasks[part]+' · '+Math.ceil(ends[part]-(performance.now()-started)/1000)+' 秒'}
 }
-sliders();resize()
+let started=0,dataLog=[],tasks=['检查输入','保持房间安静','每隔两秒拍一次手','哼唱长音','正常讲话或唱歌','播放音乐'],ends=[5,20,35,50,70,130]
+function stage(){let j=ends.findIndex(s=>(performance.now()-started)/1000<s);return j<0?6:j}
+function collect(q,d){
+ let j=stage();if(j===6)return
+ dataLog[j].push([db(d.l),db(d.r),db(max(d.pl,d.pr)),q.level,q.kick,q.snare,q.attack])
+}
+function begin(){
+ if(testing){finish('停止');return}
+ if(!stream||performance.now()-latest>500||!latest){guide.textContent='请先启用音频输入';return}
+ dataLog=tasks.map(()=>[]);started=performance.now();testing=true;guide.classList.add('active');id('begin').textContent='停止测试'
+}
+function finish(reason){
+ testing=false;id('begin').textContent='开始测试';guide.classList.remove('active')
+ let rows=dataLog.map((a,j)=>{
+ if(!a.length)return {stage:tasks[j],samples:0}
+ const percentile=(k,p)=>a.map(row=>row[k]).sort((a,b)=>a-b)[Math.floor(p*(a.length-1))]
+ return {stage:tasks[j],samples:a.length,left:percentile(0,.5),right:percentile(1,.5),peak:percentile(2,1),level:percentile(3,.5),p95:percentile(3,.95),kick:a.filter(r=>r[4]).length,snare:a.filter(r=>r[5]).length}
+ })
+ let noise=rows[1],gate=noise.samples>600&&noise.p95>-95?Math.round(max(-80,min(-20,noise.p95+6))):null
+ report={reason,rows,channel:channel.selectedIndex,settings:{...cfg},suggestedGate:gate}
+ guide.textContent=reason+' · '+(gate?'建议噪声门 '+gate+' dBFS · 底噪段触发 '+(noise.kick+noise.snare)+' 次':'请查看报告及有效信号')
+ id('download').disabled=false
+}
+id('begin').onclick=begin;id('download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='ORTHO-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+
+id('remoteHelp').onclick=id('pair').onclick=()=>id('pairBox').showModal();id('close').onclick=()=>id('pairBox').close();
+async function load(bytes,name){
+ cover=name==='Pulse · 原创节奏';let token=++loading;song.pause();T=[];note.textContent='正在分析音频…'
+ try{
+ let decoder=new OfflineAudioContext(2,1,48000),buf=await decoder.decodeAudioData(bytes.slice(0))
+ if(token!==loading)return
+ let F=analyse(buf),fn=tracker();T=detect(F).flatMap(q=>[q,{...q,kick:0,snare:0}]);sim=analyse(buf,100).map(f=>fn(f,{gain:0,gate:-75,attack:5,release:500}));if(sim.length<T.length)sim.push(silence());simIndex=-1;if(url)URL.revokeObjectURL(url)
+ url=URL.createObjectURL(new Blob([bytes],{type:name==='Pulse · 原创节奏'?'audio/wav':$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
+ seek.max=buf.duration;frame=-1;$('#track').textContent=name;$('#jump').hidden=name!=='Pulse · 原创节奏';note.textContent='已就绪 · 导入和拾音仅在本机处理'
+ }catch(e){note.textContent='无法解码，请选择 MP3 或 WAV'}
+}
+$('input[type=file]').onchange=async e=>{let f=e.target.files[0];if(f){mode.value='file';setMode();load(await f.arrayBuffer(),f.name)}}
+function play(){if(T.length)song.paused?song.play().catch(()=>note.textContent='播放失败，请重新导入'):song.pause()}
+$('#play').onclick=play;song.onplay=()=>{cover=false;frame=-1;$('#play').textContent='Ⅱ'};song.onpause=()=>$('#play').textContent='▶'
+seek.oninput=()=>{if(T.length)song.currentTime=+seek.value;range(seek)}
+$('#jump').onchange=e=>{if(T.length&&e.target.value!==''){song.currentTime=+e.target.value;e.target.value='';if(song.paused)play()}}
+let toggle=()=>document.body.classList.toggle('clean')
+canvas.onclick=()=>{if(compact.matches&&!document.body.classList.contains('fold')&&!document.body.classList.contains('clean'))document.body.classList.add('fold');else toggle()};$('#clean').onclick=toggle;$('#fold').onclick=()=>document.body.classList.toggle('fold')
+$('#full').onclick=async()=>{try{await document.documentElement.requestFullscreen()}catch{}document.body.classList.add('clean')}
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)document.body.classList.remove('clean')}
+window.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;let action={s:'hold',b:'black',l:'live'}[e.key.toLowerCase()];if(action)standby(action);if(e.key==='Escape')document.body.classList.remove('clean');if(e.key.toLowerCase()==='h')toggle();if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)play()}}
+requestAnimationFrame(loop)
+const compact=matchMedia('(max-width:1100px),(pointer:coarse)'),aside=$('aside'),nav=$('nav')
+function layout(){
+ if(compact.matches){aside.prepend(nav);id('hint').after(id('jump'));id('hint').append(note);document.body.classList.add('fold')}
+ else{aside.firstElementChild===nav&&aside.children[1].after(nav);id('clean').before(id('jump'));$('header strong').after(note);document.body.classList.remove('fold')}
+}
+layout();compact.addEventListener('change',layout)
+id('dismiss').onclick=()=>document.body.classList.add('fold')
+nav.addEventListener('click',()=>aside.scrollTop=0)
+let touchY
+nav.addEventListener('touchstart',e=>touchY=e.touches[0].clientY,{passive:true})
+nav.addEventListener('touchend',e=>{if(compact.matches&&e.changedTouches[0].clientY-touchY>60)document.body.classList.add('fold')},{passive:true})
+function micState(on){id('mic').classList.toggle('hot',on);id('mic').textContent=on?'断开':'麦克风'}
+id('mic').onclick=()=>{
+ if(stream){disconnect();return}
+ document.body.classList.remove('fold');nav.querySelector('button').click();connect()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&ac?.state!=='running')ac?.resume().catch(()=>showDevice('请点重新连接恢复采集'))})
+let seeking=false
+seek.onpointerdown=()=>seeking=true
+for(let evt of ['pointerup','pointercancel','change','blur'])seek.addEventListener(evt,()=>seeking=false)
+id('demo').onclick=()=>{mode.value='file';setMode();demo()}
 function demo(){
  const sr=24000,n=sr*32,s=new Float32Array(n),wav=new ArrayBuffer(n*2+44),w=new DataView(wav)
  function tag(i,t){for(let j=0;j<t.length;j++)w.setUint8(i+j,t.charCodeAt(j))}
@@ -351,7 +713,6 @@ function demo(){
  s[i]=.85*tanh(bass+pluck+pad+(bar>=2?kick+hat:0)+(bar>=4?snap:0))*min(1,t*10,32-t)
  w.setInt16(44+i*2,s[i]*32767,true)
  }
- install(new Blob([wav],{type:'audio/wav'}),detect(analyse({sampleRate:sr,duration:32,numberOfChannels:1,getChannelData:()=>s})),'Pulse · 原创节奏',32)
+ load(wav,'Pulse · 原创节奏')
 }
-demo()
-requestAnimationFrame(loop)</script></html>
+demo()</script></html>
