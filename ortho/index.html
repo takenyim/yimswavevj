@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.8.3 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.9.3 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,7 +47,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.8.3</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.9.3</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -75,8 +75,19 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 <div id="knobs"></div><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div><p id="guide">约 130 秒 · 只记录分析指标</p>
 <hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>七段响应</b><div class="row"><select id="whichBand" aria-label="选择频段"></select></div><div id="envelopes"></div><div class="row"><button id="resetBand">还原此段</button><button id="resetAllBands">还原七段</button></div><small>频段参数随设备保留，切换运动预设时不变。原始音量继续控制展开宽度。</small><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
 <div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— 拍/分</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
-</aside><footer><div class="tools" id="tools"></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
-<script>let cover=true;
+</aside><footer><div class="tools" id="tools"><button id="voiceButton">人声</button></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
+<style>
+#voiceButton{color:#e6fff6;white-space:nowrap;cursor:pointer}#voiceButton.vHot{color:#9ff4cc}
+#voiceTray{position:fixed;right:var(--r);top:max(10px,env(safe-area-inset-top));bottom:max(10px,env(safe-area-inset-bottom));width:min(730px,94vw);z-index:35;display:flex;flex-direction:column;overflow:hidden;background:#101b20ee;backdrop-filter:blur(24px);border:1px solid #ffffff20;border-radius:20px;box-shadow:0 15px 70px #0009;color:#e8eeee;font:14px system-ui}
+#voiceTray>div{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #ffffff20}
+#voiceInfo{flex:1;color:#9ee6cf;font-size:12px}
+#voiceClose{font:inherit;color:white;border:1px solid #ffffff33;border-radius:12px;padding:9px 14px;background:#ffffff0a;cursor:pointer}
+#voicePanel{flex:1;width:100%;border:0;min-height:0}
+#lyricOutput{position:fixed;bottom:14%;left:5%;width:90%;text-align:center;pointer-events:none;z-index:1;font:500 clamp(18px,3.5vw,62px)/1.3 system-ui;color:white;text-shadow:0 2px 10px #000,0 0 20px #000;overflow-wrap:anywhere}
+body.clean #voiceTray{display:none}
+@media(max-width:760px){#voiceTray{right:2vw;width:96vw}#tools{gap:6px;flex-wrap:wrap}#tools>*{white-space:nowrap}}
+</style>
+<div id="lyricOutput" hidden></div><div id="voiceTray" hidden><div><b>人声与歌词</b><span id="voiceInfo"></span><button id="voiceClose">收起</button></div><iframe id="voicePanel" hidden title="人声与歌词" allow="microphone; autoplay"></iframe></div><script>let cover=true;
 
 const {sin,cos,exp,sqrt,abs,min,max,PI,tanh}=Math,cl=x=>max(0,min(1,x)),smooth=x=>cl(x)**2*(3-2*cl(x)),hz=50
 // One 100 Hz signal path. No renderer, browser UI, or global settings dependencies.
@@ -1200,13 +1211,13 @@ function finish(reason){
 id('begin').onclick=begin;id('download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='ORTHO-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 
 id('remoteHelp').onclick=id('pair').onclick=()=>id('pairBox').showModal();id('close').onclick=()=>id('pairBox').close();
-async function load(bytes,name){
+async function load(bytes,name,mime){
  cover=name==='原创节奏';let token=++loading;song.pause();T=[];fileBands=reference=null;note.textContent='正在分析音频…'
  try{
  let decoder=new OfflineAudioContext(2,1,48000),buf=await decoder.decodeAudioData(bytes.slice(0))
  if(token!==loading)return
  fileBands=audioCore.analyse(buf);reference=audioCore.reference(fileBands);reanalyse();if(url)URL.revokeObjectURL(url)
- url=URL.createObjectURL(new Blob([bytes],{type:name==='原创节奏'?'audio/wav':$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
+ url=URL.createObjectURL(new Blob([bytes],{type:name==='原创节奏'?'audio/wav':mime||$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
  seek.max=buf.duration;frame=-1;$('#track').textContent=name;$('#jump').hidden=name!=='原创节奏';note.textContent='已就绪 · 导入和拾音仅在本机处理'
  }catch(e){note.textContent='无法解码，请选择 MP3 或 WAV'}
 }
@@ -1455,5 +1466,48 @@ function demo(){
  w.setInt16(44+i*2,s[i]*32767,true)
  }
  load(wav,'原创节奏')
+}
+{
+ const tray=id('voiceTray'),button=id('voiceButton'),frameEl=id('voicePanel'),status=id('voiceInfo')
+ let busy=false,ready=false
+ window.orthoStage={
+  song,
+  get title(){return id('track').textContent},
+  async importTrack(f){
+   mode.value='file';setMode()
+   if(f)await load(await f.arrayBuffer(),f.name,f.type)
+   else demo()
+  },
+  ready(){ready=true;busy=false;frameEl.hidden=false;status.textContent='已连接';frameEl.contentWindow.dispatchEvent(new Event('resize'))},
+  receive(s){
+   button.classList.toggle('vHot',s.mic)
+   button.textContent=s.record?'● 录音':s.mic?'● 人声':'人声'
+   status.textContent=(s.record?'录音中 · ':s.mic?'话筒 · ':'')+s.note
+   id('lyricOutput').textContent=s.line
+   id('lyricOutput').hidden=!s.project||!s.line
+  }
+ }
+ function hideVoice(){tray.hidden=true;button.focus()}
+ id('voiceClose').onclick=hideVoice
+ window.addEventListener('keydown',e=>{if(!tray.hidden&&e.key==='Escape')hideVoice()})
+ button.onclick=async()=>{
+  if(!tray.hidden)return hideVoice()
+  tray.hidden=false
+  if(ready){frameEl.contentWindow.dispatchEvent(new Event('resize'));return}
+  if(busy)return
+  busy=true
+  try{
+   status.textContent='正在加载人声模块…'
+   const parts=await Promise.all(Array.from({length:11},async(_,i)=>{
+    const r=await fetch('./voice-a8ab400798-'+i+'.bin')
+    if(!r.ok)throw Error()
+    return await r.arrayBuffer()
+   }))
+   const doc=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+   if(!doc.startsWith('<!doctype html>'))throw Error()
+   frameEl.srcdoc=doc
+   setTimeout(()=>{if(!ready){busy=false;status.textContent='加载超时，请关闭后重试'}},25000)
+  }catch{busy=false;status.textContent='加载失败，请使用新版浏览器并重试'}
+ }
 }
 demo()</script></html>
