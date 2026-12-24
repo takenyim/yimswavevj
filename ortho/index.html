@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.9.4 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.10.0 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,7 +47,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.9.4</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.10.0</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -67,12 +67,12 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 <small>文件提前量为正时画面先行。现场输入只能追加延时，画面落后时保持 0。模拟对照使用同一文件时钟。</small>
 <hr><div class="row"><button id="match">输入增益匹配 · 5 秒</button><button id="restore">默认</button></div><p id="matchState">启用输入后，在演奏典型强度时匹配。仅调整软件增益。</p>
 </section><div id="input">
-<div class="row"><select id="mode" aria-label="输入模式"><option value="file">文件</option><option value="mic">麦克风</option><option value="line">线路</option><option value="ab">房间对照</option><option value="sim">模拟对照</option></select><select id="channel" aria-label="声道"><option>左声道 · 1</option><option>右声道 · 2</option><option>左右混合</option></select></div>
-<select id="device" aria-label="输入设备"><option value="">授权后优选 FLOW 8 MIC 1/2</option></select>
+<div class="row"><select id="mode" aria-label="输入模式"><option value="file">文件</option><option value="mic">麦克风</option><option value="line">外接线路</option><option value="ab">房间对照</option><option value="sim">模拟对照</option></select><select id="channel" aria-label="声道"><option>左声道 · 1</option><option>右声道 · 2</option><option>左右混合</option></select></div>
+<button id="systemAudio" hidden style="width:100%;margin-top:10px">共享标签页或系统音频</button><small id="shareHelp">共享时勾选音频。只分析声音，不保存屏幕。</small><select id="device" aria-label="输入设备"><option value="">系统默认输入</option></select>
 <div class="row"><button id="connect">启用输入</button><button id="refresh">刷新</button><button id="stop">断开</button></div>
 <p id="state">麦克风关闭 · 不监听回放</p>
 <div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
-<div id="knobs"></div><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div><p id="guide">约 130 秒 · 只记录分析指标</p>
+<details style="margin:12px 0"><summary style="cursor:pointer">高级设置</summary><div id="knobs"></div></details><div hidden><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div></div><p hidden id="guide">约 130 秒 · 只记录分析指标</p>
 <hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>七段响应</b><div class="row"><select id="whichBand" aria-label="选择频段"></select></div><div id="envelopes"></div><div class="row"><button id="resetBand">还原此段</button><button id="resetAllBands">还原七段</button></div><small>频段参数随设备保留，切换运动预设时不变。原始音量继续控制展开宽度。</small><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
 <div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— 拍/分</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
 </aside><footer><div class="tools" id="tools"><button id="voiceButton">人声</button></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
@@ -1037,6 +1037,19 @@ let cfg={gain:6,gate:-50,cut:35,attack:20,release:800},live=tracker(),sim=[],str
 const silence=()=>({bands:[0,0,0,0,0,0,0],events:[0,0,0,0,0,0,0],bass:0,vol:0,mid:0,low:0,high:0,air:0,sustain:0,attack:0,mel:0,center:.4,snare:0,kick:0,bpm:0,beat:0})
 const isAB=()=>['sim','ab'].includes(mode.value)
 function showDevice(s){statusLine.textContent=s}
+ let lowSince=0
+ setInterval(()=>{
+ if(!stream||!latest){lowSince=0;return}
+ const peak=Math.max(readout.pl||0,readout.pr||0)
+ if(peak>.985){showDevice('输入接近削波，请降低音量');lowSince=0}
+ else if(peak<.0005){
+ lowSince||=performance.now()
+ if(performance.now()-lowSince>3000)showDevice('输入过低，请检查静音、音量或声道')
+ }else{
+ lowSince=0
+ if(/输入过低|接近削波/.test(statusLine.textContent))showDevice(sharing?'共享音频':stream.getAudioTracks()[0]?.label||'系统默认输入')
+ }
+ },500)
 function sendConfig(){processor?.port.postMessage({cut:cfg.cut,ch:channel.selectedIndex})}
 for(let [key,name,minV,maxV,stepV,unit] of controls){
  let label=document.createElement('label');label.innerHTML=name+'<output></output><input type="range" id="'+key+'" min="'+minV+'" max="'+maxV+'" step="'+stepV+'">'
@@ -1044,24 +1057,86 @@ for(let [key,name,minV,maxV,stepV,unit] of controls){
  let input=id(key);input.value=cfg[key];input.oninput=()=>{cfg[key]=+input.value;label.querySelector('output').textContent=input.value+unit;range(input);sendConfig()};input.oninput()
 }
 for(let ch of ['L','R'])id('lr').insertAdjacentHTML('beforeend','<div>'+(ch==='L'?'左':'右')+'<meter min="-75" max="0" low="-12" high="-3" optimum="-20" id="m'+ch+'"></meter><span id="n'+ch+'">—</span></div>')
+// One capture per selected microphone. Each consumer owns a separate clone.
+const inputs=window.orthoInputs={
+ pool:new Map(),
+ async acquire(key=''){
+  const md=navigator.mediaDevices
+  if(!md?.getUserMedia)throw Error('请使用 HTTPS 并允许麦克风')
+  let group=this.pool.get(key)
+  if(!group){
+   group={leases:new Set()}
+   this.pool.set(key,group)
+   group.source=Promise.resolve().then(()=>md.getUserMedia({audio:{...(key?{deviceId:{exact:key}}:{}),...(key?{channelCount:{ideal:10}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})).then(s=>{
+    const tr=s.getAudioTracks()[0]
+    if(!tr){s.getTracks().forEach(t=>t.stop());throw Error('设备无音轨')}
+    tr.addEventListener('ended',()=>{
+     if(this.pool.get(key)===group)this.pool.delete(key)
+     for(const lease of [...group.leases])lease.dispatchEvent(new Event('ended'))
+    })
+    return tr
+   }).catch(e=>{this.pool.delete(key);throw e})
+  }
+  const tr=await group.source,clone=tr.clone(),stop=clone.stop.bind(clone)
+  group.leases.add(clone)
+  clone.stop=()=>{
+   stop()
+   if(group.leases.delete(clone)&&!group.leases.size){
+    if(this.pool.get(key)===group)this.pool.delete(key)
+    tr.stop()
+   }
+  }
+  return new MediaStream([clone])
+ },
+ async display(){
+  const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude'})
+  const audio=s.getAudioTracks()[0]
+  if(!audio){s.getTracks().forEach(t=>t.stop());throw Error('没有共享声音。请选播放音乐的标签页并勾选共享音频，或导入本地文件。')}
+  for(const t of s.getVideoTracks()){
+   t.enabled=false
+   t.addEventListener('ended',()=>{if(stream===s)disconnect('系统共享已结束')})
+  }
+  return s
+ },
+ error(e,share){
+  if(e.name==='NotAllowedError')return share?'已取消共享或未授权，请重新选择并共享音频':'未获得麦克风权限，请在网站设置中允许后重试'
+  if(['NotFoundError','OverconstrainedError'].includes(e.name))return '设备已不可用，请切换到系统默认设备后重试'
+  if(e.name==='NotReadableError')return '输入被占用或已断开，请重新连接'
+  return e.message
+ }
+}
+let sharing=false,refreshToken=0
+const shareBtn=id('systemAudio')
+if(navigator.mediaDevices?.getDisplayMedia&&window.AudioWorkletNode){
+ shareBtn.hidden=false
+ shareBtn.onclick=()=>{mode.value='line';setMode();connect(true)}
+}else id('shareHelp').textContent='此浏览器不提供共享音频入口，请导入音乐或使用麦克风。'
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>refresh().catch(()=>{}))
+window.addEventListener('pageshow',()=>refresh().catch(()=>{}))
+refresh().catch(()=>{})
+
+
 async function refresh(){
+ const token=++refreshToken
  let list=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'),prior=device.value
- device.replaceChildren(new Option('自动 · 优选 FLOW 8 MIC 1/2',''))
- for(let [i,d] of list.entries())device.add(new Option(d.label||'输入 '+(i+1),d.deviceId))
+ if(token!==refreshToken)return list;
+ if(prior&&stream&&!sharing&&!list.some(d=>d.deviceId===prior)&&list.some(d=>d.label))disconnect('所选输入已移除，请确认默认设备后点启用输入')
+ device.replaceChildren(new Option('系统默认输入',''))
+ for(let [i,d] of list.entries())if(d.deviceId)device.add(new Option(d.label||'输入 '+(i+1),d.deviceId))
  device.value=list.some(d=>d.deviceId===prior)?prior:''
  return list
 }
 id('refresh').onclick=()=>refresh().catch(e=>showDevice(e.message))
 function disconnect(message='采集已停止 · 麦克风关闭'){
- session++;let s=stream;stream=null;processor?.disconnect();processor=null;s?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});ac=null;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};latest=0;readout={};showDevice(message)
+ sharing=false;device.disabled=false;session++;let s=stream;stream=null;processor?.disconnect();processor=null;s?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});ac=null;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};latest=0;readout={};showDevice(message)
  if(testing)finish('中断');micState(false);id('connect').disabled=false;id('connect').textContent='启用输入'
 }
-async function connect(){
+async function connect(share=false){
  disconnect();let ticket=session
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){showDevice('请用 Safari 或 Chrome 直接打开 HTTPS 网址，并允许麦克风');return}
  if(!['line','mic','ab'].includes(mode.value)){mode.value='mic';setMode()}
- let chosen=device.value,request=d=>navigator.mediaDevices.getUserMedia({audio:{...(d?{deviceId:{exact:d}}:{}),channelCount:{ideal:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})
- showDevice('正在请求音频权限…')
+ let chosen=device.value,request=()=>share?inputs.display():inputs.acquire(chosen)
+ showDevice(share?'请选择共享对象并勾选共享音频':'正在请求音频权限…')
  try{
  let context=ac=new AudioContext({latencyHint:'interactive'});id('connect').disabled=true;let pending=request(chosen);pending.catch(()=>{});context.resume().catch(()=>{});let input=await pending;if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}stream=input;await context.resume()
  let path=URL.createObjectURL(new Blob([audioCore.worklet()],{type:'text/javascript'}))
@@ -1072,14 +1147,8 @@ async function connect(){
  stream=input
  let list=await refresh().catch(()=>[])
  if(ticket!==session)return
- let preferred=list.find(d=>/FLOW 8/i.test(d.label)&&/MIC\s*1\s*\/\s*2/i.test(d.label))
- if(!chosen&&preferred&&input.getAudioTracks()[0].getSettings().deviceId!==preferred.deviceId){
- input.getTracks().forEach(t=>t.stop());input=await request(preferred.deviceId)
- if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}
- stream=input
- }
- let track=input.getAudioTracks()[0],info=track.getSettings()
- if(info.channelCount===1)channel.selectedIndex=0;device.value=info.deviceId||''
+ sharing=share;device.disabled=share;let track=input.getAudioTracks()[0],info=track.getSettings()
+ if(info.channelCount===1)channel.selectedIndex=0;else if(share)channel.selectedIndex=2
  let source=context.createMediaStreamSource(input),node=processor=new AudioWorkletNode(context,'ortho',{outputChannelCount:[1]})
  live=tracker();sendConfig()
  node.port.onmessage=({data})=>{
@@ -1088,17 +1157,17 @@ async function connect(){
  if(testing)collect(q,data)
  }
  source.connect(node);node.connect(context.destination)
- track.onended=()=>{if(ticket===session)disconnect('输入断开 · 请重新启用')}
+ track.onended=()=>{if(ticket===session)disconnect(share?'系统共享已结束':'输入已断开，请重新选择设备并启用');refresh().catch(()=>{})}
  track.onmute=()=>showDevice('设备暂时静音');track.onunmute=()=>showDevice(track.label)
  showDevice(track.label+' · '+context.sampleRate+' 赫兹 · '+(info.channelCount||'?')+' 声道 · 无回放')
- micState(true);id('connect').disabled=false;id('connect').textContent='重新连接'
- }catch(e){if(ticket===session)disconnect(e.name==='NotAllowedError'?'未获得权限 · 请在浏览器中允许麦克风后重试':e.name+' · '+e.message)}
+ micState(true);id('connect').disabled=false;id('connect').textContent=share?'改用设备':'重新连接';if(share){id('mic').textContent='停止共享';showDevice('正在分析共享音频 · 不回放')}
+ }catch(e){if(ticket===session)disconnect(inputs.error(e,share))}
 }
-id('connect').onclick=connect;id('stop').onclick=()=>disconnect()
+id('connect').onclick=()=>connect();id('stop').onclick=()=>disconnect()
 device.onchange=()=>{if(stream)connect()};channel.onchange=()=>{live=tracker();queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};sendConfig();if(testing)finish('声道已更改')}
 window.addEventListener('pagehide',()=>disconnect())
 function setMode(keep){drawStrips();forced=true;
- let m=mode.value;if(fileBands&&(m==='sim'&&!sim.length||bandDirty)){reanalyse();bandDirty=false}
+ let m=mode.value;if(sharing&&m!=='line')disconnect();if(fileBands&&(m==='sim'&&!sim.length||bandDirty)){reanalyse();bandDirty=false}
  if(m==='file'||m==='sim'){if(ac)disconnect();showDevice(m==='sim'?'上方全曲参照，下方实时参照 · 不开麦':'文件播放 · 麦克风关闭')}
  else{if(m!=='ab')song.pause()
  if(!stream)showDevice('请点击启用输入 · 确认硬件监听已关闭')
@@ -1289,7 +1358,7 @@ function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定�
  for(let opt of sel.options){
  let b=document.createElement('button')
  b.textContent=opt.text;b.onclick=()=>{if(sel.value!==opt.value){sel.value=opt.value;sel.dispatchEvent(new Event('change'))}
- if(sel===mode&&['mic','line','ab'].includes(mode.value)&&!stream){document.body.classList.remove('fold');nav.children[0].click()}}
+ if(sel===mode&&['mic','line','ab'].includes(mode.value)&&!stream){document.body.classList.remove('fold');nav.children[0].click();if(mode.value==='mic')connect()}}
  host.append(b)
  }}
  Array.from(host.children).forEach((b,i)=>{let on=i===sel.selectedIndex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)})
@@ -1420,7 +1489,7 @@ function layout(){
  id('dismiss').textContent='×'
  id('readings').prepend(id('bpm'))
  id('tools').prepend(id('summary'),id('pair'),$('.file'),id('full'),id('standby'),id('clean'))
- $('footer').append(id('mic'))
+ $('footer').append(id('mic'));if(!shareBtn.hidden){const sys=document.createElement('button');sys.textContent='系统音频';sys.onclick=()=>{document.body.classList.remove('fold');nav.children[0].click();shareBtn.click()};id('tools').insertBefore(sys,id('full'))}
  id('fold').textContent='设置'
  id('clean').textContent='演出'
  tuneControls();bandControls();drawStrips();initFX()
@@ -1436,7 +1505,7 @@ nav.addEventListener('touchend',e=>{if(compact.matches&&e.changedTouches[0].clie
 function micState(on){id('mic').classList.toggle('hot',on);id('mic').textContent=on?'断开':'麦克风'}
 id('mic').onclick=()=>{
  if(stream){disconnect();return}
- document.body.classList.remove('fold');nav.querySelector('button').click();connect()
+ mode.value='mic';setMode();document.body.classList.remove('fold');nav.querySelector('button').click();connect()
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&ac?.state!=='running')ac?.resume().catch(()=>showDevice('请点重新连接恢复采集'))})
 let seeking=false
@@ -1499,7 +1568,7 @@ function demo(){
   try{
    status.textContent='正在加载人声模块…'
    const parts=await Promise.all(Array.from({length:11},async(_,i)=>{
-    const r=await fetch('./voice-6bff3e497b-'+i+'.bin')
+    const r=await fetch('./voice-a0ee2d05e6-'+i+'.bin')
     if(!r.ok)throw Error()
     return await r.arrayBuffer()
    }))
