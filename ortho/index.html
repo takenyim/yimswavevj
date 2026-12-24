@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORTHO 08.10.0 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ortho-180.png"><meta name="theme-color" content="#080808"><title>ORTHO 08.10.1 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -47,7 +47,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.10.0</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.10.1</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -72,6 +72,19 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 <div class="row"><button id="connect">启用输入</button><button id="refresh">刷新</button><button id="stop">断开</button></div>
 <p id="state">麦克风关闭 · 不监听回放</p>
 <div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
+<details id="offline" style="margin:14px 0;border-top:1px solid #8886;padding-top:12px">
+<summary style="cursor:pointer">离线演出　<span id="offlineBadge" style="font-size:11px">正在检查</span></summary>
+<div style="line-height:1.7;padding:8px 0;font-size:12px" aria-live="polite">
+<div id="coreState">正在检查网页资源…</div>
+<div id="voiceReady"></div>
+<div id="diskState"></div>
+<div id="updateState"></div>
+</div>
+<div class="row"><button id="prepare" disabled>准备离线人声</button><button id="audit" disabled>重新检查</button></div>
+<button id="installApp" style="width:100%;margin-top:8px" hidden>安装 ORTHO</button>
+<p>iPhone / iPad 可从 Safari 分享菜单添加到主屏幕。请从安装后的图标打开并再次检查就绪状态。</p>
+<p>仅缓存程序和检测模型。音乐请保存在设备上，歌词请先加入歌单。联网搜词需要网络，千问转写仍需本机服务。</p>
+</details>
 <details style="margin:12px 0"><summary style="cursor:pointer">高级设置</summary><div id="knobs"></div></details><div hidden><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div></div><p hidden id="guide">约 130 秒 · 只记录分析指标</p>
 <hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>七段响应</b><div class="row"><select id="whichBand" aria-label="选择频段"></select></div><div id="envelopes"></div><div class="row"><button id="resetBand">还原此段</button><button id="resetAllBands">还原七段</button></div><small>频段参数随设备保留，切换运动预设时不变。原始音量继续控制展开宽度。</small><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
 <div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— 拍/分</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
@@ -1547,7 +1560,7 @@ function demo(){
    if(f)await load(await f.arrayBuffer(),f.name,f.type)
    else demo()
   },
-  ready(){ready=true;busy=false;frameEl.hidden=false;status.textContent='已连接';frameEl.contentWindow.dispatchEvent(new Event('resize'))},
+  ready(){window.dispatchEvent(new Event('ortho-voice-ready'));ready=true;busy=false;frameEl.hidden=false;status.textContent='已连接';frameEl.contentWindow.dispatchEvent(new Event('resize'))},
   receive(s){
    button.classList.toggle('vHot',s.mic)
    button.textContent=s.record?'● 录音':s.mic?'● 人声':'人声'
@@ -1579,4 +1592,59 @@ function demo(){
   }catch{busy=false;status.textContent='加载失败，请使用新版浏览器并重试'}
  }
 }
+;(async()=>{
+ const put=(k,s)=>id(k).textContent=s
+ let prompt,reg,busy=false
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;id('installApp').hidden=false})
+ id('installApp').onclick=async()=>{if(prompt)await prompt.prompt();prompt=null;id('installApp').hidden=true}
+ function updates(){
+ if(reg?.waiting)put('updateState','新版已下载，演出结束后关闭全部 ORTHO 窗口再打开。')
+ }
+ const audit=async(prepare=false)=>{
+ if(busy)return
+ busy=true
+ id('prepare').disabled=id('audit').disabled=true
+ try{
+ if(prepare&&navigator.storage?.persist)await navigator.storage.persist().catch(()=>false)
+ const worker=reg.active
+ if(!worker)throw Error()
+ const result=await new Promise((resolve,reject)=>{
+ const channel=new MessageChannel()
+ const timer=setTimeout(()=>{channel.port1.close();reject()},prepare?265000:15000)
+ channel.port1.onmessage=({data})=>{
+ if(data.progress){put('voiceReady','人声资源 · '+data.progress+' / '+data.total);return}
+ clearTimeout(timer);channel.port1.close()
+ data.error?reject():resolve(data)
+ }
+ worker.postMessage(prepare?'prepare':'check',[channel.port2])
+ })
+ const {main,count,total}=result,voice=count===total&&!!window.DecompressionStream
+ put('offlineBadge',main?(voice?'基础与人声已就绪':'基础已就绪'):'需修复')
+ put('coreState',main?'✓ 光栅 · 本地文件 · 麦克风入口':'网页资源缺失，请联网修复')
+ put('voiceReady',voice?'✓ 人声检测 · 歌词面板':!window.DecompressionStream?'人声模块需要新版浏览器':'人声资源 '+count+' / '+total+' · 约 6.8 MB')
+ id('prepare').hidden=main&&voice
+ put('prepare',!main?'修复离线资源':'准备离线人声')
+ const persist=await navigator.storage?.persisted?.().catch(()=>false)
+ put('diskState',persist?'浏览器已授予持久存储':'存储空间不足时缓存可能被清理，请演出前复查。')
+ updates()
+ }catch{
+ put('offlineBadge','需复查');put('voiceReady','请检查网络和可用空间后重试。')
+ }finally{busy=false;id('prepare').disabled=id('audit').disabled=false}
+ }
+ id('audit').onclick=()=>audit()
+ id('prepare').onclick=()=>audit(true)
+ try{
+ if(!navigator.serviceWorker)throw Error()
+ const ready=navigator.serviceWorker.ready
+ navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{})
+ reg=await Promise.race([ready,new Promise((_,fail)=>setTimeout(fail,30000))])
+ reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',updates))
+ id('offline').ontoggle=()=>{if(id('offline').open)audit()}
+ window.addEventListener('pageshow',()=>audit())
+ window.addEventListener('offline',()=>audit())
+ window.addEventListener('ortho-voice-ready',()=>audit())
+ await audit()
+ }catch{put('offlineBadge','尚未就绪');put('coreState','请联网后用 HTTPS 普通窗口重新打开，并允许网站存储。')}
+})()
+
 demo()</script></html>
