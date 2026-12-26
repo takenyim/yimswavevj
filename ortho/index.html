@@ -1,11 +1,11 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ortho-180.png"><meta name="theme-color" content="#080808"><title>ORTHO 08.10.1 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ortho-180.png"><meta name="theme-color" content="#080808"><title>ORTHO 08.10.6 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
 canvas,#black{position:fixed;inset:0;width:100%;height:100%}#gl,#black,#labels{pointer-events:none}#black{background:#000;opacity:0;transition:opacity .4s}#labels{position:fixed;top:19%;height:50%;left:var(--l);font-size:12px}#labels b{position:absolute;white-space:nowrap}#labels b+b{top:100%}
 button,select,.file{font:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0;white-space:nowrap;touch-action:manipulation}
 button:disabled{opacity:.42}button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid #558ac8}
-[hidden],body.fold aside,body.clean header,body.clean aside,body.clean footer,body.clean #labels{display:none!important}body.clean{cursor:none}
+[hidden],body.clean header,body.clean footer,body.clean #labels{display:none!important}body.clean{cursor:none}
 header,footer{position:fixed;left:var(--l);right:var(--r);z-index:2;text-shadow:0 1px 4px #000;color:var(--gray);pointer-events:none}header>* ,footer>*{pointer-events:auto}
 header{top:var(--t);height:66px}header strong{color:var(--white);letter-spacing:.04em}em{font-style:normal}
 #fold{position:absolute;left:0;top:29px;font-size:12px;color:var(--white)}#fold:before,#clean:before{content:'[+] '}.readings{position:absolute;left:50%;transform:translateX(-50%);top:0;text-align:center;font-weight:bold;letter-spacing:.05em;color:#eee;pointer-events:none}.readings small{display:block;color:var(--gray);font-size:12px}
@@ -46,8 +46,24 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 @media(max-width:670px){#optStrip{top:189px}}
 @media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
 @media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
+
+body{--dock:332px;--travel:.32s cubic-bezier(.22,.72,.26,1);--inset:var(--dock);--sheet:0px}
+body.fold,body.clean{--inset:0px;--sheet:0px}
+body>aside.glass{animation:none;width:var(--dock);transition:transform var(--travel),visibility 0s}
+body:is(.fold,.clean)>aside.glass{transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--travel),visibility 0s .32s}
+body>canvas{left:auto;right:0;bottom:auto;top:0;width:calc(100% - var(--inset));height:calc(100% - var(--sheet));transition:width var(--travel),height var(--travel)}
+body>#labels{left:calc(var(--inset) + var(--l));transition:left var(--travel)}
+@media(max-width:760px),(pointer:coarse){body{--dock:365px}}
+@media(max-width:670px){
+ body{--dock:100%;--inset:0px;--sheet:58vh;--sheet:58dvh}
+ body>aside.glass{top:auto;height:58vh;height:58dvh}
+ body:is(.fold,.clean)>aside.glass{transform:translateY(100%)}
+ body:not(.fold) header,body:not(.fold) footer{visibility:hidden}
+ body:not(.fold) #labels{top:6%;height:21%}
+}
+@media(prefers-reduced-motion:reduce){body>canvas,body>aside.glass,body:is(.fold,.clean)>aside.glass,body>#labels{transition:none}}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.10.1</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="spring" style="color:#a6ffe0" aria-pressed="true">展开 · 柔顺</button><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.10.6</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
@@ -72,6 +88,7 @@ button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.
 <div class="row"><button id="connect">启用输入</button><button id="refresh">刷新</button><button id="stop">断开</button></div>
 <p id="state">麦克风关闭 · 不监听回放</p>
 <div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
+
 <details id="offline" style="margin:14px 0;border-top:1px solid #8886;padding-top:12px">
 <summary style="cursor:pointer">离线演出　<span id="offlineBadge" style="font-size:11px">正在检查</span></summary>
 <div style="line-height:1.7;padding:8px 0;font-size:12px" aria-live="polite">
@@ -398,18 +415,20 @@ function makeField(){
     drive=strong&&(i===10||repeated)?drive:0
     u.hold=0
    }else if(c.trigger!==1){
-    u.hold=max(drive,u.hold*.925);drive=u.hold
+    u.hold=max(drive,u.hold*(i===1?.85:.925));drive=u.hold
    }else u.hold=0
    drive=drive*(c.response/100)+(1-c.response/100)*smooth(q.vol)*.32
-   u.env+=(drive-u.env)*(1-exp(-10/(drive>u.env?c.attack:c.release)))
+   const rise=i===1?min(175,c.attack*.62):c.attack
+   const tail=i===1?min(450,c.release*.32):c.release
+   u.env+=(drive-u.env)*(1-exp(-10/(drive>u.env?rise:tail)))
    u.width+=((.072+.00265*c.range)-u.width)*.1
    u.amount+=((c.on?c.strength*.01:0)-u.amount)*.16
    let points=u.points
    for(let a of points){
-    a.x+=speed*(.72+.16*sin(a.phase+a.age*2))
+    a.x+=i===1?speed*(1.65+.10*sin(a.phase+a.age*2))+.001:speed*(.72+.16*sin(a.phase+a.age*2))
     a.age+=.01
-    a.amp+=(a.peak-a.amp)*(1-exp(-10/c.attack))
-    a.peak*=exp(-10/max(c.release,c.attack*1.4))
+    a.amp+=(a.peak-a.amp)*(1-exp(-10/rise))
+    a.peak*=exp(-10/max(tail,rise*1.4))
    }
    while(points.length&&(points[0].x>1.65||points[0].age>5||points[0].peak<.002&&points[0].amp<.004))points.shift()
    u.cool--
@@ -490,7 +509,7 @@ function makeField(){
       const t=(u-a.x-(j===4?.86*a.age:0))/(max(.05,c.width)*(.73+.56*a.age)*(j===4?.74:1))
       if(abs(t)>3)continue
       const envelope=j===1?smooth(1-abs(u-a.x)/(max(.05,c.width)*1.57)):exp(-t*t)
-      const k=envelope*a.amp*smooth((1.65-a.x)/.45)*smooth((9-a.age)/1.5)
+      const k=envelope*a.amp*smooth((1.65-a.x)/.45)*(j===1?smooth((1.35-a.age)/.5):smooth((9-a.age)/1.5))
       const gate=j>=10&&effects[j].trigger===0?smooth((max(.12,effects[j].release*.0025)-a.age)/.09):1
       sum+=k*gate;skew+=k*t
      }
@@ -552,9 +571,10 @@ function makeField(){
      // Displace relative to the moving strand, with zero slope at both joins.
      const upper=smooth((v-.13)/.032)*smooth((.315-v)/.04)
      const lower=smooth((v-.683)/.038)*smooth((.815-v)/.048)
-     const f=17*u-11*flow-tick*.022+.7*sin(7*u-flow*5+tick*.013)+.4*wave
-     const rip=sin(f+v*3+.54*sin(8*u-5*flow))
-     const twist=sin(28*u-16*flow-tick*.029+v*8)
+     const travel=u-1.65*flow-tick*.001
+     const f=17*travel+.7*sin(7*travel+tick*.013)+.4*wave
+     const rip=sin(f+v*3+.54*sin(8*travel))
+     const twist=sin(28*travel+v*8+.25*sin(tick*.03))
      const sway=upper*(-.28+.88*rip+.23*twist)+lower*(.17-.55*sin(f+v*3+.85*sin(flow*2))+.19*twist)
      const power=join*peel
      const lift=volume*.30*power*sway
@@ -620,9 +640,84 @@ function makeField(){
  }
  return {rest:()=>tick++,clear,advance,apply,record,echoes,grains,meters:()=>channels.map(u=>u.meter)}
 }
-function engine(){const field=makeField();const nx=118,ny=36,sz=nx*ny
+
+
+let tension=.38
+try{const saved=localStorage.getItem('ortho-side-drag');if(saved!==null&&Number.isFinite(+saved))tension=Math.min(1,Math.max(0,+saved))}catch{}
+function marginRatio(t,aspect){
+ const portrait=1-smooth((aspect-.55)/.75)
+ return (.095+.255*t)*(1-.30*portrait*(1-t*t))
+}
+// Integrate a smooth velocity ramp at both ends for continuous slope and curvature.
+function featherSide(x){
+ if(x<=0)return 0
+ if(x>=1)return 1
+ const w=.30, d=min(x,1-x),p=d/w
+ const y=(d<w?w*p*p*p*(1-.5*p):d-.5*w)/(1-w)
+ return x<.5?y:1-y
+}
+function addDrag(){
+ const el=document.createElement('label')
+ el.style.gridColumn='1 / -1'
+ el.innerHTML='<div class="row">两侧黏滞<output></output></div><input aria-label="两侧黏滞" id="sideDrag" type="range" min="0" max="100"><div style="font-size:11px;opacity:.72;margin-top:4px">左端关闭 · 窄边强约束 → 宽边弱约束</div>'
+ const slider=el.querySelector('input')
+ slider.value=Math.round(tension*100)
+ function display(){
+  range(slider)
+  const rect=canvas.getBoundingClientRect()
+  const ratio=rect.width&&rect.height?rect.width/rect.height:innerWidth/innerHeight
+  const free=Math.round(100-200*marginRatio(tension,ratio))
+  el.querySelector('output').textContent=!springOn?'原版 · 未启用':tension?slider.value+' · 自由区 '+free+'%':'关闭'
+ }
+ slider.oninput=()=>{tension=+slider.value/100;display();try{localStorage.setItem('ortho-side-drag',tension)}catch{};forced=true}
+ document.getElementById('params').prepend(el)
+ slider.refresh=display
+ display()
+}
+window.addEventListener('resize',()=>requestAnimationFrame(()=>document.getElementById('sideDrag')?.refresh()))
+let springOn=true
+const switchSpring=document.getElementById('spring')
+switchSpring.onclick=()=>{
+ springOn=!springOn;document.getElementById("sideDrag")?.refresh()
+ switchSpring.textContent='展开 · '+(springOn?'柔顺':'原版')
+ switchSpring.setAttribute('aria-pressed',String(springOn))
+ forced=true
+}
+document.addEventListener('keydown',e=>{
+ if(e.code==='KeyJ'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.matches('textarea,input,select,[contenteditable]'))switchSpring.click()
+})
+// 90% rise and return times (ms), damping ratio and edge lag (100 Hz ticks).
+const envelopes={'微澜':[320,900,1,7],'长涌':[420,1200,.72,7.5],'脉冲':[155,380,.67,5],'翻卷':[180,650,.63,6],'裂浪':[130,420,.56,5]}
+function engine(){
+ const history=new Float32Array(12)
+ let drag=tension,edgeLevel=0,nearLevel=0;let edgeCache,edgeStamp=-1;let head=0,height=0,velocity=0,blend=+springOn,lag=5
+ function expand(goal,inertia,elastic,attack,fast){
+  const [rise,fall,z,delay]=envelopes[bank.value]||envelopes['翻卷']
+  lag+=(delay-lag)*.1
+  blend+=(Number(springOn)-blend)*.16
+  if(Math.abs(blend-Number(springOn))<.001)blend=Number(springOn)
+  const up=goal>=height||velocity>0
+  const damping=up?Math.max(.54,Math.min(1,z+.13*(.5-elastic))):1
+  const duration=(up?rise/(1+.22*fast*attack):fall)*(.86+.28*inertia)
+  const omega=(damping===1?3.89:1.15+1.94*damping)*1000/duration
+  // Four semi-implicit substeps. Preserve momentum across consecutive hits.
+  for(let n=0;n<4;n++){
+   velocity+=.0025*(omega*omega*(goal-height)-2*damping*omega*velocity)
+   height+=.0025*velocity
+   if(height<0||height>.89){height=Math.max(0,Math.min(.89,height));velocity=0}
+  }
+  history[head=(head+1)%12]=height
+  drag+=(tension-drag)*.12
+  if(abs(tension-drag)<.0001)drag=tension
+  // Follow the same rising front as the outer rows, then relax the lateral constraint.
+  nearLevel+=(height-nearLevel)*.16
+  const gap=nearLevel-edgeLevel, threshold=.48-.36*drag
+  const release=smooth(abs(gap)/threshold)
+  edgeLevel+=gap*(1-exp(-.01/(.52-.19*drag-.12*release)))
+ }
+const field=makeField();const nx=118,ny=36,sz=nx*ny
 let liveTime=0,lastLive=0,sub=0,previousSub=0,dryState=false;let impetus=0,low=0,levelLag=0,hitLag=0,lightLag=0,stamp=0,prior=-1,ys,ls;let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
-function clearField(sleep=false){field.clear(sleep);impetus=low=levelLag=hitLag=lightLag=stamp=0;prior=-1;asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
+function clearField(sleep=false){field.clear(sleep);edgeStamp=-1;drag=tension;edgeLevel=nearLevel=0;history.fill(0);head=height=velocity=0;blend=+springOn;impetus=low=levelLag=hitLag=lightLag=stamp=0;prior=-1;asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
 function step(q,P){
  const fast=P[17]??.65,soft=P[18]??.6;stamp++
  let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
@@ -634,6 +729,7 @@ function step(q,P){
  levelLag+=(q.vol-levelLag)/(1+2.5*soft)
  hitLag+=(q.attack-hitLag)*follow
  let gain=sens/.6,rawLevel=cl(levelLag*gain),level=rawLevel/(1-.67*tune.compression*.01*(1-rawLevel)),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
+ expand(target,inertia,elastic,hitLag,fast)
  let k=(target>vol?.044:.022)*(1.45-inertia)
  if(target>vol)vol+=(target-vol)*fast*.17*hitLag
  vel=(vel+(target-vol)*k*.47)*sqrt(.68+.155*elastic)
@@ -685,10 +781,20 @@ function render(q,P,canvas,g,offset=0){
  let W=canvas.width,H=canvas.height,rows=max(2,Math.round(P[12])),cols=nx*2,grid=cols*rows,depth=P[3],evo=P[1],mel=P[10]
  let Y=new Float32Array(grid),L=new Float32Array(grid)
  let round=cl(P[16]??.75)
- let energy=smooth(vol/.23),peak=smooth((vol-.57)/.16)
+ 
+ const fade=1-smooth((quietTime/tune.quiet-.45)/.49)
+ const base=vol, span=base+blend*(fade*height-base)
+ let energy=smooth(span/.23),peak=smooth((base-.57)/.16)
+ const delays=new Float32Array(rows)
+ for(let r=0;r<rows;r++)delays[r]=lag*smooth(abs(2*r/(rows-1)-1))
+
  for(let x=0;x<cols;x++){
  let u=x/(cols-1),d=u-flow,c=min(nx-2,Math.floor(u*(nx-1))),a=u*(nx-1)-c
  let last=-1
+ const mask=featherSide(1-min(u,1-u)/marginRatio(drag,W/H))
+ const pull=blend*smooth(drag/.07)*mask*(.88-.46*drag)
+ const offsetY=pull*fade*(nearLevel-edgeLevel)
+ const travel=1+.14*sin(9*d)+.06*sin(15*d+.6)
  for(let y=0;y<rows;y++){
  let v=y/(rows-1),h=v-.5,i=x+y*cols,r=min(ny-2,Math.floor(v*(ny-1))),b=v*(ny-1)-r,j=r*nx+c
  let f=Z[j],dx=Z[j+1]-f,dy=Z[j+nx]-f,cross=Z[j+nx+1]-f-dx-dy
@@ -707,15 +813,22 @@ function render(q,P,canvas,g,offset=0){
  let original=.58*abs(z)+2*abs(rings)
  let envelope=.58*(sqrt(z*z+.24)-.49)+2*(sqrt(rings*rings+.0324)-.18)
  let drive=original+round*(envelope-original+.19*z+.48*rings)
- let edge=Math.sign(h)*Math.pow(2*h,4)*peak*(.48-.5*vol)*tanh(.21+.18*sin(phase)+drive+pressure*1.5)
- let py=.5+vol*(h+.098*tanh(bend/.098)*smooth((.5-abs(h))*7)*energy)+edge
- last=Y[i]=max(py,last+.29*vol/(rows-1))
+ 
+ let delay=delays[y]*travel, n=delay|0
+ let delayed=history[(head+12-n)%12]*(1-delay+n)+history[(head+11-n)%12]*(delay-n)
+ let spread=base+blend*(delayed*fade-base)
+ let rim=peak*(.48-.5*base)*(1-blend)+blend*smooth((delayed*fade-.51)/.24)*(.48-.5*delayed*fade)
+ let edge=Math.sign(h)*Math.pow(2*h,4)*rim*tanh(.21+.18*sin(phase)+drive+pressure*1.5)
+ const limit=offsetY>0?.76*spread:min(.76*spread,.84-spread)
+ const constraint=max(0,limit)*tanh(offsetY/max(.001,limit))
+ let py=.5-h*constraint+spread*(h+.098*tanh(bend/.098)*smooth((.5-abs(h))*7)*energy)+edge
+ last=Y[i]=max(py,last+.29*span/(rows-1))
  let light=.46+.218*sheet+.54*rings+.48*tanh(-slope*depth*2.6)+.22*focus+.11*glow+.07*cos(phase*1.7+7*h)
  L[i]=cl((1-energy)+energy*(.48+(light-.48)*P[14]*1.55))
  }}
  // Smooth positions across the wave, never across time or luminance.
  if(round>0){
- let buf=new Float32Array(cols),sep=.29*vol/(rows-1)
+ let buf=new Float32Array(cols),sep=.29*span/(rows-1)
  for(let r=0;r<rows;r++){
  let edge=smooth((abs(2*r/(rows-1)-1)-.42)/.52)
  if(!edge)continue
@@ -730,8 +843,26 @@ function render(q,P,canvas,g,offset=0){
  for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
  for(let i=grid-cols-1;i>=0;i--)Y[i]=min(Y[i],Y[i+cols]-sep)
  }
+ 
+ if(edgeStamp<0||edgeCache.length!==grid)edgeCache=Y.slice()
+ else if(stamp>edgeStamp){
+  const dt=stamp-edgeStamp
+  for(let r=0;r<rows;r++){
+   const weight=smooth((abs(2*r/(rows-1)-1)-.38)/.58)
+   const follow=1-exp(-dt/(.01+4.8*weight))
+   for(let i=r*cols;i<(r+1)*cols;i++){
+    edgeCache[i]+=follow*(Y[i]-edgeCache[i])
+   }
+  }
+ }
+ edgeStamp=stamp
+ if(blend>0){
+  for(let i=0;i<grid;i++)Y[i]+=blend*(edgeCache[i]-Y[i])
+  const sep=.25*span/(rows-1)
+  for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
+ }
  if(g.historyOnly){field.record(Y,L);return Y}
- const halo=field.apply(Y,L,cols,rows,vol,flow)
+ const halo=field.apply(Y,L,cols,rows,span,flow)
  // Integrate the final strand positions on the presentation clock.
  const ease=P[18]??.6, dry=fxDry||fxMaster===0
  if(ease>0){
@@ -842,6 +973,7 @@ function build(){$('#fxPage').hidden=tab!==4;$('#dynamicPane').hidden=tab!==1;$(
  refresh();slider.oninput=()=>{values[i]=+slider.value;refresh();remember();invalidate()}
  $('#params').append(el)
  }
+ if(tab===0)addDrag()
  document.querySelectorAll('#switches button').forEach((b,i)=>b.setAttribute('aria-pressed',switches[i]))
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$('nav .active').classList.remove('active');b.classList.add('active');build()})
@@ -965,8 +1097,8 @@ function saveOutput(){
  try{localStorage.setItem('ortho83output',JSON.stringify(obj))}catch{}
 }
 function resize(){
- let size=+$('#res').value,long=max(1,innerWidth,innerHeight),scale=size?size/long:min(devicePixelRatio,1680/long)
- canvas.width=max(2,Math.round(innerWidth*scale));canvas.height=max(2,Math.round(innerHeight*scale))
+ let size=+$('#res').value,long=max(1,canvas.clientWidth,canvas.clientHeight),scale=size?size/long:min(devicePixelRatio,1680/long)
+ canvas.width=max(2,Math.round(canvas.clientWidth*scale));canvas.height=max(2,Math.round(canvas.clientHeight*scale))
  surface.width=gpu?canvas.width:2;surface.height=gpu?canvas.height:2
  surface.hidden=!gpu;canvas.style.opacity=gpu?'0':'1'
  forced=true;deadline=0;periodStart=performance.now();drawCount=drawSum=measured=drawCost=0
@@ -1039,7 +1171,18 @@ function paint(input,both,q,qa){
  }else (input?B:A).render(q,P,canvas,ctx)
  drawCount++;drawSum+=performance.now()-start
 }
-window.onresize=resize;applyOutput();if(innerWidth<750)document.body.classList.add("fold")
+// Let CSS interpolate the viewport. Allocate raster buffers only at rest.
+let stageTimer
+function settleStage(){
+ clearTimeout(stageTimer)
+ stageTimer=setTimeout(()=>{
+  resize()
+  document.getElementById('sideDrag')?.refresh()
+ },60)
+}
+const viewportObserver=new ResizeObserver(settleStage)
+viewportObserver.observe(canvas)
+window.onresize=settleStage;applyOutput();if(innerWidth<750)document.body.classList.add("fold")
 function fmt(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 const db=x=>20*Math.log10(max(1e-6,x))
 const tracker=()=>audioCore.tracker(tune)
