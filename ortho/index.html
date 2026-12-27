@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ortho-180.png"><meta name="theme-color" content="#080808"><title>ORTHO 08.11.2 · 现场光栅</title>
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ortho-180.png"><meta name="theme-color" content="#080808"><title>ORTHO 08.12.2 · 现场光栅</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
 body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
@@ -68,14 +68,56 @@ body>#labels{left:calc(var(--inset) + var(--l));transition:left var(--travel)}
 #ink label{display:block;margin-top:10px}
 #ink input[data-key=hue]{background:linear-gradient(90deg,#ff364f,#ffdf33,#0e5,#0de,#244aff,#f3e,#ff364f)!important}
 #ink input:disabled{opacity:.32}
+body.paperMode :is(header,footer){color:#e3e4e7}
+body.paperMode :is(header .strip,footer,header strong,header .readings,header #note){background:#0a0b0dc9;box-shadow:0 0 0 4px #0a0b0dc9;border-radius:5px}
+body.paperMode header .strip{box-shadow:none}
+body.paperMode header .strip button.active{border-color:#aaf3db}
+#film{grid-column:1/-1;border-bottom:var(--rule);padding:12px 0}#film select{width:60%}#filmSettings label{display:block;margin-top:10px}
+header #fold{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ width:max-content;min-height:32px;padding:5px 11px;color:#fff;
+ background:rgba(16,18,23,.85);border:1px solid #ffffff47;
+ box-shadow:0 1px 4px #0002;border-radius:9px;font-size:13px;font-weight:600;
+ text-shadow:none;letter-spacing:.04em;white-space:nowrap
+}
+header #fold:before{content:'☰';font-size:14px}
+header #fold:hover,header #fold:focus-visible{color:#c1ffeb;background:#15181c;border-color:#a9f3dc}
+header #shortcuts{position:absolute;right:0;top:-6px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:45%;pointer-events:none}
+header #shortcuts>.strip{position:static;max-width:100%;width:max-content;min-width:0;flex:none;pointer-events:auto;scrollbar-width:none}
+header #shortcuts>.strip button{flex:none;min-height:30px;white-space:nowrap}
+body.paperMode header #shortcuts>.strip{background:#11151bd9;color:#eee;box-shadow:none}
+@media(pointer:coarse),(max-width:760px){
+ header #fold{min-height:40px;top:20px}
+ header #shortcuts>.strip button{min-height:38px}
+}
+@media(min-width:671px) and (max-width:1050px){
+ body:not(.fold) header #shortcuts{max-width:calc(100% - var(--dock) - 98px)}
+ body:not(.fold) header .readings{left:calc(var(--dock) + 40px)}
+}
+@media(min-width:671px) and (max-height:495px){
+ body.fold header .readings{left:44%} header #fold{top:-6px;left:172px;right:auto}
+ header #shortcuts>.strip button{min-height:30px}
+}
+@media(min-width:671px) and (max-width:790px) and (max-height:495px){header strong em{display:none}header #fold{left:75px}}
+@media(max-width:365px){header strong em{display:none}}
+@media(max-width:670px){
+ header #fold{top:-6px;right:0;left:auto;min-height:38px}
+ header #shortcuts{top:39px;max-width:100%;width:100%;gap:2px}
+ header #shortcuts>.strip{width:100%;justify-content:space-between}
+ header #shortcuts>.strip button{min-height:35px}
+}
+@media(max-width:670px) and (max-height:465px){
+ header #shortcuts{top:36px}
+ header #shortcuts>.strip button{min-height:28px}
+}
 </style>
-<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div class="strip" id="styles"></div><div class="strip" id="sources"></div><div id="fxStrip" class="strip"><button id="spring" style="color:#a6ffe0" aria-pressed="true">展开 · 柔顺</button><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div><strong>ORTHO <em>08.11.2</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div id="shortcuts"><div class="strip" id="styles"></div><div id="fxStrip" class="strip"><button id="spring" style="color:#a6ffe0" aria-pressed="true">展开 · 柔顺</button><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div></div><strong>ORTHO <em>08.12.2</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
 <aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
 <nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
 <div class="row"><b>特效总量</b><output id="mixNum"></output></div>
 <input id="mix" type="range" min="0" max="100" aria-label="特效总量">
 <div class="row"><button id="compare">按住看原图</button><button id="fxReset">恢复此风格</button></div>
-<small>总量为零保留原始光栅。点名称开关特效，点右侧参数展开调节。</small>
+<small>总量只控制局部特效。按住对照可同时隐藏特效和艺术滤镜。点名称开关特效，点右侧参数展开调节。</small>
 <div class="row"><button id="linkFX">特效联动</button></div><small>自适应模式下，断层增强颗粒，时间切片压低颗粒，颗粒散开时收敛辉光和余晖。</small><div id="lanes"></div>
 <small>自适应会在多个效果同时增强时降低叠加强度。优先会突出此项，独立则只受本项参数与总量控制。</small>
 </section><section id="performance" hidden>
@@ -268,9 +310,27 @@ function makeDust(seedOffset=0){
  let state=sessionSeed+seedOffset,recent=[],sources=[],next=0,born=-99,last=0
  const location=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
  let seed=616,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const pool=new Float32Array(48000*9),vertices=new Float32Array(48000*4)
+ const pool=new Float32Array(48000*9),vertices=new Float32Array(48000*6)
+ // Birth color is compacted with its particle, independently for each source.
+ const color=new Float32Array(48000*4)
+ function emit(idx,t,light,c,gate,j){
+  const base=idx*4,mode=c.dye??1
+  const strength=mode===3||!chroma.mode||!chroma.sat?0:min(1,gate/max(.0001,color[base+3]))
+  let r=1-(1-color[base])*strength,g=1-(1-color[base+1])*strength,b=1-(1-color[base+2])*strength
+  if(mode===1){
+   const flash=1-smooth((t-.025)/.23)
+   const factor=(1-.54*flash)*1.1
+   r=cl(1-(1-r)*factor);g=cl(1-(1-g)*factor);b=cl(1-(1-b)*factor)
+   light*=(1.15+.36*flash)*(1-.32*smooth((t-.35)/.50))
+  }else if(mode===2&&strength>0){
+   const theta=1.13*smooth(t/.85),a=cos(theta),q=sin(theta)/sqrt(3),v=(r+g+b)*(1-a)/3
+   const rr=cl(r*a+(b-g)*q+v),gg=cl(g*a+(r-b)*q+v)
+   b=cl(b*a+(g-r)*q+v);r=rr;g=gg
+  }
+  vertices[j]=r*light;vertices[j+1]=g*light;vertices[j+2]=b*light
+ }
  let alive=0,previous=-1,credit=0
- return function scatter(Y,L,halo,cols,rows,W,H,level,flow,tick,brightness,onset=0){
+ return function scatter(Y,L,halo,cols,rows,W,H,level,flow,tick,brightness,onset=0,ink,gate){
   const dt=previous<0?.02:max(0,(tick-previous)*.01)
   previous=tick
   const c=effects[12],wind=c.wind*.0046,turb=c.turbulence*.01
@@ -317,12 +377,14 @@ function makeDust(seedOffset=0){
    }
    if(x>=1||y<=0||y>=1)continue
    const radius=pool[i+7],light=pool[i+8]
+   const src=i/9,dst=keep/9
+   if(src!==dst)for(let a=0;a<4;a++)color[4*dst+a]=color[4*src+a]
    pool[keep++]=x;pool[keep++]=y;pool[keep++]=vx;pool[keep++]=vy
    pool[keep++]=age;pool[keep++]=life;pool[keep++]=spin
    pool[keep++]=radius;pool[keep++]=light
    vertices[size++]=x;vertices[size++]=y
    vertices[size++]=max(1,radius*H/900)
-   vertices[size++]=light*smooth((1-age/life)*1.85)*brightness
+   emit(dst,age/life,light*smooth((1-age/life)*1.85)*brightness,c,gate,size);size+=3
   }
   alive=keep
   if(level>=.012){
@@ -343,12 +405,15 @@ function makeDust(seedOffset=0){
     const light=1.55*cl(.16+.84*(L[k]+f*(L[k+1]-L[k])))*(.42+random())*smooth(m*2.6)
     if(y<=0||y>=1||light<.015)continue
     const radius=.65+random()**6*1.85
+    const index=alive/9
+    for(let a=0;a<3;a++)color[index*4+a]=ink?(ink[4*k+a]*(1-f)+ink[4*k+4+a]*f)/255:1
+    color[index*4+3]=gate
     pool[alive++]=x;pool[alive++]=y
     pool[alive++]=wind*(.6+random()*.8)+.02
     pool[alive++]=turb*(.52*spin+.19*sin(v*16+flow))
     pool[alive++]=0;pool[alive++]=.82+random()*.91
     pool[alive++]=spin;pool[alive++]=radius;pool[alive++]=light
-    vertices[size++]=x;vertices[size++]=y;vertices[size++]=max(1,radius*H/900);vertices[size++]=light*brightness
+    vertices[size++]=x;vertices[size++]=y;vertices[size++]=max(1,radius*H/900);emit(index,0,light*brightness,c,gate,size);size+=3
    }
    // Only thin the lines at active emission sites, preserving their motion underneath.
    for(const s of sources){
@@ -371,11 +436,11 @@ function makeDust(seedOffset=0){
  }
 }
 function paintDust(pix,pts,W,H){
- for(let i=0;i<pts.length;i+=4){
-  const x=pts[i]*W,y=pts[i+1]*H,r=pts[i+2]*.5,b=255*pts[i+3]
+ for(let i=0;i<pts.length;i+=6){
+  const x=pts[i]*W,y=pts[i+1]*H,r=pts[i+2]*.5,b=255
   for(let j=max(0,Math.floor(y-r));j<min(H,y+r);j++)for(let k=max(0,Math.floor(x-r));k<min(W,x+r);k++){
    const p=(j*W+k)*4,l=b*cl(r+.5-Math.sqrt((x-k-.5)**2+(y-j-.5)**2))
-   if(l>pix[p]){pix[p]=pix[p+1]=pix[p+2]=l;pix[p+3]=255}
+   for(let a=0;a<3;a++)pix[p+a]=max(pix[p+a],l*pts[i+3+a]);pix[p+3]=255
   }
  }
 }
@@ -393,7 +458,7 @@ const fxProfiles={
 function factoryFX(style){
  const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
  return powers.map((p,i)=>({
-  ...(i===12?{wind:57,turbulence:78}:{}),on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79,62][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35,95][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320,520][i],
+  ...(i===12?{wind:57,turbulence:78,dye:1}:{}),on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79,62][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35,95][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320,520][i],
   response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8,5][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0,1][i],blend:0
  }))
 }
@@ -424,8 +489,8 @@ function makeField(){
     u.hold=max(drive,u.hold*(i===1?.85:.925));drive=u.hold
    }else u.hold=0
    drive=drive*(c.response/100)+(1-c.response/100)*smooth(q.vol)*.32
-   const rise=i===1?min(175,c.attack*.62):c.attack
-   const tail=i===1?min(450,c.release*.32):c.release
+   const rise=i===1?(c.attack<=220?c.attack*.62:136.4+(c.attack-220)*.214):c.attack
+   const tail=i===1?(c.release<=1150?c.release*.32:368+(c.release-1150)*.0656):c.release
    u.env+=(drive-u.env)*(1-exp(-10/(drive>u.env?rise:tail)))
    u.width+=((.072+.00265*c.range)-u.width)*.1
    u.amount+=((c.on?c.strength*.01:0)-u.amount)*.16
@@ -527,7 +592,7 @@ function makeField(){
    const pos=(1600*u-100)/109,band=Math.floor(pos),part=pos-band
    const old=slits[band+1]
    const focus=exp(-(((u-.53125)/(.16+.23*range))**2))
-   slice=old?strength*old.mix:0
+   slice=old?strength*old.mix*(1-(1-range)*.95*(1-focus)):0
    const margin=1600/109/(cols-1)
    const gap=focus>.2&&(part<margin||part>1-margin)
    const dx=u-(.36+.115*sin(flow*3.4)),phase=tick*.12
@@ -636,11 +701,11 @@ function makeField(){
   if(!history.length||tick-history.at(-1).t>=3)history.push({t:tick,Y,L})
   return out
  }
- function grains(Y,L,halo,cols,rows,W,H,flow,brightness){
+ function grains(Y,L,halo,cols,rows,W,H,flow,brightness,ink,gate){
   if(!effects[12].on||!fxMaster){scatter=null;return null}
   if(dustLevel<.012&&!scatter)return null
   scatter??=makeDust(tick)
-  const points=scatter(Y,L,halo,cols,rows,W,H,dustLevel,flow,tick,brightness,dustAttack)
+  const points=scatter(Y,L,halo,cols,rows,W,H,dustLevel,flow,tick,brightness,dustAttack,ink,gate)
   
   return fxDry?null:points
  }
@@ -942,7 +1007,7 @@ function step(q,P){
  let a=v-(1-mx)*.7-.15-.09*sin(10*d+flow)
  force+=mel*(attack*(.31+.14*fast)+.0095*q.mel+.035*q.events[3]+.025*q.events[4])*exp(-((u-.31)**2)*44-a*a*75)
  force+=snap*.59*cos(22*v)*exp(-((u-.44)**2)*26)
- force+=air*(q.air*.0015+attack*.04*q.air+.034*q.events[6]+.018*q.events[5])*sin(74*d+24*v+flow*12)
+ force+=air*(1+2.1*smooth((air-.5)*2))*(q.air*.0015+attack*.04*q.air+.034*q.events[6]+.018*q.events[5])*sin(74*d+24*v+flow*12)
  force+=.0019*bass*q.bass*sin(11*d+2*sin(6*v+flow*2))
  let drift=speedRow*(.36+.26*evo*sin(8*u+v*6+flow*3))
  let uv=U[i]+drift*((x?U[i-1]:U[i])-U[i])
@@ -961,6 +1026,7 @@ function step(q,P){
 function render(q,P,canvas,g,offset=0){
  let W=canvas.width,H=canvas.height,rows=max(2,Math.round(P[12])),cols=nx*2,grid=cols*rows,depth=P[3],evo=P[1],mel=P[10]
  let Y=new Float32Array(grid),L=new Float32Array(grid)
+ if(!g.historyOnly&&song.paused&&!liveTime){drag=tension;blend=Number(springOn)}
  const paint=chroma.mode&&!g.historyOnly
  if(paint&&inks?.length!==grid*4)inks=new Uint8Array(grid*4)
  const mapped=paint&&boundInk
@@ -1021,7 +1087,7 @@ function render(q,P,canvas,g,offset=0){
   const k=Math.round(255*t)*4,j=i*4
   inks[j]=tintLut[k];inks[j+1]=tintLut[k+1];inks[j+2]=tintLut[k+2];inks[j+3]=255
  }
- let bend=depth*(.049*sheet*(.45+((P[18]??.6)>0?low:q.bass))+.048*z+.035*rings)-.72*gap*focus
+ let bend=depth*(.049*sheet*(.45+smooth(P[8]/.25)*((P[18]??.6)>0?low:q.bass))+.048*z+.035*rings)-.72*gap*focus
  // Blend the original rectified displacement with a rounded envelope and signed wave.
  let original=.58*abs(z)+2*abs(rings)
  let envelope=.58*(sqrt(z*z+.24)-.49)+2*(sqrt(rings*rings+.0324)-.18)
@@ -1084,7 +1150,8 @@ function render(q,P,canvas,g,offset=0){
   for(let x=0;x<cols;x++){
    const o=((cursor-Math.round(x/(cols-1)*102)+256)&255)*7
    const multi=chroma.mode===3
-   const b0=memory[o],b1=memory[o+1],b2=memory[o+2],b3=memory[o+3],b4=memory[o+4],b5=memory[o+5],b6=memory[o+6]
+   const neutral=.45*(1-smooth(response/.45)),active=1-neutral/.45
+   const b0=neutral+active*memory[o],b1=neutral+active*memory[o+1],b2=neutral+active*memory[o+2],b3=neutral+active*memory[o+3],b4=neutral+active*memory[o+4],b5=neutral+active*memory[o+5],b6=neutral+active*memory[o+6]
    const air=(b5+b6)*.5
    for(let i=x;i<grid;i+=cols){
     const j=i*4
@@ -1100,7 +1167,7 @@ function render(q,P,canvas,g,offset=0){
     for(let a=0;a<7;a++){
      if(!multi&&a!==0&&a!==3&&a!==6)continue
      let weight=a<2?l:a<5?m:h
-     if(multi)weight*=(memory[o+a]+.01)/(a<2?b0+b1+.02:a<5?b2+b3+b4+.03:b5+b6+.02)
+     if(multi)weight*=(neutral+active*memory[o+a]+.01)/(a<2?b0+b1+.02:a<5?b2+b3+b4+.03:b5+b6+.02)
      red+=weight*bandColors[3*a];green+=weight*bandColors[3*a+1];blue+=weight*bandColors[3*a+2]
     }
     const hi=max(red,green,blue),diff=max(20,hi-min(red,green,blue)),gain=255*depth/diff
@@ -1140,7 +1207,7 @@ function render(q,P,canvas,g,offset=0){
   }
   prior=stamp;lastLive=liveTime;previousSub=sub;dryState=dry;Y.set(ys);L.set(ls)
  }else prior=-1
- const particles=field.grains(Y,L,halo,cols,rows,W,H,flow,P[15])
+ const particles=field.grains(Y,L,halo,cols,rows,W,H,flow,P[15],rgb,saturation*chroma.sat*.01)
  const echoes=field.echoes(Y,L,halo)
  if(g.raster){
   for(const [y,l] of echoes)g.raster(y,l,cols,rows,P,W,H,offset,null,rgb)
@@ -1226,22 +1293,143 @@ function remember(){try{localStorage.setItem('ortho84',JSON.stringify({values,sw
 function options(){bank.replaceChildren(...Object.keys(presets).map(name=>new Option(name,name)))}
 options();bank.value=current
 function range(el){el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%')}
+const finishes=['原图','半调','磨砂','柔梦','磷光','银盐','棱镜','水墨','蚀刻','长曝光']
+const filmConfig={kind:0,intensity:90,scale:50,music:0}
+const filmState={last:0,signal:0,key:'',time:0,seen:false}
+try{
+ const s=JSON.parse(localStorage.getItem('ortho12'))
+ for(const k in filmConfig)if(Number.isInteger(s?.[k])&&s[k]>=0&&s[k]<=(k==='kind'?9:100))filmConfig[k]=s[k]
+}catch{}
+function paperContrast(){
+ document.body.classList.toggle('paperMode',[7,8].includes(filmConfig.kind)&&filmConfig.intensity>25)
+}
+paperContrast()
+function resetFilm(){filmState.seen=false}
+function finishChange(){paperContrast()
+ try{localStorage.setItem('ortho12',JSON.stringify(filmConfig))}catch{}
+ forced=true
+}
+function addFinish(){
+ const box=document.createElement('section')
+ box.id='film'
+ box.innerHTML='<label class="row">艺术滤镜<select aria-label="艺术滤镜"></select></label><div id="filmSettings"></div>'
+ const sel=box.querySelector('select'),settings=box.lastChild
+ finishes.forEach((name,i)=>sel.add(new Option(name,i)))
+ sel.value=filmConfig.kind
+ for(const [k,name] of [['intensity','强度'],['scale','尺度'],['music','音乐响应']]){
+  const l=document.createElement('label')
+  l.innerHTML='<div class="row">'+name+'<output></output></div><input type="range" min="0" max="100" value="'+filmConfig[k]+'">'
+  const e=l.lastChild,redraw=()=>{range(e);l.querySelector('output').textContent=e.value+'%'}
+  e.oninput=()=>{filmConfig[k]=+e.value;redraw();finishChange()}
+  redraw();settings.append(l)
+ }
+ const show=()=>{
+  settings.hidden=!filmConfig.kind
+  settings.querySelectorAll('label')[1].firstElementChild.firstChild.nodeValue=filmConfig.kind===9?'曝光时长':'尺度'
+ }
+ sel.onchange=()=>{filmConfig.kind=+sel.value;show();resetFilm();finishChange()}
+ show();document.getElementById('params').prepend(box)
+}
+function finishFrame(input,both,q,qa){
+ if(fxDry||!filmConfig.kind||filmConfig.intensity===0){resetFilm();return null}
+ const now=performance.now(),dt=now-filmState.last,t=song.currentTime
+ const key=[mode.value,both,filmConfig.kind,!!gpu,stand,bank.value,chroma.mode].join('/')
+ const reset=!filmState.seen||dt>450||key!==filmState.key||t<filmState.time||abs(t-filmState.time)>dt*.002+.15
+ const level=cl(both?max(q.vol,qa.vol):input?q.vol:qa.vol)
+ filmState.signal=reset?level:filmState.signal+(level-filmState.signal)*(1-exp(-dt/170))
+ const amount=.01*filmConfig.intensity*(1-.01*filmConfig.music*(1-smooth(filmState.signal/.8)))
+ const decay=reset?0:exp(-dt/(65+filmConfig.scale*4.5))
+ Object.assign(filmState,{key,seen:true,last:now,time:t})
+ return {kind:filmConfig.kind,amount,zoom:2**((filmConfig.scale-50)/38),decay}
+}
+song.addEventListener('seeking',resetFilm)
+function cpuFinish(){
+ const layer=()=>document.createElement('canvas')
+ const src=layer(),history=layer(),small=layer(),tmp=layer()
+ const g=src.getContext('2d',{willReadFrequently:true}),b=tmp.getContext('2d',{willReadFrequently:true}),h=history.getContext('2d'),d=small.getContext('2d')
+ const noise=i=>{let n=Math.imul(i^23741,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3b);return ((n^n>>>16)>>>0)/4294967296}
+ return (W,H,f)=>{
+  const n=f.kind,ratio=n===9||n===3?1:min(1,1440/max(W,H)),w=Math.round(W*ratio),height=Math.round(H*ratio),z=max(.35,f.zoom*max(.62,min(w,height)/900))
+  if(src.width!==w||src.height!==height){
+   for(let a of [src,tmp,history]){a.width=w;a.height=height}
+   f.decay=0
+  }
+  g.fillStyle='#000';g.fillRect(0,0,w,height);g.drawImage(canvas,0,0,w,height)
+  const soft=r=>{
+   const a=max(1,Math.round(w/r)),v=max(1,Math.round(height/r))
+   if(small.width!==a||small.height!==v){small.width=a;small.height=v}
+   d.drawImage(src,0,0,a,v);b.drawImage(small,0,0,w,height)
+  }
+  ctx.save();ctx.fillStyle='black';ctx.fillRect(0,0,W,H);ctx.drawImage(src,0,0,W,H)
+  if(n===9||n===3){
+   ctx.globalCompositeOperation='lighter'
+   if(n===9){
+    h.globalAlpha=1-f.decay;h.drawImage(src,0,0)
+    ctx.globalAlpha=f.amount;ctx.drawImage(history,0,0)
+    ctx.globalAlpha=.42*f.amount;ctx.drawImage(history,0,0)
+   }else for(let r of [4,18,52]){soft(z*r);ctx.globalAlpha=.67*f.amount;ctx.drawImage(tmp,0,0,W,H)}
+  }else{
+   soft(max(1.4,z*[1,5,2,4,4,2,2,10,3][n]))
+   const image=g.getImageData(0,0,w,height),a=image.data,v=b.getImageData(0,0,w,height).data
+   const dst=b.createImageData(w,height),o=dst.data
+   const pitch=max(4,Math.round(z*8)),line=Math.round(pitch*.866)
+   for(let y=0;y<height;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,k=4*i,r=noise(i)-.5,s=noise(i+831220)-.5
+    let j=k,mask=0
+    if(n===1){
+     const row=Math.round(y/line),dx=(row%2)*Math.floor(pitch/2),xx=Math.round((x-dx)/pitch)*pitch+dx,yy=row*line
+     j=4*(min(height-1,yy)*w+min(w-1,max(0,xx)))
+     const peak=max(v[j],v[j+1],v[j+2])
+     mask=cl(.5+pitch*min(.512,.58*sqrt(peak/164))-sqrt((x-xx)**2+(y-yy)**2))*210/(peak+12)
+    }
+    if(n===2||n===7||n===8){
+     const f=z*(n===2?9:n===7?3.6:2)
+     j=4*(max(0,min(height-1,Math.round(y+s*f)))*w+max(0,min(w-1,Math.round(x+r*f))))
+    }
+    for(let c=0;c<3;c++){
+     const l=a[k+c],p=v[k+c]
+     let val=l
+     if(n===1)val=.23*l+v[j+c]*mask
+     if(n===2)val=.41*l+.72*v[j+c]+.45*a[j+c]+r*7
+     if(n===4){const pitch=1+max(0,f.zoom-.4)*max(.6,min(w,height)/900);val=(l*1.35+p*.96)*(Math.floor(x/pitch)%3===c?1.5:.72)*(Math.floor(y/pitch)%5<2?.34:1)}
+     if(n===5)val=4+Math.pow(l/255,.83)*209+p*.56+(noise(Math.floor(y/max(1,z*1.5))*w+Math.floor(x/max(1,z*1.5)))+s-.5)*(.25*l+19)
+     if(n===6){
+      const shift=(c-1)*Math.round(z*(5.6+2.4*sin(x*.006-y*.009))),ix=4*(max(0,min(height-1,y+shift))*w+max(0,min(w-1,x+shift)))+c
+      val=.37*l+.81*a[ix]+.22*p
+     }
+     if(n===7||n===8){
+      const alpha=n===7?1.07:((x+y)/z%7<2||(x-y+7*w)/z%11<1)?1.82:.76
+      const peak=max(a[j],a[j+1],a[j+2]),fog=max(v[k],v[k+1],v[k+2])
+      val=[248,244,232][c]+(r+s)*9-alpha*max(0,(n===7?1.15:1.33)*peak+(n===7?1.98:.75)*fog-.61*(a[j+c]+p))
+     }
+     o[k+c]=val
+    }
+    o[k+3]=255
+   }
+   b.putImageData(dst,0,0);ctx.globalAlpha=f.amount;ctx.drawImage(tmp,0,0,W,H)
+  }
+  ctx.restore()
+ }
+}
+
+const cpuPost=cpuFinish()
 function build(){$('#fxPage').hidden=tab!==4;$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
  $('#params').replaceChildren()
  for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
  let el=document.createElement('label'),unit=i===12?' 条':i===13?' 像素':'%'
- el.innerHTML='<div class="row">'+defs[i]+'<output></output></div><input type="range" min="'+(i===12?25:i===13?.6:0)+'" max="'+(i===12?109:i===13?5:100)+'" step="'+(i===13?.1:1)+'">'
+ el.innerHTML='<div class="row">'+defs[i]+'<output></output></div><input type="range" min="'+(i===12?25:i===13?.6:0)+'" max="'+(i===12?109:i===13?5:100)+'" step="'+(i===13?.05:1)+'">'
  let slider=el.querySelector('input')
  slider.value=values[i]
- function refresh(){range(slider);el.querySelector('output').textContent=slider.value+unit}
+ if(i>=8&&i<=11){slider.disabled=!switches[i-8];if(slider.disabled)el.title='请先开启对应声音开关'}
+ function refresh(){range(slider);el.querySelector('output').textContent=slider.disabled?'已关闭':slider.value+unit}
  refresh();slider.oninput=()=>{values[i]=+slider.value;refresh();remember();invalidate()}
  $('#params').append(el)
  }
- if(tab===0)addDrag();if(tab===2)addInk()
+ if(tab===0)addDrag();if(tab===2){addInk();addFinish()}
  document.querySelectorAll('#switches button').forEach((b,i)=>b.setAttribute('aria-pressed',switches[i]))
 }
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$('nav .active').classList.remove('active');b.classList.add('active');build()})
-function invalidate(){if(song.paused){P=settings();frame=-1;forced=true}}
+function invalidate(){if(song.paused){P=settings();frame=simIndex=-1;forced=true}}
 function choose(v){selectFX();values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
 bank.onchange=()=>{choose(presets[bank.value]);drawStrips()}
 $('#reset').onclick=()=>{bank.value='脉冲';choose(presets['脉冲'])}
@@ -1253,6 +1441,110 @@ $('#lamps').innerHTML=['低频冲击','军鼓','节拍'].map(n=>'<span><i></i>'+
 let bars=document.querySelectorAll('.bar i'),lamps=document.querySelectorAll('#lamps i')
 function settings(){return values.map((v,i)=>i>=8&&i<=11&&!switches[i-8]?0:i===12||i===13?v:v/100).concat(Number($("#response")?.value??65)/100,Number($("#softness")?.value??60)/100)}
 let P=settings()
+function makeFinishGL(gl,compile,main,grid){
+ const program=gl.createProgram()
+ compile(gl.VERTEX_SHADER,`#version 300 es
+ void main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`,program)
+ compile(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ uniform sampler2D src,prev;
+ uniform vec2 dim;
+ uniform int op;
+ uniform float strength,scale,keep;
+ out vec4 result;
+ float rand(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float peak(vec3 v){return max(max(v.r,v.g),v.b);}
+ vec3 at(vec2 p){return textureLod(src,p/dim,0.).rgb;}
+ vec3 soft(vec2 p,float radius){
+  float lv=max(0.,log2(radius));
+  vec2 u=p/dim,d=.48*radius/dim;
+  return .25*(textureLod(src,u+d,lv).rgb+textureLod(src,u-d,lv).rgb+textureLod(src,u+vec2(d.x,-d.y),lv).rgb+textureLod(src,u+vec2(-d.x,d.y),lv).rgb);
+ }
+ void main(){
+ vec2 p=gl_FragCoord.xy,uv=p/dim;
+ vec3 v=at(p),c=v;
+ float z=max(.35,scale*max(.62,min(dim.x,dim.y)/900.));
+ vec2 noise=vec2(rand(floor(p)),rand(floor(p)+49.3))-.5;
+ if(op==10){result=vec4(mix(v,texture(prev,uv).rgb,keep),1.);return;}
+ if(op==1){
+  float d=max(3.,8.*z),row=floor(p.y/(.866*d));
+  vec2 center=vec2((floor(p.x/d-.5*mod(row,2.))+.5+.5*mod(row,2.))*d,(row+.5)*.866*d);
+  vec3 a=soft(center,d*.47);float l=peak(a);
+  float radius=d*min(.512,.58*sqrt(l*1.55));
+  c=.23*v+a*(.83/(l+.047))*(1.-smoothstep(radius-.6,radius+.6,length(p-center)));
+ }else if(op==2){
+  vec2 q=p+z*4.7*(noise*2.+.25*sin(p.yx*.13+p.xy*.06));
+  c=.41*v+.72*soft(q,2.*z)+.45*at(q)+noise.x*.026;
+ }else if(op==3){
+  c=.72*v+.81*soft(p,4.5*z)+.92*soft(p,19.*z)+.6*soft(p,62.*z);
+ }else if(op==4){
+  float pitch=1.+max(0.,scale-.4)*max(.60,min(dim.x,dim.y)/900.);
+  vec3 mask=vec3(.72);mask[int(mod(floor(p.x/pitch),3.))]=1.5;
+  c=(v*1.35+soft(p,5.*z)*.96)*mask*(mod(floor(p.y/pitch),5.)<2.?.34:1.);
+ }else if(op==5){
+  c=.016+.82*pow(v,vec3(.83))+.56*soft(p,2.3*z)+(rand(floor(p/max(.9,z)))+noise.y-.5)*(.25*v+.074);
+ }else if(op==6){
+  float d=z*(5.6+2.4*sin(.006*p.x-.009*p.y));
+  vec3 split=vec3(at(p+vec2(d,d)).r,v.g,at(p-vec2(d,d)).b);
+  c=.37*v+.81*split+.22*soft(p,z*2.);
+ }else if(op==7||op==8){
+  bool wash=op==7;
+  vec2 q=p+noise*z*(wash?3.6:2.);
+  vec3 ink=at(q),b=soft(p,(wash?8.:2.6)*z),h=wash?soft(p,26.*z):vec3(0.);
+  vec3 paper=vec3(.973,.957,.91)+.035*(noise.x+noise.y);
+  float hatch=mod((p.x-p.y)/z,7.)<2.||mod((p.x+p.y)/z,11.)<1.?1.82:.76;
+  vec3 tone=wash?.61*ink+.86*b+1.1*h:.66*ink+.47*b;
+  float density=(wash?.84:1.14)*peak(ink)+.58*peak(b)+1.5*peak(h);
+  vec3 colored=max(vec3(0.),1.26*density-.65*(ink+b+.45*h));
+  c=paper-(wash?1.07:hatch)*mix(tone,colored,smoothstep(.005,.09,peak(b)-min(b.r,min(b.g,b.b))));
+ }else if(op==9)c=.78*v+1.64*texture(prev,uv).rgb;
+ result=vec4(mix(v,clamp(c,0.,1.),strength),1.);
+ }`,program)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ const loc=k=>gl.getUniformLocation(program,k)
+ const op=loc('op'),strength=loc('strength'),scale=loc('scale'),dim=loc('dim'),keep=loc('keep')
+ gl.useProgram(program);gl.uniform1i(loc('src'),2);gl.uniform1i(loc('prev'),3)
+ let src=null,prev=null,next=null,w=0,h=0
+ const fb=gl.createFramebuffer()
+ gl.useProgram(main)
+ function texture(){
+  const t=gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D,t)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  for(let axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,null)
+  return t
+ }
+ return (W,H,f)=>{
+  gl.activeTexture(gl.TEXTURE2)
+  if(w!==W||h!==H){
+   for(let t of [src,prev,next])if(t)gl.deleteTexture(t)
+   prev=next=null;w=W;h=H;src=texture()
+  }
+  if(f.kind===9&&!prev){prev=texture();next=texture();f.decay=0}
+  gl.bindTexture(gl.TEXTURE_2D,src)
+  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)
+  if(f.kind!==9){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
+  else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,prev||src)
+  gl.useProgram(program);gl.disable(gl.BLEND);gl.viewport(0,0,w,h)
+  gl.uniform2f(dim,w,h);gl.uniform1f(strength,f.amount);gl.uniform1f(scale,f.zoom)
+  if(f.kind===9){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,next,0)
+   gl.uniform1i(op,10);gl.uniform1f(keep,f.decay)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   ;[prev,next]=[next,prev]
+   gl.bindTexture(gl.TEXTURE_2D,prev)
+  }
+  gl.uniform1i(op,f.kind);gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.enable(gl.BLEND);gl.useProgram(main);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,grid)
+ }
+}
+
 function startGL(surface){
  const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true})
  if(!gl||gl.isContextLost())throw Error('WebGL 2 不可用')
@@ -1323,32 +1615,32 @@ function startGL(surface){
  let data
  const dustProgram=gl.createProgram()
  shader(gl.VERTEX_SHADER,`#version 300 es
- layout(location=0) in vec4 particle;
- out float light;
+ layout(location=0) in vec3 particle;layout(location=1) in vec3 tint;
+ out vec3 glowRGB;
  void main(){
   gl_Position=vec4(particle.x*2.-1.,1.-particle.y*2.,0.,1.);
   gl_PointSize=particle.z;
-  light=particle.w;
+  glowRGB=tint;
  }`,dustProgram)
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
- in float light;
+ in vec3 glowRGB;
  out vec4 color;
- void main(){color=vec4(vec3(light*(1.-smoothstep(.27,.62,length(gl_PointCoord-.5)))),1.);}`,dustProgram)
+ void main(){color=vec4(vec3(glowRGB*(1.-smoothstep(.27,.62,length(gl_PointCoord-.5)))),1.);}`,dustProgram)
  gl.linkProgram(dustProgram)
  if(!gl.getProgramParameter(dustProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(dustProgram))
  const dustVA=gl.createVertexArray(),dustBuffer=gl.createBuffer()
  gl.bindVertexArray(dustVA);gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer)
- gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0)
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12)
  gl.bindVertexArray(null)
  function grains(points){
   gl.useProgram(dustProgram);gl.bindVertexArray(dustVA)
   gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STREAM_DRAW)
-  gl.drawArrays(gl.POINTS,0,points.length/4)
+  gl.drawArrays(gl.POINTS,0,points.length/6)
   gl.bindVertexArray(null);gl.useProgram(prog)
  }
 
- return {grains,begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo,rgb){
+ let finishPass;return {grains,finish(w,h,f){finishPass??=makeFinishGL(gl,shader,prog,tex);finishPass(w,h,f)},begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo,rgb){
  if(!data||data.length!==Y.length*4){
  data=new Float32Array(Y.length*4)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,cols,rows,0,gl.RGBA,gl.FLOAT,null)
@@ -1376,7 +1668,7 @@ function saveOutput(){
  for(let key of widgets)obj[key]=$('#'+key).value
  try{localStorage.setItem('ortho83output',JSON.stringify(obj))}catch{}
 }
-function resize(){
+function resize(){resetFilm();
  let size=+$('#res').value,long=max(1,canvas.clientWidth,canvas.clientHeight),scale=size?size/long:min(devicePixelRatio,1680/long)
  canvas.width=max(2,Math.round(canvas.clientWidth*scale));canvas.height=max(2,Math.round(canvas.clientHeight*scale))
  surface.width=gpu?canvas.width:2;surface.height=gpu?canvas.height:2
@@ -1395,16 +1687,16 @@ surface.addEventListener('webglcontextlost',e=>{e.preventDefault();cachedGL=gpu=
 surface.addEventListener('webglcontextrestored',applyOutput)
 for(let [key,title,lo,hi,val,unit] of timers){
  let label=document.createElement('label')
- label.innerHTML=title+'<output></output><input type="range" id="'+key+'" min="'+lo+'" max="'+hi+'" step="'+(key==='response'?1:10)+'">'
+ label.innerHTML=title+'<output></output><input type="range" id="'+key+'" min="'+lo+'" max="'+hi+'" step="'+(key==='response'||key==='softness'?1:10)+'">'
  $('#timing').append(label)
  let el=$('#'+key);el.value=val
- el.oninput=()=>{label.querySelector('output').textContent=el.value+unit;range(el);saveOutput()}
+ el.oninput=()=>{label.querySelector('output').textContent=el.value+unit;range(el);saveOutput();if(el.matches(':active'))forced=true}
  widgets.push(key)
 }
 for(let key of widgets){
  let el=$('#'+key)
  if(pref[key]!=null&&(el.tagName!=='SELECT'||Array.from(el.options).some(o=>o.value===pref[key])))el.value=pref[key]
- if(el.oninput)el.oninput()
+ if(el.oninput){el.oninput();const previous=el.oninput;el.oninput=()=>{previous();if(key==='response'||key==='softness')invalidate();else forced=true}}
  else el.onchange=applyOutput
 }
 $('#safe').onclick=()=>{$('#res').value='1280';$('#fps').value='30';applyOutput()}
@@ -1449,6 +1741,14 @@ function paint(input,both,q,qa){
  A.render(qa,P,temp,gc);ctx.drawImage(temp,0,0)
  B.render(q,P,temp,gc);ctx.drawImage(temp,0,temp.height)
  }else (input?B:A).render(q,P,canvas,ctx)
+ const pass=finishFrame(input,both,q,qa)
+ if(pass){
+ if(gpu){
+  try{gpu.finish(W,H,pass)}catch(e){
+   console.warn(e);gpu=null;glError=' · 滤镜已切换至处理器';resize()
+  }
+ }else cpuPost(W,H,pass)
+ }
  drawCount++;drawSum+=performance.now()-start
 }
 // Let CSS interpolate the viewport. Allocate raster buffers only at rest.
@@ -1490,7 +1790,7 @@ function sendConfig(){processor?.port.postMessage({cut:cfg.cut,ch:channel.select
 for(let [key,name,minV,maxV,stepV,unit] of controls){
  let label=document.createElement('label');label.innerHTML=name+'<output></output><input type="range" id="'+key+'" min="'+minV+'" max="'+maxV+'" step="'+stepV+'">'
  id('knobs').append(label)
- let input=id(key);input.value=cfg[key];input.oninput=()=>{cfg[key]=+input.value;label.querySelector('output').textContent=input.value+unit;range(input);sendConfig()};input.oninput()
+ let input=id(key);input.value=cfg[key];input.oninput=()=>{range(input);cfg[key]=+input.value;label.querySelector('output').textContent=input.value+unit;range(input);sendConfig()};input.oninput()
 }
 for(let ch of ['L','R'])id('lr').insertAdjacentHTML('beforeend','<div>'+(ch==='L'?'左':'右')+'<meter min="-75" max="0" low="-12" high="-3" optimum="-20" id="m'+ch+'"></meter><span id="n'+ch+'">—</span></div>')
 // One capture per selected microphone. Each consumer owns a separate clone.
@@ -1765,7 +2065,7 @@ function bandControls(){
  item.innerHTML=label+'<output></output><input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">'
  let el=item.lastChild
  el.value=key==='gain'?Math.round(b.gain*100):b[key]
- el.oninput=()=>{item.querySelector('output').textContent=el.value+unit;b[key]=+el.value/(key==='gain'?100:1)}
+ el.oninput=()=>{range(el);item.querySelector('output').textContent=el.value+unit;b[key]=+el.value/(key==='gain'?100:1)}
  el.onchange=commit;el.oninput();host.append(item)
  }
  }
@@ -1780,21 +2080,21 @@ function tuneControls(){
  let el=document.createElement('label')
  el.innerHTML=title+'<output></output><input type="range" min="'+a+'" max="'+b+'" step="'+step+'">'
  let r=el.lastChild;r.value=tune[k];r.id='tune-'+k
- let sync=()=>el.querySelector('output').textContent=r.value+unit
+ let sync=()=>{range(r);el.querySelector('output').textContent=r.value+unit}
  r.oninput=()=>{sync();if(k==='beat')return;tune[k]=+r.value;if(k==='volume')song.volume=tune.volume/100;else invalidate()}
  r.onchange=()=>{if(k==='beat'){tune.beat=+r.value;if(['mic','line'].includes(mode.value))bandDirty=true;else reanalyse()}}
  sync();mount.append(el)
  }
 }
 function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定义运动参数'
- for(let [sel,box] of [[bank,'styles'],[mode,'sources']]){
+ {const sel=bank,box='styles'
  let host=id(box)
  if(host.children.length!==sel.options.length){
  host.replaceChildren()
  for(let opt of sel.options){
  let b=document.createElement('button')
  b.textContent=opt.text;b.onclick=()=>{if(sel.value!==opt.value){sel.value=opt.value;sel.dispatchEvent(new Event('change'))}
- if(sel===mode&&['mic','line','ab'].includes(mode.value)&&!stream){document.body.classList.remove('fold');nav.children[0].click();if(mode.value==='mic')connect()}}
+ }
  host.append(b)
  }}
  Array.from(host.children).forEach((b,i)=>{let on=i===sel.selectedIndex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)})
@@ -1828,7 +2128,7 @@ function showFX(){
  id('linkFX').textContent=linkFX?'特效联动 · 开':'特效联动 · 关'
  id('linkFX').setAttribute('aria-pressed',linkFX)
  id('linkFX').classList.toggle('active',linkFX)
- id('mix').value=fxMaster;id('mixNum').textContent=fxMaster+'%'
+ id('mix').value=fxMaster;range(id('mix'));id('mixNum').textContent=fxMaster+'%'
  id('fxMenu').textContent=fxDry?'原图':'特效 '+fxMaster+'%'
  for(let j=0;j<effects.length;j++){
   let c=effects[j],name=fxNames[j]
@@ -1850,7 +2150,7 @@ function renderFX(){
   let meter=div.querySelector('i');fxMeters.push(meter)
   if(j===1){
    const hint=document.createElement('small')
-   hint.textContent='影响范围控制绸带两端的间距，强度控制上下摆幅。'
+   hint.textContent='范围控制绸带跨度，强度控制摆幅。剥离使用更短的起音和释放时间。'
    detail.append(hint)
   }
   if(j>=8){
@@ -1884,10 +2184,10 @@ function renderFX(){
   }
   const flip=()=>{if(j===12&&previewDust)detail.firstChild.click();if(j===11&&previewSlice)detail.firstChild.click();c.on=!c.on;changedFX(true)}
   id('quick'+j).onclick=id('switch'+j).onclick=flip
-  for(let [key,label,opts] of [['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
+  for(let [key,label,opts] of [...(j===12?[['dye','粒子着色',['跟随原色','白炽衰减','色彩漂移','纯白']]]:[]),['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
    let wrap=document.createElement('label'),sel=document.createElement('select')
    wrap.className='selectLine';wrap.append(label,sel);detail.append(wrap)
-   opts.forEach((n,i)=>sel.add(new Option(n,i)));sel.selectedIndex=c[key]
+   opts.forEach((n,i)=>sel.add(new Option(n,i)));sel.selectedIndex=c[key];if(key==='dye'){sel.id='grainTint';sel.setAttribute('aria-label','粒子着色')}
    sel.onchange=()=>{c[key]=sel.selectedIndex;changedFX(true)}
   }
   for(let [key,label,lo,hi,step,unit] of [['strength','强度',0,100,1,'%'],['range','影响范围',0,100,1,'%'],['attack','起音',5,400,5,' 毫秒'],['release','释放',100,2400,10,' 毫秒'],['response','音频响应',0,100,1,'%'],...(j===12?[['wind','风速',0,100,1,'%'],['turbulence','湍流',0,100,1,'%']]:[])]){
@@ -1911,7 +2211,7 @@ function initFX(){id('linkFX').onclick=()=>{linkFX=!linkFX;changedFX()}
  id('mix').oninput=()=>{fxMaster=+id('mix').value;changedFX()}
  id('fxReset').onclick=()=>{selectFX(true);changedFX(true)}
  id('fxMenu').onclick=()=>{document.body.classList.remove('fold');id('fxTab').click()}
- const dry=active=>{fxDry=active;forced=true;id('compare').textContent=active?'原图对照':'按住看原图';showFX()}
+ const dry=active=>{fxDry=active;resetFilm();forced=true;id('compare').textContent=active?'原图对照':'按住看原图';showFX()}
  id('compare').onpointerdown=e=>{e.preventDefault();id('compare').setPointerCapture(e.pointerId);dry(true)}
  id('compare').onlostpointercapture=()=>dry(false)
  id('compare').oncontextmenu=e=>e.preventDefault()
