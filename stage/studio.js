@@ -1,0 +1,83 @@
+const body=document.body,drawer=$('#inspector'),library=$('#library'),adv=$('#advanced')
+const groups=['运动','声音','画面','特效','性能'],titles=['ORTHO','LIQUIDWAVE','LATTICE','HYBRID']
+let editing=false,group='运动',selection='',tracks=[]
+const create=(host,tag,name,fn)=>{const node=document.createElement(tag);node.textContent=name||'';if(fn)node.onclick=fn;host.append(node);return node}
+try{adv.checked=localStorage.getItem('resona:advanced')==='1'}catch{}
+adv.onchange=()=>{try{localStorage.setItem('resona:advanced',adv.checked?'1':'0')}catch{}renderStudio()}
+function stageKey(k){
+ if(k==='Escape'){clearBlack();closePanels();body.classList.remove('clean');return}
+ if(k===' '&&kind==='file')player.paused?player.play():player.pause()
+ if(k==='f')$('#full').click()
+ if(k==='b')$('#curtain').hidden?$('#blackout').click():clearBlack()
+}
+addEventListener('keydown',e=>{if(panel.hidden&&e.key===' '&&!e.repeat&&!e.target.matches('button,input,select,audio,textarea')){e.preventDefault();stageKey(' ')}})
+function openEditor(show){
+ if(deskMode){editing=true;drawer.hidden=false;return}
+ editing=show;drawer.hidden=!show;body.classList.toggle('monitoring',show&&group==='声音'&&engine!==3);body.classList.toggle('editing',editing)
+ $('#inspectorBtn').textContent=show?tr('收起','Close'):tr('设置','Settings')
+}
+$('#foldStudio').onclick=()=>openEditor(false)
+$('#inspectorBtn').onclick=()=>{if(deskMode){manualDesk();return}closePanels();openEditor(!editing);if(editing)renderStudio()}
+$('#bankBtn').onclick=()=>{const show=library.hidden;closePanels();library.hidden=!show}
+function scenes(){return engine===3?all('#scenes button').map((b,i)=>[i,b.textContent]):port().presets()}
+function changePreset(key){if(engine===3)$('#scenes').querySelectorAll('button')[key].click();else port().choose(key);closePanels();renderStudio()}
+function directRows(){
+ if(engine!==3&&!port())return
+ const host=$('#direct'),rows=engine===3?[['场景',scenes().map(([i,n])=>[n,scene===i,()=>changePreset(i)])]]:port().strips()
+ const scroll=all('#direct .buttons').map(x=>x.scrollLeft)
+ host.replaceChildren()
+ rows.forEach(([title,choices,multi],i)=>{
+ const row=create(host,'div');row.className='direct-row';row.dataset.type=title
+ row.onpointermove=e=>{const b=row.getBoundingClientRect();row.style.setProperty('--x',e.clientX-b.x+'px');row.style.setProperty('--y',e.clientY-b.y+'px')}
+ create(row,'span',title)
+ const buttons=create(row,'div');buttons.className='buttons'
+ choices.forEach(([name,on,select],j)=>{
+ const btn=create(buttons,'button',name,()=>{
+ closePanels()
+ if(!on||multi)select()
+ if(engine!==3){group=i===0?'运动':title==='频段'?'声音':'特效';if(title==='频段')bandPick[2]=j;renderStudio()}
+ const b=host.children[i]?.querySelectorAll('button')[j]
+ if(b){const c=b.parentElement,r=b.getBoundingClientRect(),box=c.getBoundingClientRect(),end=b.nextElementSibling?.matches('.micro')?b.nextElementSibling.getBoundingClientRect().right:r.right;if(end>box.right)c.scrollLeft+=end-box.right;else if(r.left<box.left)c.scrollLeft+=r.left-box.left}
+ })
+ btn.setAttribute('aria-pressed',String(on))
+ if(on&&((title==='滤镜'&&j>0)||title==='光效')){
+ const wrap=create(buttons,'div');wrap.className='micro'
+ const r=create(wrap,'input'),v=create(wrap,'small')
+ r.type='range';r.setAttribute('aria-label',name+' '+tr('强度','Strength'))
+ function set(n){r.value=n;v.textContent=n+'%';r.style.setProperty('--v',n+'%')}
+ set(port().strength(i,j))
+ r.oninput=()=>{set(port().strength(i,j,+r.value));for(let f of tracks)f()}
+ r.onchange=()=>{if(editing)renderEditor()}
+ }
+ })
+ buttons.scrollLeft=scroll[i]||0;if(!scroll[i])requestAnimationFrame(revealActive)
+ })
+}
+function renderStudio(){
+ if(engine!==3&&!port())return
+ port()?.locale(lang);body.classList.toggle('fluid',engine===1)
+ const presets=scenes();selection=engine===3?scene:port().current()
+ $('#model').textContent=titles[engine]
+ $('#presetName').textContent=presets.find(([k])=>k===selection)?.[1]||selection
+ $('#cards').replaceChildren()
+ presets.forEach(([k,n],i)=>{
+ const b=create($('#cards'),'button','',()=>changePreset(k));b.classList.toggle('on',k===selection)
+ if(i<[5,10,5,0][engine]){const pic=create(b,'img');pic.alt='';pic.src='thumbs/'+engine+'-'+i+'.jpg'}else create(b,'small',titles[engine])
+ create(b,'span',n)
+ })
+ $('#panelTabs').replaceChildren()
+ groups.forEach(name=>create($('#panelTabs'),'button',name,()=>{group=name;drawer.scrollTop=0;renderStudio()}).classList.toggle('on',name===group))
+ openEditor(editing);tracks=[];if(editing)renderEditor();directRows();fitOutput()
+}
+
+
+function revealActive(){
+ for(const row of all('#direct .buttons')){
+ const item=row.querySelector('.micro')||row.querySelector('[aria-pressed=true]')
+ if(!item)continue
+ const box=row.getBoundingClientRect(),r=item.getBoundingClientRect()
+ if(r.right>box.right)row.scrollLeft+=r.right-box.right+4
+ else if(r.left<box.left)row.scrollLeft+=r.left-box.left-4
+ }
+}
+addEventListener('resize',()=>requestAnimationFrame(revealActive))

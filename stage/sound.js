@@ -1,0 +1,209 @@
+let started=false,choice='',physical,sourceNode,bus,level,gate,split,selectedNodes=[],fileNode,midiAccess,midiPort,midiGain,playlist=[],songIndex=0,lang='zh',floor=0,gateOpen=true,lastHit=0,beatTimes=[],clockTicks=[],clockBpm=0
+const tr=(zh,en)=>lang==='zh'?zh:en
+const names14=()=>[tr('麦克风','Mic'),tr('线路','Line'),'MIDI',tr('音乐文件','Files')]
+const trackList=$('#playlist'),channels=$('#channel')
+function remember14(key,v){try{localStorage.setItem('resona14:'+key,v)}catch{}}
+function recall14(key){try{return localStorage.getItem('resona14:'+key)}catch{return null}}
+function audioGraph(){
+ if(!context){
+ context=new AudioContext({latencyHint:'interactive'})
+ dest=context.createMediaStreamDestination();analyser=context.createAnalyser()
+ analyser.fftSize=2048;analyser.smoothingTimeConstant=.36;bins=new Uint8Array(analyser.frequencyBinCount)
+ edges=[30,80,200,500,1500,3500,7000,14000].map(h=>Math.min(bins.length,Math.round(h*2048/context.sampleRate)))
+ bus=context.createGain();bus.connect(dest);bus.connect(analyser)
+ fileNode=context.createMediaElementSource(player);fileNode.connect(context.destination);fileNode.connect(bus)
+ media=context.createGain();level=context.createAnalyser();level.fftSize=1024
+ gate=context.createGain();media.connect(level);media.connect(gate);gate.connect(bus)
+ midiGain=context.createGain();midiGain.gain.value=.45;midiGain.connect(bus)
+ }
+ return context.resume()
+}
+function setLabels(){
+ $('#source').textContent=kind==='file'?playlist[songIndex]?.name||'':kind==='mic'?names14()[0]:kind==='line'?names14()[1]:kind==='share'?tr('系统音频','System'):midiPort?'MIDI':kind==='demo'?tr('无声预演','Preview'):tr('输入已停止','Stopped')
+ $('#audioBtn').textContent=tr('音源','Source');$('#audioBtn').title=$('#source').textContent
+ $('#audioBtn').classList.toggle('on',!!feed);player.hidden=kind!=='file'
+ $('#stop').hidden=!feed;$('#enter').hidden=!feed;$('#back').hidden=!started
+
+}
+function finishInput(){
+ resetBeat()
+ if(kind==='stop'||kind==='demo')kind=midiPort?'midi':'stop'
+ const next=kind==='stop'?null:dest.stream
+ const changed=feed!==next;feed=next
+ if(!feed)port()?.release()
+ if(feed&&started&&(changed||kind!=='midi'))attach()
+ setLabels()
+}
+function detachDevice(){
+ let old=physical;physical=null
+ old?.getTracks().forEach(t=>t.stop());sourceNode?.disconnect();sourceNode=null
+ for(let n of selectedNodes)n.disconnect()
+ selectedNodes=[];floor=0;gateOpen=true
+ if(gate)gate.gain.value=1
+ $('#meter div').style.width='0%'
+}
+function clearPlayer(){
+ player.pause()
+ if(objectURL){player.removeAttribute('src');player.load();URL.revokeObjectURL(objectURL);objectURL=null}
+}
+function offMidi(){
+ if(midiPort)midiPort.onmidimessage=null
+ midiPort=null;clockTicks=[];clockBpm=0;$('#midiOff').hidden=true
+ if(kind==='midi')kind='stop'
+}
+function stop(release=true){
+ serial++;detachDevice();clearPlayer();offMidi();feed=null;kind='stop';beatTimes=[];lastHit=0
+ if(release)port()?.release()
+ setLabels();setInfo(tr('输入已停止','Input stopped'))
+}
+function dismiss(){
+ if(!started)return
+ panel.hidden=true;document.body.classList.remove('entering');startPainting()
+}
+function showEntrance(){
+ panel.hidden=false;document.body.classList.add('entering');pro.hidden=$('#library').hidden=true
+ setLabels()
+}
+async function begin(){
+ const first=!started;started=true;dismiss()
+ if(first)await switchTo(0)
+
+ setLabels()
+}
+function failAudio(e){
+ const messages={NotAllowedError:tr('未获授权，请检查网站权限或重新选择共享窗口。','Permission denied. Check browser access.'),NotFoundError:tr('未找到可用设备，请检查连接。','No input found.'),NotReadableError:tr('设备忙，请检查其他程序。','Input is busy.'),OverconstrainedError:tr('设备已更换，请刷新设备列表。','Refresh the device list.')}
+ setInfo(messages[e.name]||e.message)
+}
+async function list(){
+ if(!navigator.mediaDevices?.enumerateDevices)return
+ const items=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId&&x.deviceId!=='default')
+ let old=devices.value||recall14(choice+'Device')
+ devices.replaceChildren(new Option(tr('系统默认','System default'),''))
+ items.forEach((x,i)=>devices.add(new Option(x.label||tr('输入 ','Input ')+(i+1),x.deviceId)))
+ if(items.some(x=>x.deviceId===old))devices.value=old
+}
+function route(){
+ if(!sourceNode)return
+ sourceNode.disconnect();selectedNodes.forEach(n=>n.disconnect());selectedNodes=[]
+ if(channels.value==='mix')sourceNode.connect(media)
+ else{
+ let n=+channels.value
+ split=context.createChannelSplitter(Math.max(2,n+1));sourceNode.connect(split);split.connect(media,n,0);selectedNodes=[split]
+ }
+ remember14(choice+'Channel',channels.value)
+}
+function gainChange(){
+ const n=+$('#gain').value;$('#gain').nextElementSibling.textContent=n+' dB'
+ if(media)media.gain.setTargetAtTime(10**(n/20),context.currentTime,.015)
+}
+async function acquire(type){
+ const seq=++serial
+ try{
+ const ready=audioGraph()
+ const pending=type==='share'?navigator.mediaDevices.getDisplayMedia({audio:true,video:true}):navigator.mediaDevices.getUserMedia({audio:{...(devices.value?{deviceId:{exact:devices.value}}:{}),channelCount:{ideal:type==='line'?10:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+ const s=await pending
+ if(seq!==serial){s.getTracks().forEach(t=>t.stop());return}
+ if(!s.getAudioTracks().length){s.getTracks().forEach(t=>t.stop());throw Error(tr('共享时请勾选音频。','Select Share audio.'))}
+ s.getVideoTracks().forEach(t=>t.stop());await ready
+ if(seq!==serial){s.getTracks().forEach(t=>t.stop());return}
+ const node=context.createMediaStreamSource(s)
+ detachDevice();clearPlayer();physical=s;sourceNode=node;kind=type
+ const track=s.getAudioTracks()[0],params=track.getSettings()
+ const count=Math.min(32,params.channelCount||1)
+ channels.replaceChildren(new Option(tr('自动 / 立体声','Auto / stereo'),'mix'))
+ for(let k=0;k<count;k++)channels.add(new Option('CH '+(k+1),String(k)))
+ if(type!=='share'){
+ remember14(type+'Device',devices.value);await list().catch(()=>{})
+ if(seq!==serial)return
+ const ch=recall14(type+'Channel');if(ch&&+ch<count)channels.value=ch
+ }
+ route();gainChange();finishInput()
+ track.onended=()=>{if(physical===s){detachDevice();kind='stop';finishInput();say(tr('输入设备已断开','Input disconnected'))}}
+ setInfo((track.label||type)+' · '+count+' CH · '+tr('无回放','No monitoring'))
+ if(type==='share')begin()
+ }catch(e){failAudio(e)}
+}
+let signal=new Float32Array(1024)
+function rms(){
+ if(!physical)return 0
+ level.getFloatTimeDomainData(signal);let v=0;for(const x of signal)v+=x*x
+ return Math.sqrt(v/signal.length)
+}
+async function calibrate(){
+ if(!physical){setInfo(tr('请先启用输入','Enable input first'));return}
+ const seq=serial;let samples=[]
+ setInfo(tr('请保持安静 2 秒…','Keep quiet for 2 seconds…'))
+ for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,50));if(serial!==seq)return;samples.push(rms())}
+ floor=Math.min(.15,samples.sort((a,b)=>a-b)[32]*2.2)
+ setInfo(tr('噪声门 ','Gate ')+Math.round(20*Math.log10(Math.max(.00003,floor)))+' dBFS')
+}
+async function playAt(i){
+ if(!playlist.length)return
+ const seq=++serial
+ try{
+ await audioGraph();if(seq!==serial)return
+ detachDevice();clearPlayer();songIndex=(i+playlist.length)%playlist.length;trackList.selectedIndex=songIndex
+ player.src=objectURL=URL.createObjectURL(playlist[songIndex]);kind='file';finishInput()
+ await player.play();if(seq!==serial)return
+ setInfo(playlist[songIndex].name);await begin()
+ }catch(e){if(seq===serial)failAudio(e)}
+}
+function midiMessage(e){
+ const [s,n,v]=e.data,t=e.timeStamp||performance.now()
+ if(s===248){if(t-clockTicks.at(-1)>300){clockTicks=[];clockBpm=0}clockTicks.push(t);if(clockTicks.length>49)clockTicks.shift();if(clockTicks.length>24&&t>clockTicks.at(-25))clockBpm=Math.round(60000/(t-clockTicks.at(-25)));return}
+ if((s&240)!==144||!v||($('#midich').value!=='all'&&+$('#midich').value!==(s&15)))return
+ // Short control pulses in an analysis-only bus. Never connected to the speakers.
+ const tone=context.createOscillator(),env=context.createGain(),now=context.currentTime
+ tone.frequency.value=440*2**((n-69)/12);env.gain.setValueAtTime(v/127,now);env.gain.exponentialRampToValueAtTime(.0001,now+.34)
+ tone.connect(env);env.connect(midiGain);tone.start(now);tone.stop(now+.35)
+}
+function midiList(){
+ const sel=$('#midis'),old=sel.value||recall14('midi')
+ sel.replaceChildren();for(const p of midiAccess.inputs.values())sel.add(new Option(p.name,p.id))
+ if(midiAccess.inputs.has(old))sel.value=old
+ $('#midiOn').disabled=!sel.value
+ if(midiPort&&!midiAccess.inputs.has(midiPort.id)){offMidi();finishInput()}
+ if(!sel.value)setInfo(tr('尚未检测到 MIDI 输入。','No MIDI inputs found.'))
+}
+async function askMidi(){
+ try{if(!navigator.requestMIDIAccess)throw Error(tr('当前浏览器不支持 Web MIDI。','Web MIDI unavailable.'))
+ midiAccess=await navigator.requestMIDIAccess();midiAccess.onstatechange=midiList;midiList()
+ }catch(e){$('#midiOn').disabled=true;setInfo(e.name==='NotAllowedError'?tr('MIDI 权限未获允许，请检查浏览器的网站权限。','MIDI permission denied. Check site permissions.'):e.message)}
+}
+async function bindMidi(){
+ try{
+ await audioGraph()
+ const p=midiAccess?.inputs.get($('#midis').value);if(!p)return
+ await p.open();offMidi();midiPort=p;remember14('midi',p.id);p.onmidimessage=midiMessage
+ $('#midiOff').hidden=false;finishInput();setInfo(p.name+' · '+tr('音符 / 力度 / 时钟','Notes / velocity / clock'))
+ }catch(e){failAudio(e)}
+}
+function chooseInput(type,request=true){
+ choice=type;remember14('last',choice)
+ all('.sources button').forEach(b=>b.classList.toggle('picked',b.dataset.type===type))
+ $('#options').hidden=false
+ $('#route').hidden=!['mic','line'].includes(type);$('#midiRoute').hidden=type!=='midi';$('#fileRoute').hidden=type!=='file'
+ setInfo('')
+ if(!$('#route').hidden){devices.value='';list().catch(failAudio);setInfo(type==='mic'?tr('启用后可测量房间底噪。','Enable input to measure room noise.'):tr('授权后可选择设备和通道。','Choose a device and channel after permission.'))}
+ if(type==='midi'&&request)askMidi()
+ if(type==='file'&&request&&!playlist.length)$('#file').click()
+}
+function configure(){
+ player.addEventListener('seeking',resetBeat)
+ player.addEventListener('pause',resetBeat)
+ $('#midiOn').disabled=true
+ $('#refresh').onclick=()=>list().catch(failAudio);$('#calibrate').onclick=calibrate
+ $('#gain').oninput=gainChange;channels.onchange=route;$('#connect').onclick=()=>acquire(choice)
+ $('#midich').add(new Option(tr('全部','All'),'all'));for(let i=0;i<16;i++)$('#midich').add(new Option('CH '+(i+1),i))
+ $('#midiOn').onclick=bindMidi;$('#midiOff').onclick=()=>{offMidi();finishInput()};$('#midiOff').hidden=true
+ $('#file').onchange=e=>{let files=[...e.target.files];if(!files.length)return;playlist=files;trackList.replaceChildren(...files.map((f,i)=>new Option(f.name,i)));e.target.value='';playAt(0)}
+ $('#other').onclick=()=>$('#file').click();$('#prev').onclick=()=>playAt(songIndex-1);$('#next').onclick=()=>playAt(songIndex+1)
+ $('#loop').onclick=()=>$('#loop').classList.toggle('on',player.loop=!player.loop);trackList.onchange=()=>playAt(trackList.selectedIndex)
+ player.onended=()=>{if(songIndex+1<playlist.length)playAt(songIndex+1)}
+ $('#audioBtn').onclick=()=>{showEntrance();if(['file','midi','mic','line'].includes(kind))chooseInput(kind,false)}
+ $('#stop').onclick=()=>stop();$('#back').onclick=dismiss;$('#enter').onclick=begin
+
+ $('#demo').onclick=()=>{stop();kind='demo';started=true;dismiss();if(engine===3)renderStudio();else switchTo(3);setLabels()}
+ $('#share').onclick=()=>acquire('share')
+ if(!navigator.mediaDevices?.getDisplayMedia){$('#share').disabled=true;$('#share').title=tr('浏览器不支持','Unsupported browser')}
+}

@@ -1,0 +1,77 @@
+body.projecting main{transition:none!important}
+body.projecting main>iframe,body.projecting main>#art{right:auto;bottom:auto;max-width:none;max-height:none}
+body.projecting #curtain{display:none!important}
+body.projecting.mutedStage #blackout{background:#b33654;color:white}
+body.projecting.mutedStage #blackout:before{content:"●  "}
+body.console{background:linear-gradient(110deg,#e0f3f2,#edf1fb 44%,#f4effc 80%,#fbedee)}
+body.console header{border-bottom:1px solid white}
+body.console #inspectorBtn{display:none}
+body.console #inspector{display:block!important;inset:var(--h) 0 0 0;width:auto;max-width:none;height:auto;max-height:none;margin:0;padding:10px 14px 30px;border:0;box-shadow:none;border-radius:0;backdrop-filter:none;background:none;overflow:hidden}
+body.console #inspector>:not(#desk){display:none!important}
+#desk{height:100%;display:flex;flex-direction:column;gap:10px}
+#rack{flex:none;padding:7px 10px;border-radius:18px;background:#ffffffa3;border:1px solid white}
+#rack #direct{position:static;display:grid;grid-template-columns:1fr 1fr;max-width:none;max-height:155px;overflow:auto;pointer-events:auto;align-items:center;gap:3px 8px}
+#rack #direct .direct-row{width:100%;min-width:0;padding:1px 5px;gap:6px}
+#rack .direct-row:after{display:none}
+#rack .direct-row>span{color:#63738e;text-shadow:none;border-color:#bfcede;font-size:12px}
+#rack #direct .buttons{flex:1}
+#rack #direct .buttons button{font-size:13px;padding:4px 10px;text-shadow:none;color:#263b55;min-height:30px;white-space:nowrap}
+#rack #direct .buttons button:hover{background:color-mix(in srgb,var(--tone) 54%,white)}
+#rack .micro small{color:#273e56;text-shadow:none}
+#rack #direct .micro input{width:65px;max-width:none;background:linear-gradient(to right,#6371b5 var(--v),#bfc8df var(--v)) center/100% 2px no-repeat}
+#columns{display:grid;gap:12px;flex:1;min-height:0;grid-template-columns:1fr 1.1fr}
+#columns[data-count="3"]{grid-template-columns:1fr 1.17fr 1fr}
+#columns[data-count="4"]{grid-template-columns:1fr 1.18fr .93fr 1fr}
+#columns[data-count="5"]{grid-template-columns:1fr 1.2fr 1fr 1fr .9fr}
+.stack{display:flex;flex-direction:column;min-width:0;min-height:0;gap:10px;overflow:hidden}
+.scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#a5b9cd70 transparent;border-radius:18px}
+.settingsCard,.monitorFrame{border-radius:18px;border:1px solid #fff;background:#ffffffad;padding:0 17px 16px;--tone:#44a793}
+.settingsCard+.settingsCard{margin-top:10px}
+.settingsCard[data-kind="1"]{--tone:#737cda}
+.settingsCard[data-kind="2"]{--tone:#c48454}
+.settingsCard[data-kind="3"]{--tone:#bd73a6}
+.settingsCard[data-kind="4"]{--tone:#6083ac}
+.cardHead,.monitorHead{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:500;padding:15px 0 12px}
+.cardHead{position:sticky;top:0;z-index:3;background:#f8fafd;border-bottom:1px solid #dfe6ef;margin-bottom:13px}
+.cardHead:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--tone)}
+.cardHead small,.monitorHead small{margin-left:auto;font-size:11px;letter-spacing:1.4px;font-weight:400}
+.monitorFrame{padding:0 10px 10px}
+.monitorHead{padding:11px 4px;font-size:12px;letter-spacing:1px}
+#viewport{aspect-ratio:16/9;max-height:27vh;background:#09172b;border-radius:11px}
+body.console.editing:not(.clean) main,body.console main{position:fixed;inset:auto;z-index:5;overflow:hidden;border-radius:10px;pointer-events:none}
+body.console #monitorZoom{position:fixed;z-index:6;border:none;background:none;cursor:zoom-in;padding:0}
+body.console.zoomed main{z-index:15!important;border-radius:0}
+body.console.zoomed #monitorZoom{z-index:16;cursor:zoom-out}
+body.console #notice{z-index:17;pointer-events:none}
+body.console #stats{bottom:3px;background:#ffffff60}
+body.console #stats>div{color:#4c6277!important;text-shadow:none}
+body.console #inspector .deskKnobs{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#columns .deskExtra:empty{display:none}
+#columns .deskExtra{margin-top:12px}
+#columns .deskKnobs label{font-size:13px}
+#columns .deskKnobs select{max-width:58%;padding:5px 8px}
+#columns .deskExtra select{max-width:65%}
+#columns .deskExtra button{white-space:normal}
+#columns .deskExtra .eRow{flex-wrap:wrap}
+#columns .deskExtra label{flex-wrap:wrap}
+#columns .deskExtra [data-key=lanes] label{display:block}
+#columns .deskExtra .eRow:has(select){display:flex}
+#columns .settingsCard input[type=range]{background:linear-gradient(90deg,var(--tone) var(--v,0%),#d9e0ee var(--v,0%));margin:10px 0 7px}
+#columns #spectrum{margin:0 0 12px}
+#columns #spectrum .bandBoard{position:static}
+#columns #spectrum .bandBoard{position:static}
+@media(min-height:680px){#columns #spectrum{position:sticky;top:49px;z-index:2;background:#f8faff;padding:4px 0;border-bottom:1px solid #dfe6ef}}
+#columns .bandDetail{margin-bottom:12px}
+#columns .bandHeader{display:none}
+@media(max-height:850px){#columns #spectrum .bandLine button{padding-block:1px}#columns #pitchStrip{padding:4px 10px;margin:4px 0}}
+#columns #pitchStrip i{min-width:30px}
+#pitchStrip{background:linear-gradient(115deg,#e3f3f4,#f0ebfc);border-radius:14px;padding:10px 12px;margin:10px 0;font-size:12px}
+#pitchStrip>div{display:flex;align-items:center;gap:10px;min-height:22px}
+#pitchStrip b{font-size:18px;font-weight:500;color:#436187;margin-left:auto}
+#pitchStrip i{flex:1;height:5px;border-radius:5px;background:linear-gradient(90deg,#6a8cd4 var(--e,0%),#d4deee var(--e,0%))}
+#pitchStrip small{font-size:11px;font-variant-numeric:tabular-nums}
+@media(max-width:1500px){body.projecting .brand{font-size:0;gap:0}body.projecting header{gap:7px}body.projecting header .tools button{padding-inline:9px}}
+@media(max-width:1300px){body.projecting #inputMark span,body.projecting .brand{display:none}body.projecting #inputMark i{width:46px}body.projecting header .tools{gap:3px}body.projecting header .tools button{padding-inline:6px}#rack #direct .buttons button{font-size:12px;padding-inline:6px}.settingsCard{padding-inline:11px}#columns{gap:8px}}
+@media(min-width:781px) and (max-width:1110px){body.projecting #inputMark{display:none}body.projecting header{font-size:12px;padding:0 8px}body.projecting header nav button{padding-inline:7px}body.projecting header .tools button{padding-inline:5px}}
+@media(max-height:660px){#rack #direct{max-height:74px}#viewport{max-height:20vh}}
+

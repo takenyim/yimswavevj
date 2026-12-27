@@ -1,0 +1,171 @@
+body{--deck:12px;--side:326px;background:#e7edf7;--sheet:min(45dvh,440px);font-family:'Segoe UI','PingFang SC','Microsoft YaHei Light','Microsoft YaHei',sans-serif}
+header,#inspector,#library{color-scheme:light;color:#23354e;background:linear-gradient(115deg,#e2f8f6ee,#f6f9ffff 42%,#f1efffef 70%,#fff1f6ee);border-color:white}
+header{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:0 22px}
+.brand{font-size:14px;font-weight:550}.brand svg{stroke:#366667;stroke-width:1.6}
+header button,header nav,#inspector button,#inspector select,#library button{background:#ffffff96;color:#273952;border:1px solid #ffffffef;border-radius:22px;font-weight:400}
+header button:hover,#inspector button:hover,#library button:hover{background:white;border-color:#c4cae4}
+header nav{position:static;transform:none;width:auto;gap:1px}header nav button{border:0;background:none;padding:6px 16px}
+header .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+header button.on,#inspector button.on,#inspector button[aria-pressed=true],#library button.on{background:#c7eae8;color:#17304b}
+#bpmMark,#inputMark{display:flex;align-items:center;gap:9px;white-space:nowrap;letter-spacing:1px;font-size:12px;font-variant-numeric:tabular-nums}
+#bpmMark{position:absolute;left:50%;transform:translateX(-50%)}
+#bpmMark b{font-size:30px;font-weight:300}#bpmMark i{display:block;color:#25b4a1;box-shadow:0 0 0 4px #25b4a11d}
+#inputMark{margin-right:8px}#inputMark b{font-weight:400;min-width:36px}
+#inputMark i{display:block;width:90px;height:16px;background:linear-gradient(90deg,transparent var(--level,0%),#dcdfea 0),linear-gradient(90deg,#31b9a3,#8a86ec,#f99776);mask:repeating-linear-gradient(90deg,black 0 3px,transparent 3px 5px)}
+body #stats,body.editing #stats,body:not(.native) #stats{position:fixed;top:auto;left:50%;bottom:10px;right:auto;transform:translateX(-50%);display:flex;flex-flow:row nowrap;gap:8px;background:#12172d55;padding:5px 14px;border-radius:20px;max-width:none;white-space:nowrap}
+body #stats>div{background:none;backdrop-filter:none;padding:0;color:#fff!important;font-size:11px;font-weight:400}
+main,body.native main{bottom:0;overflow:hidden;background:black}
+body.editing:not(.clean) main{left:var(--side)}
+body.clean #inspector,#mix,#pro,body.clean #direct{display:none!important}
+body:not(.clean) main #direct:not(:empty){display:flex}
+#direct .direct-row{--tone:#aaf2de;--base:#10332fda;isolation:isolate;position:relative;background:transparent;backdrop-filter:none;border:none;box-shadow:none;border-radius:23px;padding:4px 7px 4px 14px}
+#direct [data-type=滤镜]{--tone:#d6c6ff;--base:#28203ddd}
+#direct [data-type=光效]{--tone:#ffcea3;--base:#442b1bda}
+#direct :is([data-type=形变],[data-type=频段]){--tone:#ffb5d7;--base:#431d33da}
+.direct-row:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;opacity:0;background:radial-gradient(95px 52px at var(--x,50%) var(--y,50%),#ffffff2b,transparent),var(--base);transition:opacity .24s}
+.direct-row:is(:hover,:focus-within,:active):after{opacity:1;transition-duration:.16s}
+#direct .buttons{display:flex;flex-flow:row nowrap;overflow-x:auto;min-width:0;flex:0 1 auto}
+#direct .buttons button{flex:none;border:0;background:none;padding:5px 10px;border-radius:22px;color:#fff;text-shadow:0 1px 4px #000,0 0 7px #000b;font-size:14px}
+#direct .buttons button[aria-pressed=true]{background:var(--tone);color:#21304a;text-shadow:none}
+#direct .buttons button:before{display:none}
+.direct-row>span,.micro small{text-shadow:0 1px 4px #000,0 0 8px #000}
+.micro{display:flex;align-items:center;gap:7px;padding:0 7px;flex:none}
+.micro small{font:12px 'Segoe UI';min-width:30px;color:white}
+#direct .micro input{display:block;width:88px;height:30px;appearance:none;margin:0;background:linear-gradient(to right,var(--tone) var(--v),#ffffff77 var(--v)) center/100% 2px no-repeat;box-shadow:none;border:0;cursor:pointer;touch-action:pan-y}
+.micro input::-webkit-slider-thumb{appearance:none;width:9px;height:9px;background:white;box-shadow:0 1px 4px #17243f80;border-radius:50%}
+.micro input::-moz-range-thumb{width:9px;height:9px;border:0;background:white;border-radius:50%}
+#inspector{top:calc(var(--h) + 10px);left:10px;width:calc(var(--side) - 20px);bottom:10px;padding:16px;overflow:auto;max-height:none;scrollbar-width:thin;box-shadow:0 3px 12px #18244e15}
+#model,#inspector small,#inspector label,#inspector summary,#library small,#library span{color:#485575}
+#inspector h2{font-size:19px;font-weight:400}#inspector .settingHead,:is(#extra,.deskExtra) .eRow{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.settingHead{margin-top:12px}.settingHead label{display:flex;align-items:center;font-size:13px;gap:5px}
+#inspector .settingHead button{min-width:0;padding:5px 12px;font-size:13px}
+#inspector #advanced{appearance:none;display:block;margin:0;padding:0;cursor:pointer;width:34px;height:20px;border:none;border-radius:20px;background:radial-gradient(circle at 10px,white 7px,transparent 8px),#bdc5da}
+#inspector #advanced:checked{background:radial-gradient(circle at 24px,white 7px,transparent 8px),#588eac}
+#panelTabs{margin:14px -6px;background:#dae0efaa;border:none;border-radius:20px;flex-wrap:nowrap}
+#panelTabs button{background:transparent;padding:7px 0;border:none;font-size:12px}
+#panelTabs button.on{background:white;box-shadow:0 1px 4px #22305914}
+#inspector :is(#knobs,.deskKnobs) strong,#inspector output{color:#116768}
+#inspector input[type=range]{background:linear-gradient(90deg,#429f9d var(--v,0%),#b9c9dd var(--v,0%));height:4px;width:100%;margin:12px 0 8px}
+#inspector :is(button,select,input){max-width:100%;min-width:0}
+#inspector input:is([type=text],[type=number]){background:white;color:#263a54;border:1px solid #d4dae8;border-radius:9px;padding:6px}
+:is(#extra,.deskExtra){font-size:13px;display:block;overflow-wrap:anywhere;border-top:1px solid #c6cede;margin-top:18px;padding-top:10px}
+:is(#extra,.deskExtra) :is(label,div,p,small){margin:7px 0;white-space:normal}
+:is(#extra,.deskExtra) :is(button,select){padding:6px 9px;margin:3px 2px;font-size:13px;white-space:normal}
+:is(#extra,.deskExtra) input[type=checkbox]{width:auto}:is(#extra,.deskExtra) hr{border:none;border-top:1px solid #c6cede}
+:is(#extra,.deskExtra) [data-key=lanes]>div{border-top:1px solid #c6cede;padding:9px 0}
+#library{z-index:6;bottom:32px}
+@media(max-width:1200px){.brand{font-size:0;gap:0}.brand svg{width:28px}header{gap:6px;padding:0 10px}header nav button,header .tools button,header #inspectorBtn{padding:7px 10px}#inputMark i{width:52px}#inputMark{gap:4px;margin-right:2px}header .tools{gap:4px}}
+@media(max-width:960px){header .brand,#inputMark span{display:none}header nav button,header .tools button,header #inspectorBtn{padding:7px}#bpmMark b{font-size:21px}#bpmMark{font-size:10px;gap:5px}#inputMark i{width:35px}header{font-size:13px}}
+@media(max-width:780px){
+ body{--h:94px}header{height:var(--h);align-items:flex-start;padding:7px 9px}
+ header nav{position:absolute;top:47px;left:50%;transform:translateX(-50%);width:calc(100% - 18px);padding:2px}
+ header nav button{flex:1;padding:5px}
+ #bpmMark{left:70px;top:8px;transform:none}#bpmMark i{display:none}
+ #inputMark{position:absolute;left:50%;transform:translateX(-50%);top:16px}
+ header .tools button{font-size:12px;padding:7px 6px}
+ #direct .buttons button{font-size:12px;padding:5px 8px}
+ #direct .direct-row{padding:1px 4px 1px 8px;width:auto}
+ #direct .micro input{width:64px}
+}
+@media(max-width:760px) and (min-height:531px),(max-width:570px){
+ body.editing:not(.clean) main{left:0;bottom:var(--sheet)}
+ #inspector{inset:auto 6px 5px;width:calc(100% - 12px);height:calc(var(--sheet) - 10px);padding:12px}
+ body.editing #stats{bottom:calc(var(--sheet) + 4px)}
+ :is(#knobs,.deskKnobs){grid-template-columns:1fr 1fr;gap:10px 14px}
+ :is(#knobs,.deskKnobs) .param{min-width:0}:is(#knobs,.deskKnobs) select{max-width:60%}
+}
+@media(max-width:520px){
+ header{--h:128px}body{--h:128px}
+ header nav{top:84px}
+ header .tools{position:absolute;top:46px;left:10px;right:10px;justify-content:space-between}
+ header .tools button{flex:1;padding:5px}
+ #bpmMark{left:50%;transform:translateX(-50%)}
+ #inputMark{top:-30px;right:0;left:auto;transform:none}
+ #inputMark i{width:50px}
+ body #stats>div{font-size:10px}
+}
+@media(max-height:530px) and (min-width:781px){body{--h:46px}header{padding:0 8px}#inspector{padding:12px}body #stats{bottom:4px}}
+@media(prefers-reduced-motion:reduce){.direct-row:after,main{transition:none!important}}
+
+:is(#extra,.deskExtra) label:has(input[type=range]){display:block}
+:is(#extra,.deskExtra) label:has(input[type=range]) output{float:right}
+:is(#extra,.deskExtra) :is(.block,[data-key=meter]){border-bottom:1px solid #c7cede;padding:4px 0}
+:is(#extra,.deskExtra) [role=button]{cursor:pointer;background:#ffffff80;padding:5px 10px;border-radius:14px}
+:is(#extra,.deskExtra) [data-key=meter]{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+:is(#extra,.deskExtra) [data-key=meter] [role=button]{font-size:12px;white-space:normal;margin:0}
+:is(#extra,.deskExtra) button:not(.on):hover,#inspector button:focus-visible{border-color:#518796}
+#inspector #panelTabs{position:sticky;top:-1px;z-index:1;background:#dde6f4}
+:is(#extra,.deskExtra) [data-key=lanes] label{clear:both}
+:is(#extra,.deskExtra) .eRow output{margin-left:auto}
+:is(#extra,.deskExtra) input[type=range]{display:block}
+@media(max-width:1150px){html[lang=en] .brand{display:none}html[lang=en] #inputMark span{display:none}html[lang=en] header button{padding-inline:7px}}
+@media(max-width:960px){html[lang=en] header{font-size:12px}html[lang=en] header button{padding-inline:5px}}
+@media(max-width:620px) and (min-width:521px){#inputMark{left:36%}}
+@media(max-width:400px){html[lang=en] header button{font-size:11px}}
+
+body.fluid main{transition:none}
+#inspector .settingHead #bankBtn{min-width:0}
+:is(#extra,.deskExtra) .eRow:has(output){display:flex}
+@media(min-width:781px) and (max-width:1370px){html[lang=en] #inputMark span{display:none}html[lang=en] header .tools button{padding-inline:9px}html[lang=en] #inputMark i{width:62px}}
+@media(min-width:781px) and (max-width:1024px){html[lang=en] #inputMark i{width:34px}html[lang=en] header .tools button{padding-inline:5px}html[lang=en] #inputMark{gap:3px}}
+@media(max-width:760px) and (min-height:531px),(max-width:570px){body.editing #stats{bottom:calc(var(--sheet) + 9px)}}
+@media(max-width:520px){html[lang=en] #panelTabs button{font-size:11px}}
+@media(pointer:coarse){.micro input::-webkit-slider-thumb{width:11px;height:11px}}
+.direct-row:focus-within:not(:hover,:active,:has(:focus-visible)):after{opacity:0}
+
+@media(min-width:761px){body{--side:clamp(392px,34vw,480px)}#inspector{padding:18px}}
+@media(min-width:571px) and (max-width:760px) and (max-height:530px){body{--side:358px}}
+#spectrum{margin:0 0 18px;font-variant-numeric:tabular-nums}
+.bandHeader{display:flex;justify-content:space-between;align-items:center;margin:0 2px 7px;font-size:13px}
+.bandHeader span{font-size:11px;color:#52657b}
+.bandBoard{padding:4px;border-radius:16px;background:#ffffff88;border:1px solid #fff}
+.bandLine{display:flex;align-items:center;gap:6px;padding-right:6px;border-radius:10px}
+.bandLine.picked{background:#dce8fb}
+.bandLine:hover{background:#e0edf8}
+#spectrum .bandLine button{flex:1;display:grid;align-items:center;grid-template-columns:12px 80px 1fr 35px;gap:6px;text-align:left;padding:4px;font-size:12px;border:0;background:transparent;line-height:1.2}
+#spectrum .bandLine b{font-weight:500}
+#spectrum .bandLine small{display:block;font-size:10px;letter-spacing:0;margin-top:1px}
+.bandLine button span:last-child{text-align:right;font-size:11px}
+.bandTrack{height:8px;background:#dce3ee;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px #30426508}
+.bandTrack i{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#16b8af,#8065ed);transform-origin:left;transition:transform 65ms linear}
+.bandLine.muted button{opacity:.53}
+#spectrum .bandLine select{width:25%;padding:4px 3px;font-size:11px;border-radius:8px;background:#eef2fb;text-overflow:ellipsis}
+#spectrum .bandLine input[type=color],.bandChip{width:16px;height:16px;padding:0;flex:none;display:block;border-radius:5px;overflow:hidden;border:1px solid #22334c20;cursor:pointer}
+#spectrum .bandLine input::-webkit-color-swatch-wrapper{padding:0}
+#spectrum .bandLine input::-webkit-color-swatch{border:none}
+.bandChip{cursor:default}
+.bandDetail{font-size:13px;padding:14px 6px;border-bottom:1px solid #ccd5e4}
+.bandDetail label:has(input[type=range]){display:block}
+.bandDetail .eRow,.bandDetail .tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bandDetail button,.bandDetail select{font-size:12px;margin:4px 2px;padding:6px 9px}
+.bandDetail output{float:right}
+.bandDetail input[type=number]{width:42%}
+.bandDetail input[type=checkbox]{width:auto;height:auto}
+.bandDetail>strong{display:block;margin:0 0 10px}
+.bandDetail [data-key=hint]{font-size:11px;margin:6px 0}
+@media(min-height:740px) and (min-width:761px){#spectrum:has(.bandDetail) .bandBoard{position:sticky;top:36px;background:#f7faff;z-index:1}}
+@media(max-width:760px) and (min-height:531px),(max-width:570px){
+ body.monitoring{--sheet:min(66dvh,510px)}
+ body.monitoring #inspector{padding:10px}
+ body.monitoring #panelTabs{margin:7px 0}
+ body.monitoring .settingHead{margin-top:4px}
+ #spectrum .bandLine button{grid-template-columns:10px 68px 1fr 31px;gap:3px;padding:3px;font-size:11px}
+ .bandLine{gap:4px;padding-right:4px}
+}
+@media(max-height:720px) and (min-height:531px){body.monitoring{--sheet:min(75dvh,462px)}}
+@media(prefers-reduced-motion:reduce){.bandTrack i{transition:none}}
+.bandValue{color:#13645f;font-variant-numeric:tabular-nums}
+#inspector .bandDetail input[type=range]{margin:10px 0 14px}
+@media(max-height:600px){
+ body.monitoring #inspector{padding:7px 10px}
+ body.monitoring #inspector>.row{display:none}
+ body.monitoring #panelTabs{margin:4px 0}
+ body.monitoring .settingHead{margin:0}
+ body.monitoring .bandHeader{display:none}
+ #spectrum .bandLine button{padding:1px 3px;line-height:1.05;grid-template-columns:10px 70px 1fr 30px;gap:3px}
+ #spectrum .bandLine select{padding:2px}
+}
+@media(max-height:530px) and (min-width:571px){
+ body.monitoring #inspector{top:calc(var(--h) + 3px);bottom:3px}
+ body.monitoring .bandLine{height:27px}
+}

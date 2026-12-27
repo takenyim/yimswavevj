@@ -46,7 +46,14 @@ section label{margin:13px 0;grid-template-columns:60px 1fr 55px}section h3{margi
 @media(max-width:860px){#modes button{padding:7px 6px}#modes{gap:3px}}
 @media(max-width:360px){#modes button{padding:7px 4px;font-size:10px}}
 </style>
-<canvas id="view"></canvas>
+<script>if(window.parent!==window)document.documentElement.classList.add('hosted')</script>
+<style>
+.hosted:not(.expanded) body{--inset:0px!important;--sheet:0px!important}
+.hosted:not(.expanded) body>header,.hosted:not(.expanded) body>footer,.hosted:not(.expanded) body>aside,.hosted:not(.expanded) body>.ui,.hosted:not(.expanded) body>#panel,.hosted:not(.expanded) #voiceTray,.hosted:not(.expanded) #perf,.hosted:not(.expanded) #hintBox{display:none!important}
+.hosted #overlay{display:none!important;transition:none!important}
+.hosted.pick #overlay:not(.hidden){display:flex!important}
+.hosted.expanded :is(aside.glass,aside.panel,section#panel){backdrop-filter:blur(24px);border-radius:18px}
+</style><canvas id="view"></canvas>
 <header><strong>LATTICE</strong><small>05.1.1</small><div id="modes"><button id="ORBIT">ORBIT</button><button id="OP">OP 挤压</button><button id="SILK" title="3 丝绸">SILK</button><button id="VINYL" title="4 黏性刻纹">VINYL</button><div id="autoWrap"><button id="auto" aria-pressed="false" title="A 自动切换 · 1 / 2 / 3 / 4 临时接管 8 秒 · 再按 A 关闭">AUTO</button><span id="autoStage"></span></div></div><span class="space"></span><small id="state">● IDLE</small><span id="tempo">— BPM</span><span id="inputMeter" title="增益前 RMS 电平 · −60 至 0 dBFS 对应 0 至 100%"><span>输入</span><i><b id="inputBar"></b></i><span id="inputPct">0%</span></span><span id="perf" title="每秒刷新，P 键可在演出时显示帧率"><span id="engine" style="color:#999;font-size:10px;margin-right:6px"></span><span id="fps">— FPS</span><span id="interval"> · — ms</span></span><button id="params">调节</button><button id="present" title="F 进入演出，单击画面显示控制">全屏演出 ↗</button></header>
 <footer><button id="play" aria-label="播放或暂停">▶</button><span id="name">内置节奏</span><span id="clock">0:00</span><input id="seek" aria-label="播放位置" type="range" min="0" max="1000" value="0"><button id="demo">内置节奏</button><button id="file">导入音乐</button><input type="file" accept="audio/*" id="pick" hidden><button id="mic">麦克风</button></footer>
 <section id="panel" hidden>
@@ -230,7 +237,7 @@ function restoreValues(dest,data,defs){
 }
 for(const [k,,,,v] of defaults) opts[k]=v
 try{
- const state=JSON.parse(localStorage.getItem(storageKey)||localStorage.getItem('lattice.v03.settings')||'{}')
+ const state=JSON.parse(localStorage.getItem('resona01:' + storageKey)||localStorage.getItem('resona01:' + 'lattice.v03.settings')||'{}')
  restoreValues(opts,state.opts,defaults)
  opts.ratePct=rateSteps.reduce((a,b)=>Math.abs(a-opts.ratePct)<=Math.abs(b-opts.ratePct)?a:b)
  if(Object.hasOwn(maps,state.mode))mode=state.mode
@@ -240,7 +247,7 @@ try{
  })
 }catch{}
 function save(){
- try{localStorage.setItem(storageKey,JSON.stringify({mode,sound,opts}));$('saved').textContent='已保存到本机'}
+ try{localStorage.setItem('resona01:' + storageKey,JSON.stringify({mode,sound,opts}));$('saved').textContent='已保存到本机'}
  catch{$('saved').textContent='浏览器未允许保存，仅本次有效'}
 }
 function tune(){
@@ -452,7 +459,7 @@ let canvas=$('view');const {sin,cos,exp,PI,min,max,round,ceil,hypot}=Math,tau=PI
 const edgesCache=new Float32Array(256)
 let scale,reach,angle=0,phase=0,spin=0,energy=0,drift=0,prev=0,lastUI=0,kick=0,bands=Array(7).fill(0)
 function resize(){
- let r=min(devicePixelRatio||1,2,3840/innerWidth)
+ let r=min(devicePixelRatio||1,2,3840/innerWidth)*Number(window.stageScale||1)
  canvas.width=round(innerWidth*r);canvas.height=round(innerHeight*r)
  scale=min(canvas.width,canvas.height)/540;reach=hypot(canvas.width,canvas.height)/scale/2
 }
@@ -1131,7 +1138,7 @@ function drawRecord(){
  }
  if(!gl)g.fill()
 }
-function frame(ms){
+function frame(ms){window.noteDraw?.();
  measureFrames(ms)
  const seconds=max(0,(ms-prev)/1000),dt=min(.06,seconds),t=ms/1000;prev=ms
  const running=test>=0||!!stream||!audio.paused

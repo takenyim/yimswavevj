@@ -628,7 +628,14 @@
 </style>
 </head>
 <body>
-    <canvas></canvas>
+    <script>if(window.parent!==window)document.documentElement.classList.add('hosted')</script>
+<style>
+.hosted:not(.expanded) body{--inset:0px!important;--sheet:0px!important}
+.hosted:not(.expanded) body>header,.hosted:not(.expanded) body>footer,.hosted:not(.expanded) body>aside,.hosted:not(.expanded) body>.ui,.hosted:not(.expanded) body>#panel,.hosted:not(.expanded) #voiceTray,.hosted:not(.expanded) #perf,.hosted:not(.expanded) #hintBox{display:none!important}
+.hosted #overlay{display:none!important;transition:none!important}
+.hosted.pick #overlay:not(.hidden){display:flex!important}
+.hosted.expanded :is(aside.glass,aside.panel,section#panel){backdrop-filter:blur(24px);border-radius:18px}
+</style><canvas></canvas>
     <div class="filter-overlay" id="filter-overlay" data-filter="NONE"></div>
     <canvas id="lane-canvas"></canvas>
 
@@ -659,7 +666,7 @@
             <button data-filter="VIGNETTE" data-i18n="Vignette">Vignette</button>
             <button data-filter="POP" data-i18n="Pop">Pop</button>
         <button data-filter="ASCII" data-i18n="ASCII">ASCII</button>
-        <button data-filter="MATRIX" data-i18n="Matrix">Matrix</button>
+        <button data-filter="RIPPLE">水纹</button><button data-filter="MATRIX" data-i18n="Matrix">Matrix</button>
             <span class="filter-str" id="filter-str" hidden>
                 <input type="range" min="0" max="100" step="1" data-config="FILTER_STRENGTH" data-i18n-title="Filter strength" title="Filter strength">
             </span>
@@ -668,7 +675,7 @@
             <span class="post-fx-label" data-i18n="Post FX">Post FX</span>
             <button type="button" data-post="NONE" class="active" data-i18n="Off">Off</button>
             <button type="button" data-post="PRISM" data-i18n="Prism">Prism</button>
-            <button type="button" data-post="RIPPLE" data-i18n="Ripple Glass">Ripple Glass</button>
+            
             <span class="filter-str" id="post-str" hidden>
                 <input type="range" min="0" max="100" step="1" data-config="POST_STRENGTH" data-i18n-title="Post FX strength" title="Post FX strength">
             </span>
@@ -959,7 +966,7 @@ let config = Object.assign({}, DEFAULTS);
 let currentMode = 'BANDS';
 let currentFilter = 'NONE';
 let currentPost = 'NONE';
-let currentLang = 'en';
+let currentLang = 'zh';
 
 const STORAGE_KEY = 'yimswavevj-v1';
 const LEGACY_STORAGE_KEY = 'swirl-core-v1';   // pre-rename settings, read once as fallback
@@ -1672,7 +1679,7 @@ const rippleProgram          = new Program(baseVertexShader, rippleShader);
 let dye, velocity, divergence, curl, pressure;
 let vocalDye;                      // voice-only dye layer, composited on top
 let bgLayer;                       // advected copy of the imported background image
-let postScene;                     // final RGBA frame before the selected WebGL Post FX
+let ripplePass,postScene;                     // final RGBA frame before the selected WebGL Post FX
 let bgPristine = null;             // untouched upload, restore source (texture)
 let bgSourceCanvas = null;         // CPU copy, used for band-color extraction
 let bgImgAspect = 1;
@@ -1752,6 +1759,7 @@ function initFramebuffers () {
     curl = createFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
     pressure = createDoubleFBO(simRes.width, simRes.height, r.internalFormat, r.format, texType, gl.NEAREST);
     bgLayer = createDoubleFBO(dyeRes.width, dyeRes.height, rgba.internalFormat, rgba.format, texType, filtering);
+    if(ripplePass){gl.deleteTexture(ripplePass.texture);gl.deleteFramebuffer(ripplePass.fbo);ripplePass=null}
     postScene = createFBO(gl.drawingBufferWidth, gl.drawingBufferHeight,
                           gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
     if (hasBgImage) redrawBackground();
@@ -2000,25 +2008,31 @@ function bpmExposure () {
     return e * (1 + beatGlow * BPM_PULSE_GLOW) * arc;
 }
 
-function postActive () {
-    return (currentPost === 'PRISM' || currentPost === 'RIPPLE') &&
-        config.POST_STRENGTH > 0.01 && !!postScene;
+function wet(){return currentFilter==='RIPPLE' && config.FILTER_STRENGTH>0}
+function prismOn(){return currentPost==='PRISM' && config.POST_STRENGTH>0}
+function postActive(){return (wet()||prismOn()) && !!postScene}
+function composite(){
+ if(wet()&&prismOn()){
+  if(!ripplePass)ripplePass=createFBO(gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR)
+  renderRippleGlass(ripplePass);renderPrism(ripplePass)
+ }else if(wet())renderRippleGlass(null)
+ else renderPrism(postScene)
 }
-function renderPrism () {
+function renderPrism (source) {
     prismProgram.bind();
-    gl.uniform1i(prismProgram.uniforms.uTexture, postScene.attach(0));
+    gl.uniform1i(prismProgram.uniforms.uTexture, source.attach(0));
     gl.uniform1f(prismProgram.uniforms.uStrength, Math.min(1, Math.max(0, config.POST_STRENGTH / 100)));
     gl.uniform1f(prismProgram.uniforms.uRotation, PRISM_INITIAL_ROTATION + simTime * PRISM_ROTATION_SPEED);
     gl.uniform1f(prismProgram.uniforms.uAspect, gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight));
     blit(null);
 }
-function renderRippleGlass () {
+function renderRippleGlass (target) {
     rippleProgram.bind();
     gl.uniform1i(rippleProgram.uniforms.uTexture, postScene.attach(0));
-    gl.uniform1f(rippleProgram.uniforms.uStrength, Math.min(1, Math.max(0, config.POST_STRENGTH / 100)));
+    gl.uniform1f(rippleProgram.uniforms.uStrength, Math.min(1, Math.max(0, config.FILTER_STRENGTH / 100)));
     gl.uniform1f(rippleProgram.uniforms.uTime, simTime);
     gl.uniform1f(rippleProgram.uniforms.uAspect, gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight));
-    blit(null);
+    blit(target);
 }
 
 function render () {
@@ -2039,8 +2053,7 @@ function render () {
     gl.uniform1f(displayProgram.uniforms.uContrast, config.CONTRAST);
     if (postActive()) {
         blit(postScene);
-        if (currentPost === 'PRISM') renderPrism();
-        else renderRippleGlass();
+        composite();
     } else {
         blit(null);
     }
@@ -2164,7 +2177,7 @@ function renderAscii () {
     const dpr = Math.min(window.devicePixelRatio, 2);
     gl.uniform1f(asciiProgram.uniforms.uCell, Math.max(5, Math.round((22 - 15 * fs) * dpr)));
     gl.uniform1f(asciiProgram.uniforms.uCount, ASCII_GLYPHS.length);
-    blit(null);
+    if(postActive()){blit(postScene);composite()}else blit(null);
 }
 
 /* ================================================================
@@ -4674,7 +4687,7 @@ function pointerColor () {
 }
 
 window.addEventListener('pointerdown', e => {
-    if (e.target !== canvas) return;
+    if (e.target !== canvas || document.documentElement.classList.contains('hosted')) return;
     pointers.set(e.pointerId, {
         x: e.clientX / window.innerWidth,
         y: 1.0 - e.clientY / window.innerHeight,
@@ -4735,7 +4748,7 @@ function frame () {
     dt = Math.min(dt, 1 / 30);
     simTime += dt;
 
-    fpsFrames++;
+    fpsFrames++;window.noteDraw?.();
     const fpsElapsed = now - fpsWindowStart;
     if (fpsElapsed > 2000) {
         fpsWindowStart = now;
@@ -5247,6 +5260,7 @@ document.querySelectorAll('#filters button').forEach(btn => {
         document.querySelectorAll('#filters button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentFilter = btn.dataset.filter;
+        if(currentFilter!=='NONE' && config.FILTER_STRENGTH===0){config.FILTER_STRENGTH=55;refreshPanel();applyFilterStrength()}
         document.getElementById('filter-overlay').dataset.filter = currentFilter;
         updateFilterStrVisibility();
         saveSettings();
@@ -5492,7 +5506,7 @@ function currentState () {
 
 function saveSettings () {
     if (IS_OUT) return;                 // output window never persists or rebroadcasts
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentState())); } catch (e) {}
+    try { localStorage.setItem('resona01:' + STORAGE_KEY, JSON.stringify(currentState())); } catch (e) {}
     linkBroadcastState();
 }
 
@@ -5535,7 +5549,8 @@ function applyState (s) {
     const legacyPrism = s.filter === 'PRISM';
     currentPost = (s.post === 'PRISM' || s.post === 'RIPPLE' || s.post === 'NONE') ? s.post : (legacyPrism ? 'PRISM' : 'NONE');
     updatePostFxUI();
-    const cssFilter = legacyPrism ? 'NONE' : s.filter;
+    if(currentPost==='RIPPLE'){currentPost='NONE';config.FILTER_STRENGTH=config.POST_STRENGTH}
+    const cssFilter = s.post==='RIPPLE'?'RIPPLE':legacyPrism ? 'NONE' : s.filter;
     if (cssFilter && document.querySelector(`#filters button[data-filter="${cssFilter}"]`)) {
         currentFilter = cssFilter;
         document.getElementById('filter-overlay').dataset.filter = cssFilter;
@@ -5577,7 +5592,7 @@ function applyState (s) {
 
 function loadSettings () {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+        const raw = localStorage.getItem('resona01:' + STORAGE_KEY) || localStorage.getItem('resona01:' + LEGACY_STORAGE_KEY);
         if (!raw) return;
         applyState(JSON.parse(raw));
     } catch (e) {}
@@ -5589,12 +5604,12 @@ function loadSettings () {
    ================================================================ */
 function loadPresets () {
     try {
-        const list = JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]');
+        const list = JSON.parse(localStorage.getItem('resona01:' + PRESETS_KEY) || '[]');
         return Array.isArray(list) ? list : [];
     } catch (e) { return []; }
 }
 function storePresets (list) {
-    try { localStorage.setItem(PRESETS_KEY, JSON.stringify(list)); } catch (e) {}
+    try { localStorage.setItem('resona01:' + PRESETS_KEY, JSON.stringify(list)); } catch (e) {}
 }
 
 function recallPreset (p) {
@@ -5741,7 +5756,7 @@ function bindPresets () {
    that data — no audio source of its own, no UI.
    ================================================================ */
 const IS_OUT = new URLSearchParams(location.search).has('out');
-const link = 'BroadcastChannel' in window ? new BroadcastChannel('yimswavevj-link-v1') : null;
+const link = 'BroadcastChannel' in window ? new BroadcastChannel('resona-liquid-link-v1') : null;
 let lastBgDataURL = null;       // control: kept so late-opening outputs can catch up
 let lastAudioSent = 0;
 let blackoutOn = false;

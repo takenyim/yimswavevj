@@ -1,0 +1,2270 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ortho-180.png"><meta name="theme-color" content="#080808"><title>ORTHO 08.12.2 · 现场光栅</title>
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--white:#fdfcfc;--gray:#aaa8a8;--ink:#201d1d;--rule:1px solid #0f000024;--l:max(28px,env(safe-area-inset-left));--r:max(28px,env(safe-area-inset-right));--t:max(24px,env(safe-area-inset-top));--b:max(24px,env(safe-area-inset-bottom))}
+body{margin:0;position:fixed;inset:0;overflow:hidden;background:black;color:var(--white);font:14px/1.5 ui-monospace,'Cascadia Mono',SFMono-Regular,Menlo,Consolas,monospace}
+canvas,#black{position:fixed;inset:0;width:100%;height:100%}#gl,#black,#labels{pointer-events:none}#black{background:#000;opacity:0;transition:opacity .4s}#labels{position:fixed;top:19%;height:50%;left:var(--l);font-size:12px}#labels b{position:absolute;white-space:nowrap}#labels b+b{top:100%}
+button,select,.file{font:inherit;border:none;background:none;color:inherit;cursor:pointer;padding:0;white-space:nowrap;touch-action:manipulation}
+button:disabled{opacity:.42}button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid #558ac8}
+[hidden],body.clean header,body.clean footer,body.clean #labels{display:none!important}body.clean{cursor:none}
+header,footer{position:fixed;left:var(--l);right:var(--r);z-index:2;text-shadow:0 1px 4px #000;color:var(--gray);pointer-events:none}header>* ,footer>*{pointer-events:auto}
+header{top:var(--t);height:66px}header strong{color:var(--white);letter-spacing:.04em}em{font-style:normal}
+#fold{position:absolute;left:0;top:29px;font-size:12px;color:var(--white)}#fold:before,#clean:before{content:'[+] '}.readings{position:absolute;left:50%;transform:translateX(-50%);top:0;text-align:center;font-weight:bold;letter-spacing:.05em;color:#eee;pointer-events:none}.readings small{display:block;color:var(--gray);font-size:12px}
+.strip{position:absolute;right:0;top:-6px;display:flex;max-width:44%;overflow:auto;scrollbar-width:none}.strip+.strip{top:28px;font-size:12px}.strip button{padding:6px 11px;border-bottom:2px solid transparent;text-shadow:inherit}.strip button.active{color:#fff;border-color:#9a9898}header button:hover,footer button:hover,.file:hover{color:#fff}
+footer{bottom:var(--b);display:flex;flex-wrap:wrap;align-items:center;gap:6px 17px;font-size:12px}
+.tools{width:100%;display:flex;gap:18px;align-items:center}#summary{margin-right:auto;font-size:12px}#play,#standby{color:#fff}#standby.warn{color:#ff977f}#mic:before{content:'[ ] '}#mic.hot:before{content:'[●] ';color:#30d158}#track{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:23vw}#seek{flex:1;min-width:40px}#time{white-space:nowrap}
+aside.glass{position:fixed;z-index:5;top:0;bottom:0;left:0;width:332px;color:var(--ink);background:rgba(255,255,255,.76);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border-right:var(--rule);overflow-y:auto;overscroll-behavior:contain;padding:0 22px max(32px,env(safe-area-inset-bottom));scrollbar-width:thin;animation:slide .25s ease-out}
+@keyframes slide{from{transform:translateX(-100%)}}
+nav,.row,#lamps,.meter{display:flex;align-items:center;gap:7px}.space{flex:1}nav{position:sticky;top:0;background:#dddcdcfa;z-index:3;padding:max(12px,env(safe-area-inset-top)) 15px 8px;margin:0 -22px 18px;border-bottom:var(--rule);gap:0}
+nav button{flex:1;padding:7px 0;font-size:13px;color:#595555;border-bottom:2px solid transparent}nav button.active{color:#100000;border-color:currentColor;font-weight:bold}#dismiss{font-size:21px}
+aside button:not(nav button),aside select,dialog button{border:1px solid #201d1d47;border-radius:4px;padding:7px 10px;background:#ffffff26;font-size:13px}aside button:hover,aside button[aria-pressed=true]{background:#201d1d!important;color:white}aside select{min-width:0;flex:1;max-width:100%;text-overflow:ellipsis}option{background:#eee;color:var(--ink)}
+#device,#jump{display:block;width:100%;margin:10px 0}#mode{flex:1.3}#hint,#state,#levels,#guide,#matchState,aside small{display:block;color:#424245;font-size:12px;overflow-wrap:anywhere;margin:10px 0}#input .row{flex-wrap:wrap}#guide.active{color:#035b31;font-weight:bold}#lr div{display:flex;gap:8px;align-items:center;font-size:12px}meter{flex:1;min-width:0}
+hr{border:0;border-top:var(--rule);margin:19px 0}label:not(.file){display:block;margin:14px 0}output{float:right;margin-left:auto;font-size:13px}input[type=range]{appearance:none;display:block;width:100%;height:19px;margin:3px 0;background:linear-gradient(#646262,#646262) center/100% 1px no-repeat;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#201d1d}
+footer input[type=range]::-webkit-slider-thumb{background:#fff}footer input[type=range]{background-image:linear-gradient(to right,#fff var(--fill),#666 var(--fill))}
+#performance>label{display:flex;align-items:center;gap:10px}#performance select{max-width:67%}#performance .row{flex-wrap:wrap}#perf{white-space:pre-line;font-size:12px}#lamps,#switches{justify-content:space-between;font-size:12px;margin:14px 0}#switches{display:flex;gap:4px}#switches button{flex:1;padding:7px 2px}#lamps i{display:inline-block;width:7px;height:7px;background:#151313;margin-right:4px}.meter{font-size:12px}.meter span{width:46px}.bar{background:#0002;height:3px;flex:1}.bar i{display:block;background:#171515;height:100%;transform-origin:left}
+dialog{max-width:min(90vw,390px);background:#eee;color:var(--ink);border:0;padding:22px}dialog::backdrop{background:#0008}
+@media(max-width:1050px){.readings{left:34%}.strip{max-width:54%}.strip button{padding-inline:7px}}
+@media(max-width:760px),(pointer:coarse){:root{--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--t:max(10px,env(safe-area-inset-top));--b:max(9px,env(safe-area-inset-bottom))}
+button,.file,select{min-height:40px}.file{display:flex;align-items:center}aside.glass{width:min(365px,100%);padding-left:max(22px,env(safe-area-inset-left))}aside select{font-size:16px}aside input[type=range]{height:29px}input[type=range]::-webkit-slider-thumb{width:17px;height:17px}footer,.tools{gap:0 10px}#summary{display:none}#pair{margin-right:auto}#track{max-width:19vw}#fold{top:15px}.strip+.strip{top:30px}#seek{height:32px}}
+@media(max-width:670px){header{height:120px}header strong{font-size:12px}.readings{left:50%;font-size:12px}.readings small{font-size:10px}#fold{top:-8px;left:auto;right:0}.strip,.strip+.strip{left:0;right:0;max-width:none;top:32px;font-size:12px;justify-content:space-between}.strip+.strip{top:70px}.strip button{padding:4px 5px;flex:0 0 auto}footer,.tools{gap:0 8px;font-size:11px}#track{display:none}#play{width:27px}#mic{min-width:56px}#labels{top:25%}}
+@media(max-width:400px){aside.glass{width:100%}}
+@media(prefers-reduced-motion:reduce){aside.glass{animation:none}}
+@media(min-width:761px){body:not(.fold) footer{left:max(350px,calc(var(--l) + 334px))}body:not(.fold) #summary{display:none}body:not(.fold) #pair{margin-right:auto}body:not(.fold) #track{max-width:14vw}}@media(min-width:761px) and (max-width:1050px){body:not(.fold) #track{display:none}body:not(.fold) footer,body:not(.fold) .tools{gap:6px 10px}body:not(.fold) .readings{left:calc(332px + 3vw)}body:not(.fold) .strip{max-width:calc(100% - 421px)}}
+#bias{margin:12px 0 5px;line-height:1.5;display:block}#whichBand{margin-top:12px;width:100%}.meter span{width:49px}#envelopes label{margin:8px 0}#resetAllBands,#resetBand{flex:1}#fxStrip{top:59px}#fxStrip button{font-size:12px}#fxStrip #fxMenu{color:white}#fxPage .selectLine{display:flex;align-items:center;gap:10px}#fxPage .row button{flex:1}#fxPage .bar{flex:.7}#compare{touch-action:none;user-select:none;-webkit-user-select:none}#lanes .bar i{transform:scaleX(0)}#lanes .row button{min-width:78px}#fxPage small{line-height:1.55}nav button{font-size:12px}#dismiss{flex:0 0 23px}
+@media(max-width:670px){#fxStrip{top:107px}#fxStrip button{font-size:12px}#fxStrip button.active{border-color:#dedede}}
+@media(min-width:671px) and (max-height:495px){#fxStrip{top:28px;left:0;right:auto;max-width:43%}#fold{top:-8px;left:105px}.readings{top:-4px}#fxStrip button{padding:2px 5px}}
+@media(max-width:670px) and (max-height:465px){#fxStrip{top:84px}.strip+.strip{top:52px}#styles{top:21px}.strip button{min-height:32px}}
+
+#fxStrip button{white-space:nowrap;flex:none}@media(max-width:960px){#fxStrip button{padding-inline:4px}}
+@media(max-width:400px){#fxStrip button{padding-inline:2px;letter-spacing:-.3px}}
+:is(#optStrip,#waveStrip){top:92px;font-size:12px}:is(#optStrip,#waveStrip) button{white-space:nowrap;flex:none;padding-inline:7px}
+@media(max-width:670px){:is(#optStrip,#waveStrip){top:148px}:is(#optStrip,#waveStrip) button{padding-inline:3px}}
+@media(min-width:671px) and (max-height:495px){:is(#optStrip,#waveStrip){top:68px}}
+@media(max-width:670px) and (max-height:465px){:is(#optStrip,#waveStrip){top:118px}}
+
+#optStrip{top:126px}
+@media(max-width:670px){#optStrip{top:189px}}
+@media(min-width:671px) and (max-height:495px){#optStrip{top:108px}}
+@media(max-width:670px) and (max-height:465px){#optStrip{top:152px}}
+
+body{--dock:332px;--travel:.32s cubic-bezier(.22,.72,.26,1);--inset:var(--dock);--sheet:0px}
+body.fold,body.clean{--inset:0px;--sheet:0px}
+body>aside.glass{animation:none;width:var(--dock);transition:transform var(--travel),visibility 0s}
+body:is(.fold,.clean)>aside.glass{transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--travel),visibility 0s .32s}
+body>canvas{left:auto;right:0;bottom:auto;top:0;width:calc(100% - var(--inset));height:calc(100% - var(--sheet));transition:width var(--travel),height var(--travel)}
+body>#labels{left:calc(var(--inset) + var(--l));transition:left var(--travel)}
+@media(max-width:760px),(pointer:coarse){body{--dock:365px}}
+@media(max-width:670px){
+ body{--dock:100%;--inset:0px;--sheet:58vh;--sheet:58dvh}
+ body>aside.glass{top:auto;height:58vh;height:58dvh}
+ body:is(.fold,.clean)>aside.glass{transform:translateY(100%)}
+ body:not(.fold) header,body:not(.fold) footer{visibility:hidden}
+ body:not(.fold) #labels{top:6%;height:21%}
+}
+@media(prefers-reduced-motion:reduce){body>canvas,body>aside.glass,body:is(.fold,.clean)>aside.glass,body>#labels{transition:none}}
+#ink{grid-column:1/-1;padding:10px 0 14px;border-bottom:var(--rule)}#ink>.inks{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+#ink button{padding:5px 2px;font-size:12px;min-width:0;border-radius:9px}
+#ink i{display:block;height:10px;margin:1px 4px 6px;border-radius:6px}
+#ink label{display:block;margin-top:10px}
+#ink input[data-key=hue]{background:linear-gradient(90deg,#ff364f,#ffdf33,#0e5,#0de,#244aff,#f3e,#ff364f)!important}
+#ink input:disabled{opacity:.32}
+body.paperMode :is(header,footer){color:#e3e4e7}
+body.paperMode :is(header .strip,footer,header strong,header .readings,header #note){background:#0a0b0dc9;box-shadow:0 0 0 4px #0a0b0dc9;border-radius:5px}
+body.paperMode header .strip{box-shadow:none}
+body.paperMode header .strip button.active{border-color:#aaf3db}
+#film{grid-column:1/-1;border-bottom:var(--rule);padding:12px 0}#film select{width:60%}#filmSettings label{display:block;margin-top:10px}
+header #fold{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ width:max-content;min-height:32px;padding:5px 11px;color:#fff;
+ background:rgba(16,18,23,.85);border:1px solid #ffffff47;
+ box-shadow:0 1px 4px #0002;border-radius:9px;font-size:13px;font-weight:600;
+ text-shadow:none;letter-spacing:.04em;white-space:nowrap
+}
+header #fold:before{content:'☰';font-size:14px}
+header #fold:hover,header #fold:focus-visible{color:#c1ffeb;background:#15181c;border-color:#a9f3dc}
+header #shortcuts{position:absolute;right:0;top:-6px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:45%;pointer-events:none}
+header #shortcuts>.strip{position:static;max-width:100%;width:max-content;min-width:0;flex:none;pointer-events:auto;scrollbar-width:none}
+header #shortcuts>.strip button{flex:none;min-height:30px;white-space:nowrap}
+body.paperMode header #shortcuts>.strip{background:#11151bd9;color:#eee;box-shadow:none}
+@media(pointer:coarse),(max-width:760px){
+ header #fold{min-height:40px;top:20px}
+ header #shortcuts>.strip button{min-height:38px}
+}
+@media(min-width:671px) and (max-width:1050px){
+ body:not(.fold) header #shortcuts{max-width:calc(100% - var(--dock) - 98px)}
+ body:not(.fold) header .readings{left:calc(var(--dock) + 40px)}
+}
+@media(min-width:671px) and (max-height:495px){
+ body.fold header .readings{left:44%} header #fold{top:-6px;left:172px;right:auto}
+ header #shortcuts>.strip button{min-height:30px}
+}
+@media(min-width:671px) and (max-width:790px) and (max-height:495px){header strong em{display:none}header #fold{left:75px}}
+@media(max-width:365px){header strong em{display:none}}
+@media(max-width:670px){
+ header #fold{top:-6px;right:0;left:auto;min-height:38px}
+ header #shortcuts{top:39px;max-width:100%;width:100%;gap:2px}
+ header #shortcuts>.strip{width:100%;justify-content:space-between}
+ header #shortcuts>.strip button{min-height:35px}
+}
+@media(max-width:670px) and (max-height:465px){
+ header #shortcuts{top:36px}
+ header #shortcuts>.strip button{min-height:28px}
+}
+</style>
+<script>if(window.parent!==window)document.documentElement.classList.add('hosted')</script>
+<style>
+.hosted:not(.expanded) body{--inset:0px!important;--sheet:0px!important}
+.hosted:not(.expanded) body>header,.hosted:not(.expanded) body>footer,.hosted:not(.expanded) body>aside,.hosted:not(.expanded) body>.ui,.hosted:not(.expanded) body>#panel,.hosted:not(.expanded) #voiceTray,.hosted:not(.expanded) #perf,.hosted:not(.expanded) #hintBox{display:none!important}
+.hosted #overlay{display:none!important;transition:none!important}
+.hosted.pick #overlay:not(.hidden){display:flex!important}
+.hosted.expanded :is(aside.glass,aside.panel,section#panel){backdrop-filter:blur(24px);border-radius:18px}
+</style><canvas></canvas><canvas id="gl" hidden></canvas><div id="labels" hidden><b>上 · 文件</b><b id="labelB">B</b></div><div id="black"></div><dialog id="pairBox"><b>手机遥控电脑</b><p>跨设备遥控需要本机服务。在电脑上运行 V08.3 的 Start.cmd，点击遥控生成二维码，再用手机扫码。当前页面可独立播放和拾音。</p><button id="close">完成</button></dialog><header><div class="readings" id="readings"><small id="masterLevel">0%</small></div><div id="shortcuts"><div class="strip" id="styles"></div><div id="fxStrip" class="strip"><button id="spring" style="color:#a6ffe0" aria-pressed="true">展开 · 柔顺</button><button id="fxMenu">特效</button></div><div id="waveStrip" class="strip"></div><div id="optStrip" class="strip"></div></div><strong>ORTHO <em>08.12.2</em></strong><small id="note">正在分析音频…</small><div class="space"></div><label class="file">导入音乐<input hidden type="file" accept="audio/*"></label><span id="summary"></span><button id="mic">麦克风</button><button id="standby">实时</button><button id="pair">遥控</button><button id="fold">调音台</button><button id="full">全屏</button></header>
+<aside class="glass"><div class="row"><select aria-label="预设" id="bank"></select><button id="save">保存</button><button id="reset">重置</button></div>
+<nav><button class="active">输入</button><button>运动</button><button>声音</button><button>画面</button><button>性能</button><button id="fxTab">特效</button><button id="dismiss" aria-label="收起调音台">⌄</button></nav><small id="bias"></small><small id="hint"></small><section id="fxPage" hidden>
+<div class="row"><b>特效总量</b><output id="mixNum"></output></div>
+<input id="mix" type="range" min="0" max="100" aria-label="特效总量">
+<div class="row"><button id="compare">按住看原图</button><button id="fxReset">恢复此风格</button></div>
+<small>总量只控制局部特效。按住对照可同时隐藏特效和艺术滤镜。点名称开关特效，点右侧参数展开调节。</small>
+<div class="row"><button id="linkFX">特效联动</button></div><small>自适应模式下，断层增强颗粒，时间切片压低颗粒，颗粒散开时收敛辉光和余晖。</small><div id="lanes"></div>
+<small>自适应会在多个效果同时增强时降低叠加强度。优先会突出此项，独立则只受本项参数与总量控制。</small>
+</section><section id="performance" hidden>
+<div class="row"><b>舞台输出</b><div class="space"></div><button id="safe">低负载</button></div>
+<label>绘制方式<select id="backend"><option value="auto">自动 · 优先图形加速</option><option value="cpu">处理器绘制</option></select></label>
+<label>渲染长边<select id="res"><option value="0">自动 · 上限 1680</option><option value="854">854 像素 · 480p</option><option value="960">960 像素 · 540p</option><option value="1280">1280 像素 · 720p</option><option value="1600">1600 像素 · 900p</option><option value="1920">1920 像素 · 1080p</option><option value="2560">2560 像素 · 1440p</option><option value="3840">3840 像素 · 2160p</option></select></label>
+<label>帧率上限<select id="fps"><option>24</option><option>25</option><option>30</option><option>50</option><option selected>60</option></select></label>
+<div id="perf"></div><small>保持窗口比例，横竖屏自动适配。实际帧率受设备和屏幕刷新率限制。</small><hr>
+<b>起音与同步</b>
+<div id="timing"></div>
+<small>文件提前量为正时画面先行。现场输入只能追加延时，画面落后时保持 0。模拟对照使用同一文件时钟。</small>
+<hr><div class="row"><button id="match">输入增益匹配 · 5 秒</button><button id="restore">默认</button></div><p id="matchState">启用输入后，在演奏典型强度时匹配。仅调整软件增益。</p>
+</section><div id="input">
+<div class="row"><select id="mode" aria-label="输入模式"><option value="file">文件</option><option value="mic">麦克风</option><option value="line">外接线路</option><option value="ab">房间对照</option><option value="sim">模拟对照</option></select><select id="channel" aria-label="声道"><option>左声道 · 1</option><option>右声道 · 2</option><option>左右混合</option></select></div>
+<button id="systemAudio" hidden style="width:100%;margin-top:10px">共享标签页或系统音频</button><small id="shareHelp">共享时勾选音频。只分析声音，不保存屏幕。</small><select id="device" aria-label="输入设备"><option value="">系统默认输入</option></select>
+<div class="row"><button id="connect">启用输入</button><button id="refresh">刷新</button><button id="stop">断开</button></div>
+<p id="state">麦克风关闭 · 不监听回放</p>
+<div class="row"><button id="demo">恢复演示</button><button id="remoteHelp">遥控说明</button></div><div id="lr"></div><small id="levels">等待信号</small>
+
+
+<details style="margin:12px 0"><summary style="cursor:pointer">高级设置</summary><div id="knobs"></div></details><div hidden><div class="row"><button id="begin">开始测试</button><button id="download" disabled>报告</button></div></div><p hidden id="guide">约 130 秒 · 只记录分析指标</p>
+<hr></div><div id="params"></div><section hidden id="dynamicPane"><hr><b>七段响应</b><div class="row"><select id="whichBand" aria-label="选择频段"></select></div><div id="envelopes"></div><div class="row"><button id="resetBand">还原此段</button><button id="resetAllBands">还原七段</button></div><small>频段参数随设备保留，切换运动预设时不变。原始音量继续控制展开宽度。</small><hr><b>动态与节拍</b><div id="dynamics"></div><small>节拍灵敏度调节低频与军鼓起音门槛。压缩只影响光栅展开，不改变声音。部分手机需用音量键调整播放音量。</small></section><hr>
+<div class="row"><b>声音监视</b><div class="space"></div><em id="bpm">— 拍/分</em></div><div id="meters"></div><div id="lamps"></div><hr><div id="switches"></div>
+</aside><footer><div class="tools" id="tools"></div><button id="play" aria-label="播放或暂停">▶</button><div id="track">原创节奏</div><span id="time">0:00 / 0:00</span><input type="range" id="seek" aria-label="播放位置" step=".01" value="0" max="32"><select id="jump" aria-label="跳转"><option value="">跳转段落</option><option value="0">前奏</option><option value="4">鼓组进入</option><option value="16">强拍</option></select><button id="clean">纯净</button></footer>
+<style>
+#voiceButton{color:#e6fff6;white-space:nowrap;cursor:pointer}#voiceButton.vHot{color:#9ff4cc}
+#voiceTray{position:fixed;right:var(--r);top:max(10px,env(safe-area-inset-top));bottom:max(10px,env(safe-area-inset-bottom));width:min(730px,94vw);z-index:35;display:flex;flex-direction:column;overflow:hidden;background:#101b20ee;backdrop-filter:blur(24px);border:1px solid #ffffff20;border-radius:20px;box-shadow:0 15px 70px #0009;color:#e8eeee;font:14px system-ui}
+#voiceTray>div{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #ffffff20}
+#voiceInfo{flex:1;color:#9ee6cf;font-size:12px}
+#voiceClose{font:inherit;color:white;border:1px solid #ffffff33;border-radius:12px;padding:9px 14px;background:#ffffff0a;cursor:pointer}
+#voicePanel{flex:1;width:100%;border:0;min-height:0}
+#lyricOutput{position:fixed;bottom:14%;left:5%;width:90%;text-align:center;pointer-events:none;z-index:1;font:500 clamp(18px,3.5vw,62px)/1.3 system-ui;color:white;text-shadow:0 2px 10px #000,0 0 20px #000;overflow-wrap:anywhere}
+body.clean #voiceTray{display:none}
+@media(max-width:760px){#voiceTray{right:2vw;width:96vw}#tools{gap:6px;flex-wrap:wrap}#tools>*{white-space:nowrap}}
+</style>
+<script>let cover=true;
+
+const {sin,cos,exp,sqrt,abs,min,max,PI,tanh}=Math,cl=x=>max(0,min(1,x)),smooth=x=>cl(x)**2*(3-2*cl(x)),hz=50
+// One 100 Hz signal path. No renderer, browser UI, or global settings dependencies.
+function createVJAudio(){
+ const edges=[30,80,200,500,1500,3500,7000,14000]
+ const names=['超低频','低频','低中频','中频','中高频','高频','极高频']
+ const defaults=()=>names.map((_,i)=>({attack:[10,28,12,35,18,8,6][i],release:[150,310,140,300,180,110,90][i],gain:1,sens:.5,on:true}))
+ const {min,max,sqrt,exp,round,log10,PI}=Math,cl=x=>max(0,min(1,x))
+ // Each band uses a Butterworth high-pass and low-pass pair. Keep state across blocks.
+ function sampler(sr,publish){
+  const co=new Float64Array(14*7),sums=new Float64Array(8)
+  for(let j=0;j<14;j++){
+   let hi=j%2===0,h=edges[(j+1)>>1],w=2*PI*min(h/sr,.48)
+   let c=Math.cos(w),a=Math.sin(w)/Math.SQRT2,k=1/(1+a),b=(1+(hi?c:-c))*k/2
+   co.set([b,(hi?-2:2)*b,b,2*c*k,(a-1)*k],7*j)
+  }
+  let n=0,offset=0,tick=1,dc=0,L=0,R=0,pl=0,pr=0,oldCh=-1
+  function flush(stereo){
+   if(!n)return
+   publish({f:Array.from(sums,v=>sqrt(v/n)),l:sqrt(L/n),r:sqrt(R/n),pl,pr,channels:stereo?2:1})
+   sums.fill(0);L=R=pl=pr=n=0
+  }
+  function push(l,r,ch=0,cut=0){
+   if(ch!==oldCh){
+    for(let i=5;i<co.length;i+=7)co[i]=co[i+1]=0
+    n=offset=dc=L=R=pl=pr=0;tick=1;sums.fill(0);oldCh=ch
+   }
+   let hp=1-exp(-2*PI*cut/sr)
+   for(let i=0;i<l.length;i++){
+    let x=l[i],y=r?r[i]:0
+    L+=x*x;R+=y*y;pl=max(pl,Math.abs(x));pr=max(pr,Math.abs(y))
+    let v=ch===1?y:ch===2&&r?(x+y)*.5:x
+    dc+=hp*(v-dc);if(hp)v-=dc
+    sums[0]+=v*v
+    let a=v
+    for(let j=0;j<14;j++){
+     const k=j*7,z=co[k]*a+co[k+5]
+     co[k+5]=co[k+1]*a+co[k+3]*z+co[k+6]
+     co[k+6]=co[k+2]*a+co[k+4]*z
+     if(j&1){if(edges[j>>1]<sr*.48)sums[(j>>1)+1]+=z*z;a=v}else a=z
+    }
+    n++;offset++
+    if(offset>=round(sr*tick/100)){flush(!!r);tick++}
+   }
+  }
+  return {push,flush}
+ }
+ function analyse(buf){
+  let rows=[],s=sampler(buf.sampleRate,d=>rows.push(d.f))
+  s.push(buf.getChannelData(0),buf.numberOfChannels>1?buf.getChannelData(1):null,2);s.flush(buf.numberOfChannels>1)
+  return rows
+ }
+ function reference(rows){
+  const v=Array.from({length:8},(_,k)=>Float32Array.from(rows,r=>r[k]).sort()[Math.floor(rows.length*.98)]||0)
+  return v.map((x,i)=>max(.0001,x,v[0]*(i>5?.18:.08)))
+ }
+ function tracker(cfg,refs){
+  let ref=[.18,.12,.12,.09,.09,.07,.046,.036],floor=[.07,.05,.05,.035,.035,.03,.028,.021]
+  let avg=new Float64Array(8),env=new Float64Array(7),last=new Int32Array(7).fill(-100)
+  let n=0,gate=0,history=[],phase=0,period=0,confidence=0,prev=null,before=null,lk=-90,ls=-90,center=.4,sustain=0,base=0,mel=0,silent=0
+  return (f,input)=>{
+   n++
+   const gain=10**(input.gain/20),level=20*log10(max(1e-6,f[0]*gain))
+   let target=cl((level-input.gate+3)/6);target*=target*(3-2*target)
+   gate+=(target-gate)*(1-exp(-10/max(1,target>gate?input.attack:input.release)))
+   if(gate<.001)gate=0
+   const raw=[],rise=[],bands=[],events=[]
+   for(let i=0;i<8;i++){
+    let s=f[i]*gain*gate,c=i?cfg.bands[i-1]:null
+    ref[i]=max(floor[i],ref[i]*.999,s,i>5?ref[0]*.16:0)
+    const value=cl((s/(refs?refs[i]:ref[i]))**.67*(c?(c.on?c.gain:0):1))
+    raw.push(value)
+    let r=max(0,value-avg[i]);rise.push(r)
+    avg[i]+=(value-avg[i])*.0593
+    if(!i)continue
+    let k=i-1
+    env[k]+=(value-env[k])*(1-exp(-10/max(1,value>env[k]?c.attack:c.release)))
+    if(!c.on)env[k]=0
+    bands.push(env[k])
+    let fired=r>.28-.19*c.sens&&value>.13&&n-last[k]>=10&&(!prev||value>prev.raw[i]+.035)
+    if(fired)last[k]=n
+    events.push(fired?cl(r*2.4):0)
+   }
+   let vol=raw[0],bass=max(bands[0],bands[1]),mid=bands[3],high=bands[4],air=.55*bands[5]+.45*bands[6]
+   let [dv,dk,db,dl,dm,dh,dt,da]=rise,lowRise=max(dk,db*.82),top=max(dt,da)
+   const attack=cl(1.4*dv+dm+.7*dh+.6*top),flux=cl(lowRise*1.7+dh+top+.5*dv)
+   center+=((mid*.34+high*.77+air*.95)/(bands[2]+mid+high+air+.001)-center)*.0835
+   sustain+=((mid*.65+high*.35)-sustain)*.03875;base+=(sustain-base)*.00652
+   mel+=(cl(.65*sustain+1.7*max(0,sustain-base)+.52*max(0,mid-bass)+.4*dm-.23*air)-mel)*.054
+   history.push(flux);if(history.length>1200)history.shift()
+   silent=vol<.008?silent+1:0
+   if(silent===250){history=[];period=confidence=0}
+   if(history.length>=300&&n%100===0){
+    let best=0
+    for(let j=34;j<=100;j++){
+     let a=.01,b=.01,s=0
+     for(let i=j;i<history.length;i++){let v=history[i],u=history[i-j];a+=v*v;b+=u*u;s+=u*v}
+     s/=sqrt(a*b);if(s>best){best=s;period=j}
+    }
+    confidence=cl((best-.23)*2);let score=0
+    for(let j=0;j<period;j++){let a=0;for(let i=j;i<history.length;i+=period)a+=history[i];if(a>score){phase=n-history.length+1+j;score=a}}
+   }
+   let beat=period?confidence*exp(-((n-phase-round((n-phase)/period)*period)**2)/76):0
+   const hit=cl(lowRise*2.25+.42*dl+.24*dv-.53*top-.12*avg[1])
+   const snap=cl(dt*.65+da*.4+dh*.87+dm*.68+dl*.44+dv*.43-lowRise*.43)
+   let kick=0,snare=0
+   if(prev){
+    let threshold=(50-cfg.beat)*.003
+    if(n-lk>=24&&max(prev.raw[1],prev.raw[2])>.23&&prev.hit>.46+threshold&&prev.hit>=(before?.hit||0)&&prev.hit>hit){
+     lk=n;kick=(.48+.83*prev.hit)*(.4+.6*max(bands[0],bands[1]))
+    }
+    let sc=.62*prev.snap+.16*prev.attack+.12*prev.top+.1*prev.beat
+    if(n-ls>=18&&prev.top>.5&&prev.raw[5]>.28&&prev.raw[3]>.21&&prev.snap>.44&&sc>.70+(refs?0:.065)+threshold*.7&&prev.attack>.35&&prev.snap>=(before?.snap||0)&&prev.snap>snap){
+     ls=n;snare=sc*(.45+.55*bands[2])
+    }
+   }
+   before=prev;prev={raw,hit,snap,attack,top:max(raw[6],raw[7]),beat}
+   return {bands,events,vol,bass,mid,high,air,attack,sustain,mel,center,kick,snare,beat,confidence,level,gate,bpm:confidence>.18?round((period<=44?3000:6000)/period):0}
+  }
+ }
+ function worklet(){
+  return createVJAudio.toString()+`
+  class Capture extends AudioWorkletProcessor{
+   constructor(){super();this.cfg={ch:0,cut:35};this.port.onmessage=e=>this.cfg=e.data;this.meter=createVJAudio().sampler(sampleRate,d=>this.port.postMessage(d))}
+   process(inputs,outputs){
+    for(const c of outputs[0])c.fill(0)
+    let [l,r]=inputs[0]
+    if(l)this.meter.push(l,r,this.cfg.ch,this.cfg.cut)
+    return true
+   }
+  }
+  registerProcessor("ortho",Capture)`
+ }
+ return {edges,names,defaults,sampler,analyse,reference,tracker,worklet}
+}
+
+const audioCore=createVJAudio(),tune={beat:50,compression:0,quiet:2,volume:100,bands:audioCore.defaults()};let bandDirty=false
+// Emit from live strands once. No grid attraction or audio-dependent displacement after birth.
+let previewDust=false,linkFX=true
+const sessionSeed=Math.floor(Math.random()*4294967296)
+function makeDust(seedOffset=0){
+ let state=sessionSeed+seedOffset,recent=[],sources=[],next=0,born=-99,last=0
+ const location=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+ let seed=616,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const pool=new Float32Array(48000*9),vertices=new Float32Array(48000*6)
+ // Birth color is compacted with its particle, independently for each source.
+ const color=new Float32Array(48000*4)
+ function emit(idx,t,light,c,gate,j){
+  const base=idx*4,mode=c.dye??1
+  const strength=mode===3||!chroma.mode||!chroma.sat?0:min(1,gate/max(.0001,color[base+3]))
+  let r=1-(1-color[base])*strength,g=1-(1-color[base+1])*strength,b=1-(1-color[base+2])*strength
+  if(mode===1){
+   const flash=1-smooth((t-.025)/.23)
+   const factor=(1-.54*flash)*1.1
+   r=cl(1-(1-r)*factor);g=cl(1-(1-g)*factor);b=cl(1-(1-b)*factor)
+   light*=(1.15+.36*flash)*(1-.32*smooth((t-.35)/.50))
+  }else if(mode===2&&strength>0){
+   const theta=1.13*smooth(t/.85),a=cos(theta),q=sin(theta)/sqrt(3),v=(r+g+b)*(1-a)/3
+   const rr=cl(r*a+(b-g)*q+v),gg=cl(g*a+(r-b)*q+v)
+   b=cl(b*a+(g-r)*q+v);r=rr;g=gg
+  }
+  vertices[j]=r*light;vertices[j+1]=g*light;vertices[j+2]=b*light
+ }
+ let alive=0,previous=-1,credit=0
+ return function scatter(Y,L,halo,cols,rows,W,H,level,flow,tick,brightness,onset=0,ink,gate){
+  const dt=previous<0?.02:max(0,(tick-previous)*.01)
+  previous=tick
+  const c=effects[12],wind=c.wind*.0046,turb=c.turbulence*.01
+  const count=min(48000,max(5000,Math.round(W*H*.047)))
+  // A source stays attached to its moving patch of strands, never to a screen-space mask.
+  if(level>=.012 && (tick>=next || ((level>last+.12||onset>.52)&&tick-born>16))){
+   let x,v
+   for(let trial=0;trial<9;trial++){
+    x=.04+.87*location();v=.06+.88*location()
+    if(recent.every(s=>(s.x-x)**2+(s.v-v)**2>.105))break
+   }
+   recent.push({x,v});if(recent.length>2)recent.shift()
+   sources.push({x,v,flow,tick,life:66+location()*56,tilt:(location()-.5)*.94,ratio:.78+.7*location(),angle:location()*6.28})
+   born=tick;next=tick+33+Math.floor(30*location())
+  }
+  last=level
+  sources=sources.filter(s=>tick-s.tick<s.life)
+  let total=0
+  for(const s of sources){
+   const age=(tick-s.tick)/s.life
+   s.cx=s.x+.29*(flow-s.flow)
+   s.cy=s.v+.039*sin(age*4+s.angle)
+   s.w=(.044+.112*c.range*.01)*(.59+.93*age)
+   s.h=s.w*s.ratio*1.43
+   s.power=smooth((age+.064)*6)*smooth((1-age)*1.9)*smooth((1.13-s.cx)/.2)
+   total+=s.power;s.cdf=total
+  }
+  // Advect through an evolving curl field. Substep long frames on slower devices.
+  let keep=0,size=0
+  const steps=Math.ceil(dt/.035),step=dt/max(1,steps),drag=1-exp(-step*4)
+  for(let i=0;i<alive;i+=9){
+   let x=pool[i],y=pool[i+1],vx=pool[i+2],vy=pool[i+3]
+   const age=pool[i+4]+dt,life=pool[i+5],spin=pool[i+6]
+   if(age>=life)continue
+   for(let n=0;n<steps;n++){
+    const t=tick*.01-dt+n*step
+    const a=16*x-3.6*t,b=11*y+1.8*t
+    const fine=sin(32*x+19*y-4.3*t+spin)
+    const ax=wind+turb*(.20*sin(b)+.078*fine)
+    const ay=turb*(.36*sin(a)+.25*sin(8*x-6*y+t)-.13*fine+.23*spin)
+    vx+=drag*(max(.018,ax)-vx)
+    vy+=drag*(ay-vy)
+    x+=step*vx;y+=step*vy
+   }
+   if(x>=1||y<=0||y>=1)continue
+   const radius=pool[i+7],light=pool[i+8]
+   const src=i/9,dst=keep/9
+   if(src!==dst)for(let a=0;a<4;a++)color[4*dst+a]=color[4*src+a]
+   pool[keep++]=x;pool[keep++]=y;pool[keep++]=vx;pool[keep++]=vy
+   pool[keep++]=age;pool[keep++]=life;pool[keep++]=spin
+   pool[keep++]=radius;pool[keep++]=light
+   vertices[size++]=x;vertices[size++]=y
+   vertices[size++]=max(1,radius*H/900)
+   emit(dst,age/life,light*smooth((1-age/life)*1.85)*brightness,c,gate,size);size+=3
+  }
+  alive=keep
+  if(level>=.012){
+   credit+=count*min(dt,.1)*level*.98*min(1,total*1.6)
+   const births=Math.floor(credit)
+   credit-=births
+   for(let i=0;i<births&&alive<count*9;i++){
+    const pick=random()*total
+    let s=sources[0]
+    for(let j=1;j<sources.length&&s.cdf<pick;j++)s=sources[j]
+    const a=(random()+random()+random()-1.5)*1.18,b=(random()+random()+random()-1.5)*1.18
+    const r=Math.round((s.cy+b*s.h)*(rows-1)),v=r/(rows-1)
+    const x=s.cx+s.w*(a+s.tilt*b)
+    if(r<0||r>=rows||x<0||x>=1)continue
+    const p=x*(cols-1),j=Math.floor(p),k=r*cols+j,f=p-j
+    const m=exp(-a*a-b*b),spin=random()*2-1
+    const y=Y[k]+f*(Y[k+1]-Y[k])
+    const light=1.55*cl(.16+.84*(L[k]+f*(L[k+1]-L[k])))*(.42+random())*smooth(m*2.6)
+    if(y<=0||y>=1||light<.015)continue
+    const radius=.65+random()**6*1.85
+    const index=alive/9
+    for(let a=0;a<3;a++)color[index*4+a]=ink?(ink[4*k+a]*(1-f)+ink[4*k+4+a]*f)/255:1
+    color[index*4+3]=gate
+    pool[alive++]=x;pool[alive++]=y
+    pool[alive++]=wind*(.6+random()*.8)+.02
+    pool[alive++]=turb*(.52*spin+.19*sin(v*16+flow))
+    pool[alive++]=0;pool[alive++]=.82+random()*.91
+    pool[alive++]=spin;pool[alive++]=radius;pool[alive++]=light
+    vertices[size++]=x;vertices[size++]=y;vertices[size++]=max(1,radius*H/900);emit(index,0,light*brightness,c,gate,size);size+=3
+   }
+   // Only thin the lines at active emission sites, preserving their motion underneath.
+   for(const s of sources){
+    const size=s.power*level
+    if(size<.01)continue
+    for(let r=0;r<rows;r++){
+     const b=(r/(rows-1)-s.cy)/s.h
+     if(abs(b)>2)continue
+     const center=s.cx+s.tilt*b*s.w
+     for(let x=max(0,Math.floor((center-2*s.w)*(cols-1)));x<min(cols,(center+2*s.w)*(cols-1));x++){
+      const a=(x/(cols-1)-center)/s.w,k=r*cols+x
+      const keep=1-.84*size*exp(-1.56*(a*a+b*b))
+      L[k]=((.16+.84*L[k])*keep-.16)/.84
+      if(halo)halo[k*3]*=keep
+     }
+    }
+   }
+  }
+  return size?vertices.subarray(0,size):null
+ }
+}
+function paintDust(pix,pts,W,H){
+ for(let i=0;i<pts.length;i+=6){
+  const x=pts[i]*W,y=pts[i+1]*H,r=pts[i+2]*.5,b=255
+  for(let j=max(0,Math.floor(y-r));j<min(H,y+r);j++)for(let k=max(0,Math.floor(x-r));k<min(W,x+r);k++){
+   const p=(j*W+k)*4,l=b*cl(r+.5-Math.sqrt((x-k-.5)**2+(y-j-.5)**2))
+   for(let a=0;a<3;a++)pix[p+a]=max(pix[p+a],l*pts[i+3+a]);pix[p+3]=255
+  }
+ }
+}
+
+// Geometry and light treatment. Settings are shared, motion histories are per engine.
+const fxNames=['引力场','剥离','消隐','辉光','掠光','景深','余晖','色散','编织','衍射','断层','时间切片','颗粒化']
+const fxSources=audioCore.names.concat('整体响度','起音','延音','节拍','低频冲击','军鼓','旋律')
+const fxProfiles={
+ '微澜':[[36,0,33,26,0,68,0,0,0,0,0,0,0],0,2],
+ '长涌':[[56,89,0,61,0,0,87,0,32,0,0,0,0],1,1],
+ '脉冲':[[94,0,61,48,84,0,0,0,0,72,68,0,0],11,0],
+ '翻卷':[[48,96,34,0,0,65,0,76,87,0,0,50,74],1,1],
+ '裂浪':[[95,60,90,88,98,0,0,0,0,89,90,78,95],11,0]
+}
+function factoryFX(style){
+ const [powers,source,trigger]=fxProfiles[style]||fxProfiles['脉冲']
+ return powers.map((p,i)=>({
+  ...(i===12?{wind:57,turbulence:78,dye:1}:{}),on:p>0,strength:p||70,range:[52,74,55,48,45,55,65,56,75,62,63,79,62][i],attack:[45,175,65,110,25,130,60,55,140,40,15,35,95][i],release:[650,1150,540,810,380,680,920,510,820,470,120,320,520][i],
+  response:90,source:[source,13,7,9,5,3,9,4,13,11,8,8,5][i],trigger:[trigger,1,2,1,0,1,1,1,1,0,0,0,1][i],blend:0
+ }))
+}
+let previewSlice=false;let effects=factoryFX('脉冲'),fxMaster=80,fxDry=false
+function makeField(){
+ let dustAttack=0,audible=false,dustLevel=0,scatter,channels,halo,tick,history,frames
+ function clear(sleep=false){
+  if(!sleep){scatter=null;tick=0}frames=[];history=[];channels=fxNames.map(()=>({points:[],mean:0,prev:0,env:0,hold:0,cool:0,last:-100,meter:0,amount:0,width:0}))
+ }
+ clear()
+ function advance(q,flow,speed){audible=q.vol>.008;dustAttack=max(q.events[5]||0,q.attack*.76,dustAttack*.78);
+  tick++
+  for(let i=0;i<effects.length;i++){
+   const c=effects[i],u=channels[i]
+   let raw=c.source<7?q.bands[c.source]:[q.vol,q.attack,q.sustain,q.beat,q.kick,q.snare,q.mel][c.source-7]
+   raw=cl(raw||0)
+   let diff=raw-u.prev,peak=raw-u.mean,drop=u.mean-raw
+   let pulse=c.source<7?q.events[c.source]:c.source===11||c.source===12?raw:0
+   u.mean+=peak*.047;u.prev=raw
+   let drive=c.trigger===0?cl(max(pulse,peak*2.3+max(0,diff)*1.7)):c.trigger===1?smooth((raw-.04)*1.35):smooth((drop-.075)*3.5)
+   if((i===10||i===11)&&c.trigger===0){
+    const strong=drive>(i===10?.65:.42)&&diff>.06&&tick-u.last>=11
+    const repeated=tick-u.last<=36
+    if(strong)u.last=tick
+    drive=strong&&(i===10||repeated)?drive:0
+    u.hold=0
+   }else if(c.trigger!==1){
+    u.hold=max(drive,u.hold*(i===1?.85:.925));drive=u.hold
+   }else u.hold=0
+   drive=drive*(c.response/100)+(1-c.response/100)*smooth(q.vol)*.32
+   const rise=i===1?(c.attack<=220?c.attack*.62:136.4+(c.attack-220)*.214):c.attack
+   const tail=i===1?(c.release<=1150?c.release*.32:368+(c.release-1150)*.0656):c.release
+   u.env+=(drive-u.env)*(1-exp(-10/(drive>u.env?rise:tail)))
+   u.width+=((.072+.00265*c.range)-u.width)*.1
+   u.amount+=((c.on?c.strength*.01:0)-u.amount)*.16
+   let points=u.points
+   for(let a of points){
+    a.x+=i===1?speed*(1.65+.10*sin(a.phase+a.age*2))+.001:speed*(.72+.16*sin(a.phase+a.age*2))
+    a.age+=.01
+    a.amp+=(a.peak-a.amp)*(1-exp(-10/rise))
+    a.peak*=exp(-10/max(tail,rise*1.4))
+   }
+   while(points.length&&(points[0].x>1.65||points[0].age>5||points[0].peak<.002&&points[0].amp<.004))points.shift()
+   u.cool--
+   if(u.cool<=0&&drive>.1&&(c.trigger===1||pulse>.08||drive>=u.env*.84)){
+    const phase=flow*7.3+i*2.17
+    points.push({x:i>=10?.45+.19*sin(phase):.20+.065*sin(phase),phase,age:0,amp:0,peak:drive})
+    u.cool=i>=10?15:c.trigger===1?38:i===2?46:24
+   }
+   let power=0
+   for(let a of points)power=max(power,a.amp)
+   u.meter=cl((power*1.3+.35*u.env)*u.amount)
+  }
+ }
+ function record(Y,L){
+  if(frames[0]?.Y.length!==Y.length)frames=[]
+  while(frames.length&&tick-frames[0].t>119)frames.shift()
+  if(!frames.length||tick-frames.at(-1).t>=4)frames.push({t:tick,Y:Y.slice(),L:L.slice()})
+ }
+ function apply(Y,L,cols,rows,volume,flow,fxInk,satGate){
+  dustLevel=0;
+  if(effects[11].on)record(Y,L)
+  else frames=[]
+  if(fxDry||!fxMaster||volume<.008)return
+  let total=0
+  const gain=channels.map((u,i)=>{
+   const c=effects[i]
+   let amount=u.amount*fxMaster*.01*smooth(volume/.19)
+   if(i<3||i>=8&&i<12)total+=amount*u.meter
+   return amount
+  })
+  for(let i=0;i<effects.length;i++){
+   const type=effects[i].blend
+   if(type===0&&i!==11)gain[i]/=1+max(0,total-.72)*(i<3?.72:.22)
+   if(type===1)gain[i]*=1.15
+  }
+  const linked=linkFX&&effects[12].on
+  const impact=channels[10].meter*fxMaster*.01,cut=channels[11].meter*fxMaster*.01
+  const dust=channels[12]
+  const energy=previewDust?1:cl(max(dust.env,dust.meter/max(.01,dust.amount))*1.65)
+  dustLevel=cl(gain[12]*energy*1.45)
+  if(linked){
+   // Only auto lanes share energy. A fracture ejects grains, then slices take precedence.
+   if(effects[12].blend===0) dustLevel=cl(dustLevel+impact*gain[12]*.66)*(1-.58*cut)
+   if(effects[3].blend===0)gain[3]*=1-.56*dustLevel
+   if(effects[6].blend===0)gain[6]*=1-.48*dustLevel
+  }
+  if(!audible)dustLevel=0
+  if(!previewSlice&&!gain.some((a,i)=>a>.001&&channels[i].meter>.001))return
+  // Study 07: each vertical slit reads one position along a 100 Hz timeline.
+  const amount=channels[11],range=effects[11].range/100
+  const activation=cl(Math.max(amount.meter/max(.01,amount.amount),previewSlice?1:0)*1.65)
+  const strength=cl(activation*gain[11]*1.55)
+  const slits=[]
+  if(strength>.0002){
+   for(let n=0;n<=15;n++){
+    const target=tick-n*7
+    const hi=frames.findIndex(f=>f.t>=target)
+    if(hi<0)continue
+    const b=frames[hi],a=frames[max(0,hi-1)]
+    slits[n]={a,b,t:cl((target-a.t)/max(1,b.t-a.t)),mix:smooth((target-frames[0].t+1)/7)}
+   }
+  }
+  const luminous=gain.slice(3,8).some(g=>g>.001)
+  if(luminous){
+   if(!halo||halo.length!==Y.length*3)halo=new Float32Array(Y.length*3)
+   else halo.fill(0)
+  }
+  
+  let weights=Array(effects.length).fill(0),tilt=0
+  for(let x=0;x<cols;x++){
+   const u=x/(cols-1)
+   tilt=0
+   for(let j=0;j<effects.length;j++){
+    const c=channels[j];let sum=0,skew=0
+    if(j>=11)continue
+    if(gain[j]>.001){
+     for(let a of c.points){
+      const t=(u-a.x-(j===4?.86*a.age:0))/(max(.05,c.width)*(.73+.56*a.age)*(j===4?.74:1))
+      if(abs(t)>3)continue
+      const envelope=j===1?smooth(1-abs(u-a.x)/(max(.05,c.width)*1.57)):exp(-t*t)
+      const k=envelope*a.amp*smooth((1.65-a.x)/.45)*(j===1?smooth((1.35-a.age)/.5):smooth((9-a.age)/1.5))
+      const gate=j>=10&&effects[j].trigger===0?smooth((max(.12,effects[j].release*.0025)-a.age)/.09):1
+      sum+=k*gate;skew+=k*t
+     }
+    }
+    weights[j]=tanh(sum*(j===0?1.38:1.9))*gain[j]
+    if(!j)tilt=tanh(skew*1.8)*gain[0]
+   }
+   let [gravity,peel,fade,glow,ray,blur,trail,split,weave,diffraction,fault,slice]=weights
+   const pos=(1600*u-100)/109,band=Math.floor(pos),part=pos-band
+   const old=slits[band+1]
+   const focus=exp(-(((u-.53125)/(.16+.23*range))**2))
+   slice=old?strength*old.mix*(1-(1-range)*.95*(1-focus)):0
+   const margin=1600/109/(cols-1)
+   const gap=focus>.2&&(part<margin||part>1-margin)
+   const dx=u-(.36+.115*sin(flow*3.4)),phase=tick*.12
+   for(let j=3;j<8;j++)weights[j]=min(1,weights[j]+gain[j]*channels[j].env*.74)
+   glow=weights[3];blur=weights[5];trail=weights[6];split=weights[7]
+   if(gravity+peel+fade+glow+ray+blur+trail+split+weave+diffraction+fault+slice<.0002)continue
+   let wave=sin(7*u-flow*5),center=.50+volume*.135*wave
+   let join=smooth(u/.19)*smooth((1-u)/.19)
+   let hole=.49+.155*sin(9*u-flow*6)+.04*sin(17*u-flow*8)
+   for(let r=0;r<rows;r++){
+    const k=r*cols+x,v=r/(rows-1)
+    let y=Y[k],l=L[k]
+    if(slice>.001){
+     const {a,b,t}=old
+     const py=a.Y[k]+t*(b.Y[k]-a.Y[k])
+     const pl=a.L[k]+t*(b.L[k]-a.L[k])
+     y+=(py-y+focus*(59*sin(band*.81+v*1.2)-33*Math.cos(band*.43))/900*smooth(volume/.32))*slice
+     l+=(pl-l)*slice
+    }
+    if(weave>.001){
+     const braid=sin(19*u-10*flow+5*v+1.6*sin(6*u-3*flow))
+     const strand=sin(v*38+1.7*sin(8*u-flow*6))
+     const a=weave*sin(Math.PI*v)
+     y+=volume*.106*a*strand*braid
+     l+=.47*a*strand*sin(19*u-10*flow+5*v+1.56)
+    }
+    if(diffraction>.001){
+     const z=(v-.5)*.73
+     const r1=Math.sqrt(dx*dx+(z+.14)**2+.004),r2=Math.sqrt(dx*dx+(z-.14)**2+.004)
+     const fringe=.5*(sin(43*r1-phase)+sin(43*r2-phase))
+     const a=diffraction*sin(Math.PI*v)
+     y+=volume*.108*a*fringe
+     l+=.67*a*fringe
+    }
+    if(fault>.001){
+     const d=v-.43-.135*sin(6*u-3*flow)
+     const offset=tanh(d*62)*exp(-d*d*13)
+     y+=volume*.096*fault*offset
+     l+=fault*(.45*offset-.38*exp(-d*d*700))
+    }
+    if(gravity>.0001){
+     let z=(y-center)/max(.18,volume*.48),attract=exp(-1.36*z*z)
+     y+=(center-y)*min(.98,gravity*1.18)*attract+volume*.31*tilt*attract
+     l+=.37*gravity*attract
+    }
+    if(peel>.0001){
+     // Displace relative to the moving strand, with zero slope at both joins.
+     const upper=smooth((v-.13)/.032)*smooth((.315-v)/.04)
+     const lower=smooth((v-.683)/.038)*smooth((.815-v)/.048)
+     const travel=u-1.65*flow-tick*.001
+     const f=17*travel+.7*sin(7*travel+tick*.013)+.4*wave
+     const rip=sin(f+v*3+.54*sin(8*travel))
+     const twist=sin(28*travel+v*8+.25*sin(tick*.03))
+     const sway=upper*(-.28+.88*rip+.23*twist)+lower*(.17-.55*sin(f+v*3+.85*sin(flow*2))+.19*twist)
+     const power=join*peel; if(fxInk)fxInk[k]+=power*(upper+lower)*1.8
+     const lift=volume*.30*power*sway
+     const room=max(.01,lift<0?y-.01:.99-y)
+     y+=room*tanh(lift/room)
+     l+=power*(upper+.6*lower)*(.35+.14*twist)
+    }
+    if(fade>.0001){
+     let d=abs(v-hole+.26*(y-Y[k]))
+     let mask=smooth((.035+fade*.35-d)/.12)*smooth(fade*1.7)
+     // Encode black below the original 16% floor for both GL and software drawing.
+     l=(cl(l)+.16/.84)*(1-mask)-.16/.84
+    }
+    // Follow the existing bright ridges. The fade mask also mutes emitted light.
+    const intensity=cl(.16+.84*l)
+    if(ray>.0001){
+     const path=.50+.19*sin(6*u-flow*4)+.07*wave
+     const dist=(v-path)/.28
+     const streak=ray*exp(-dist*dist)*smooth(intensity*3)
+     if(fxInk)fxInk[k]+=streak*1.7; l+=streak*(2.5-1.4*l)
+     if(luminous)halo[k*3]=streak*1.65
+    }
+    if(luminous){
+     const focus=abs(v-.5-.22*wave)
+     halo[k*3]=min(1,halo[k*3]+glow*intensity*(.7+intensity))
+     halo[k*3+1]=Math.round(1023*cl(blur*1.85*smooth((focus-.045)/.27)))*1024+Math.round(1023*cl(split*(.45+focus)*1.7)*satGate)
+     halo[k*3+2]=trail
+    }
+    if(slice>.001){
+     const base=cl(.16+.84*l)
+     const shade=gap?0:base*(.50+.57*part)+.30*exp(-((1-part)**2)*169)
+     l=(base+(shade-base)*slice-.16)/.84
+     if(luminous&&gap)halo[k*3]*=1-slice
+    }
+    Y[k]=max(.009,min(.991,y));L[k]=max(-.16/.84,min(1,l))
+   }
+  }
+  return luminous?halo:null
+ }
+ // Keep real earlier grids, with independent clocks for the two audio inputs.
+ function echoes(Y,L,light){
+  if(!light||fxDry||!effects[6].on||!fxMaster){history=[];return []}
+  if(history[0]?.Y.length!==Y.length)history=[]
+  while(history.length&&tick-history[0].t>36)history.shift()
+  const out=[]
+  for(const age of [7,17,29]){
+   const past=history.find(a=>tick-a.t<=age&&tick-a.t>=age-6)
+   if(!past)continue
+   const gain=exp(-age/29)
+   const levels=past.L.map((l,i)=>(cl(.16+.84*l)*gain*light[i*3+2]*1.33-.16)/.84)
+   out.push([past.Y,levels])
+  }
+  if(!history.length||tick-history.at(-1).t>=3)history.push({t:tick,Y,L})
+  return out
+ }
+ function grains(Y,L,halo,cols,rows,W,H,flow,brightness,ink,gate){
+  if(!effects[12].on||!fxMaster){scatter=null;return null}
+  if(dustLevel<.012&&!scatter)return null
+  scatter??=makeDust(tick)
+  const points=scatter(Y,L,halo,cols,rows,W,H,dustLevel,flow,tick,brightness,dustAttack,ink,gate)
+  
+  return fxDry?null:points
+ }
+ return {rest:()=>tick++,clear,advance,apply,record,echoes,grains,meters:()=>channels.map(u=>u.meter)}
+}
+
+
+let tension=.38
+try{const saved=localStorage.getItem('resona01:' + 'ortho-side-drag');if(saved!==null&&Number.isFinite(+saved))tension=Math.min(1,Math.max(0,+saved))}catch{}
+function marginRatio(t,aspect){
+ const portrait=1-smooth((aspect-.55)/.75)
+ return (.095+.255*t)*(1-.30*portrait*(1-t*t))
+}
+// Integrate a smooth velocity ramp at both ends for continuous slope and curvature.
+function featherSide(x){
+ if(x<=0)return 0
+ if(x>=1)return 1
+ const w=.30, d=min(x,1-x),p=d/w
+ const y=(d<w?w*p*p*p*(1-.5*p):d-.5*w)/(1-w)
+ return x<.5?y:1-y
+}
+function addDrag(){
+ const el=document.createElement('label')
+ el.style.gridColumn='1 / -1'
+ el.innerHTML='<div class="row">两侧黏滞<output></output></div><input aria-label="两侧黏滞" id="sideDrag" type="range" min="0" max="100"><div style="font-size:11px;opacity:.72;margin-top:4px">左端关闭 · 窄边强约束 → 宽边弱约束</div>'
+ const slider=el.querySelector('input')
+ slider.value=Math.round(tension*100)
+ function display(){
+  range(slider)
+  const rect=canvas.getBoundingClientRect()
+  const ratio=rect.width&&rect.height?rect.width/rect.height:innerWidth/innerHeight
+  const free=Math.round(100-200*marginRatio(tension,ratio))
+  el.querySelector('output').textContent=!springOn?'原版 · 未启用':tension?slider.value+' · 自由区 '+free+'%':'关闭'
+ }
+ slider.oninput=()=>{tension=+slider.value/100;display();try{localStorage.setItem('resona01:' + 'ortho-side-drag',tension)}catch{};forced=true}
+ document.getElementById('params').prepend(el)
+ slider.refresh=display
+ display()
+}
+window.addEventListener('resize',()=>requestAnimationFrame(()=>document.getElementById('sideDrag')?.refresh()))
+let springOn=true
+const switchSpring=document.getElementById('spring')
+switchSpring.onclick=()=>{
+ springOn=!springOn;document.getElementById("sideDrag")?.refresh()
+ switchSpring.textContent='展开 · '+(springOn?'柔顺':'原版')
+ switchSpring.setAttribute('aria-pressed',String(springOn))
+ forced=true
+}
+document.addEventListener('keydown',e=>{
+ if(e.code==='KeyJ'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.matches('textarea,input,select,[contenteditable]'))switchSpring.click()
+})
+// 90% rise and return times (ms), damping ratio and edge lag (100 Hz ticks).
+const envelopes={'微澜':[320,900,1,7],'长涌':[420,1200,.72,7.5],'脉冲':[155,380,.67,5],'翻卷':[180,650,.63,6],'裂浪':[130,420,.56,5]}
+const palettes=['素白','邻色','冷暖','全频谱']
+let boundInk=true;let chroma={mode:2,hue:218,sat:88,react:72,diffuse:65}
+try{
+ const saved=JSON.parse(localStorage.getItem('resona01:' + 'ortho11Color'))
+ for(const [k,limit] of Object.entries({mode:3,hue:359,sat:100,react:100,diffuse:100}))
+ if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=limit)chroma[k]=saved[k]
+}catch{}
+const tintLut=new Uint8Array(1024)
+function inkRGB(hue,sat){
+ const k=h=>Math.round(255*(1-sat*cl(2-Math.abs(((h+3600)%360)/60-3))))
+ return [k(hue),k(hue-120),k(hue+120)]
+}
+function inkAt(mode,t){
+ if(!mode)return [255,255,255]
+ const h=chroma.hue,s=chroma.sat*.01
+ if(mode===1)return inkRGB(h+83*smooth((t-.12)/.83),s)
+ if(mode===3)return inkRGB(h+360*t,s)
+ let m=smooth((t-.43)/.38)
+ const a=inkRGB(h-40*smooth(t/.48),s),b=inkRGB(h+172,s)
+ return a.map((v,i)=>Math.round(v+(b[i]-v)*m))
+}
+const bandColors=new Uint8Array(21)
+function tintUpdate(save=true){
+ const offsets=[[0,0,0,0,0,0,0],[0,0,42,42,42,83,83],[0,0,-40,-40,-40,172,172],[0,48,96,144,192,240,288]]
+ for(let j=0;j<7;j++)bandColors.set(inkRGB(chroma.hue+offsets[chroma.mode][j],1),3*j)
+ for(let i=0;i<256;i++)tintLut.set([...inkAt(chroma.mode,i/255),255],i*4)
+ if(save){forced=true;try{localStorage.setItem('resona01:' + 'ortho11Color',JSON.stringify(chroma))}catch{}}
+ const host=document.getElementById('ink')
+ if(!host)return
+ host.querySelectorAll('.inks button').forEach((b,m)=>{
+ b.setAttribute('aria-pressed',chroma.mode===m)
+ b.firstChild.style.background='linear-gradient(100deg,'+Array.from({length:13},(_,i)=>'rgb('+inkAt(m,i/12).join(',')+')').join(',')+')'
+ })
+ host.querySelector('#binding').textContent=boundInk?'着色 · 跟随波纹':'着色 · 原版渐变'
+ host.querySelector('#binding').disabled=!chroma.mode
+ const tags=chroma.mode===3?['超低','低','低中','中','中高','高','极高']:['低频','中频','高频']
+ host.querySelector('#keys').innerHTML=chroma.mode?tags.map((t,i)=>{
+ const j=3*(tags.length===7?i:[0,3,6][i])
+ return '<span style="flex:1;text-align:center"><i style="background:rgb('+bandColors.slice(j,j+3).join(',')+')"></i>'+t+'</span>'
+ }).join(''):''
+ host.querySelector('#keys').style.display=boundInk?'flex':'none'
+ host.querySelectorAll('input').forEach(e=>{
+ const k=e.dataset.key
+ e.disabled=!chroma.mode||(k==="diffuse"&&!boundInk)
+ e.parentElement.querySelector('output').textContent=chroma[k]+(k==='hue'?'°':'%')
+ if(k!=='hue')range(e)
+ })
+}
+tintUpdate(false)
+function addInk(){
+ const box=document.createElement('div')
+ box.id='ink'
+ box.innerHTML='<div class="row">配色方案 <small>C 键切换</small></div><div class="inks"></div>'
+ palettes.forEach((name,m)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<i></i>'+name
+ b.onclick=()=>{chroma.mode=m;tintUpdate()}
+ box.lastChild.append(b)
+ })
+ box.insertAdjacentHTML('beforeend','<button id="binding" style="width:100%;margin-bottom:10px"></button><div id="keys" style="font-size:11px"></div>')
+ box.querySelector('#binding').onclick=()=>{boundInk=!boundInk;tintUpdate()}
+ for(const [k,name,limit] of [['hue','色相',359],['sat','饱和度',100],['react','分频响应',100],['diffuse','色彩弥散',100]]){
+ const l=document.createElement('label')
+ l.innerHTML='<div class="row">'+name+'<output></output></div><input type="range" data-key="'+k+'" min="0" max="'+limit+'" value="'+chroma[k]+'">'
+ const el=l.lastChild
+ el.oninput=()=>{chroma[k]=+el.value;tintUpdate()}
+ box.append(l)
+ }
+ document.getElementById('params').prepend(box)
+ tintUpdate(false)
+}
+document.addEventListener('keydown',e=>{
+ if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.isComposing&&!e.target.matches('textarea,input:not([type=range]),select,[contenteditable]')){
+ chroma.mode=(chroma.mode+1)%4;tintUpdate()
+ }
+})
+
+// Three linear-time box passes approximate each Gaussian on the strand grid.
+function pigmentField(){
+ let planes,aux,age=-1,origin=0,lastD=-1,oldRows=0
+ function pass(src,dst,w,h,r){
+  if(!r){dst.set(src);return}
+  const scale=1/(2*r+1)
+  for(let y=0;y<h;y++){
+   const a=y*w,b=a+w-1
+   let total=src[a]*(r+1)
+   for(let i=1;i<=r;i++)total+=src[a+i]
+   for(let x=a;x<=b;x++){
+    dst[x]=total*scale
+    total+=src[min(b,x+r+1)]-src[max(a,x-r)]
+   }
+  }
+ }
+ function axis(src,tmp,w,h,sigma){
+  const d=sqrt(4*sigma*sigma+1),r=max(0,Math.floor((d-1)/2))
+  const n=Math.round(3*(sigma*sigma-r*(r+1)/3)*1.5/(r+1))
+  pass(src,tmp,w,h,r+(n>0))
+  pass(tmp,src,w,h,r+(n>1))
+  pass(src,tmp,w,h,r+(n>2))
+ }
+ function transpose(a,b,w,h){
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)b[x*h+y]=a[y*w+x]
+ }
+ function filter(w,h,D,raw,fx,mem,ptr,stamp,flow){
+  const size=w*h
+  if(!planes||planes[0].length!==size||oldRows!==h){
+   planes=Array.from({length:3},()=>new Float32Array(size))
+   aux=new Float32Array(size)
+   age=-1;oldRows=h
+  }
+  const dt=stamp-age,shift=(flow-origin)*(w-1)
+  const reset=age<0||dt<0||dt>20||D!==lastD||shift<0||shift>w*.2
+  if(!reset&&dt===0)return planes
+  const spread=D**1.85
+  for(let k=0;k<3;k++){
+   const a=planes[k]
+   const keep=reset?0:exp(-dt/(D*[11,8,5][k]))
+   // Traverse right to left so advected values always read the previous frame.
+   for(let x=w-1;x>=0;x--){
+    const slot=((ptr-Math.round(x/(w-1)*102)+256)&255)*7
+    const air=(mem[slot+5]+mem[slot+6])*.5
+    for(let i=x;i<size;i+=w)aux[i]=raw[3*i+k]+(k===2?air*fx[i]:0)
+   }
+   if(keep){
+    for(let y=0;y<h;y++)for(let x=w-1;x>=0;x--){
+     const from=max(0,x-shift),index=from|0,i=y*w+x,j=y*w+index
+     a[i]=aux[i]*(1-keep)+keep*(a[j]+(from-index)*(a[min(j+1,i)]-a[j]))
+    }
+   }else a.set(aux)
+   // History is stored before the spatial filter to avoid frame-rate-dependent blur.
+  }
+  age=stamp;origin=flow;lastD=D
+  return planes
+ }
+ let output,tmp
+ function sample(w,h,D,...args){
+  const input=filter(w,h,D,...args)
+  if(!output||output[0].length!==w*h){
+   output=Array.from({length:3},()=>new Float32Array(w*h))
+   tmp=new Float32Array(w*h)
+  }
+  const f=D**1.85
+  for(let k=0;k<3;k++){
+   output[k].set(input[k])
+   axis(output[k],tmp,w,h,[28,23,16][k]*f)
+   transpose(tmp,output[k],w,h)
+   axis(output[k],tmp,h,w,[7,6,4][k]*f*h/61)
+   transpose(tmp,output[k],h,w)
+  }
+  return output
+ }
+ return {sample,reset(){age=-1}}
+}
+
+function engine(){
+ const dye=pigmentField()
+ const bandsRGB=new Float32Array(7),memory=new Float32Array(7*256)
+ let cursor=0,inks,weightsRGB,lightFx,levelColor=0,heldColor=false,saturation=0
+ function followColor(level){
+  if(level<=0){levelColor=saturation=0;heldColor=false;return}
+  levelColor+=(level-levelColor)*(level>levelColor?.23:.055)
+  // A latched plateau prevents level flutter from modulating strong passages.
+  if(levelColor>=.18)heldColor=true
+  if(levelColor<=.115)heldColor=false
+  const target=heldColor?1:smooth(levelColor/.18)
+  saturation+=(target-saturation)*(target>saturation?.22:.085)
+  if(target===1&&saturation>.998)saturation=1
+ }
+ function colorTick(q){
+  cursor=(cursor+1)&255
+  for(let j=0;j<7;j++){
+   let target=cl(q.bands[j]*1.18+.35*q.events[j])
+   bandsRGB[j]+=(target-bandsRGB[j])*(target>bandsRGB[j]?.122:.034)
+   memory[cursor*7+j]=bandsRGB[j]
+  }
+ }
+ const history=new Float32Array(12)
+ let drag=tension,edgeLevel=0,nearLevel=0;let edgeCache,edgeStamp=-1;let head=0,height=0,velocity=0,blend=+springOn,lag=5
+ function expand(goal,inertia,elastic,attack,fast){
+  const [rise,fall,z,delay]=envelopes[bank.value]||envelopes['翻卷']
+  lag+=(delay-lag)*.1
+  blend+=(Number(springOn)-blend)*.16
+  if(Math.abs(blend-Number(springOn))<.001)blend=Number(springOn)
+  const up=goal>=height||velocity>0
+  const damping=up?Math.max(.54,Math.min(1,z+.13*(.5-elastic))):1
+  const duration=(up?rise/(1+.22*fast*attack):fall)*(.86+.28*inertia)
+  const omega=(damping===1?3.89:1.15+1.94*damping)*1000/duration
+  // Four semi-implicit substeps. Preserve momentum across consecutive hits.
+  for(let n=0;n<4;n++){
+   velocity+=.0025*(omega*omega*(goal-height)-2*damping*omega*velocity)
+   height+=.0025*velocity
+   if(height<0||height>.89){height=Math.max(0,Math.min(.89,height));velocity=0}
+  }
+  history[head=(head+1)%12]=height
+  drag+=(tension-drag)*.12
+  if(abs(tension-drag)<.0001)drag=tension
+  // Follow the same rising front as the outer rows, then relax the lateral constraint.
+  nearLevel+=(height-nearLevel)*.16
+  const gap=nearLevel-edgeLevel, threshold=.48-.36*drag
+  const release=smooth(abs(gap)/threshold)
+  edgeLevel+=gap*(1-exp(-.01/(.52-.19*drag-.12*release)))
+ }
+const field=makeField();const nx=118,ny=36,sz=nx*ny
+let liveTime=0,lastLive=0,sub=0,previousSub=0,dryState=false;let impetus=0,low=0,levelLag=0,hitLag=0,lightLag=0,stamp=0,prior=-1,ys,ls;let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
+function clearField(sleep=false){field.clear(sleep);dye.reset();followColor(0);bandsRGB.fill(0);memory.fill(0);cursor=0;edgeStamp=-1;drag=tension;edgeLevel=nearLevel=0;history.fill(0);head=height=velocity=0;blend=+springOn;impetus=low=levelLag=hitLag=lightLag=stamp=0;prior=-1;asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
+function step(q,P){
+ const fast=P[17]??.65,soft=P[18]??.6;stamp++
+ let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
+ quietTime=q.vol<.008?quietTime+.01:0
+ if(quietTime>=tune.quiet){if(!asleep){let keep=flow;clearField(true);flow=keep;quietTime=tune.quiet;asleep=true}field.rest();return}asleep=false
+ // Keep the detected attacks intact while spreading their visual impulse.
+ const follow=1/(1+3.5*soft)
+ low+=(q.bass-low)*follow
+ levelLag+=(q.vol-levelLag)/(1+2.5*soft)
+ hitLag+=(q.attack-hitLag)*follow
+ let gain=sens/.6,rawLevel=cl(levelLag*gain),level=rawLevel/(1-.67*tune.compression*.01*(1-rawLevel)),target=cl(open/.75)*.78*(1-exp(-3.4*level**1.54))+.16*max(0,open-.75)*4*level
+ expand(target,inertia,elastic,hitLag,fast)
+ let k=(target>vol?.044:.022)*(1.45-inertia)
+ if(target>vol)vol+=(target-vol)*fast*.17*hitLag
+ vel=(vel+(target-vol)*k*.47)*sqrt(.68+.155*elastic)
+ vol=max(0,min(.82,vol+vel*.5));if(quietTime>tune.quiet*.65){vol*=cl((tune.quiet-quietTime)/(.35*tune.quiet));vel*=.8}
+ if(!level&&vol<.0005)vel=vol=0
+ let kick=q.kick*bass*gain, snap=q.snare*snare*gain
+ hitS=max(q.snare,hitS*.9);hitK=max(q.kick,hitK*.911)
+ let attack=max(0,q.attack-trigger-.06)*gain
+ trigger+=.1876*(q.attack-trigger)
+ impetus=.954*impetus+kick*.55
+ pressure+=(impetus-pressure)/(1+5*soft)
+ lightLag=.8544*lightLag+snap
+ glow+=(lightLag-glow)*follow
+ let speed=.5*rate*(.012+.004*q.sustain)
+ flow+=speed;field.advance(q,flow,speed);colorTick(q);followColor(q.vol)
+ mx+=.0646*(cl(.5+1.75*(q.center-.39))-mx)
+ let x0=.2+.11*sin(flow*8),sy=.45+.22*cos(flow*13)
+ pulses=pulses.filter(q=>q.age<1.85)
+ for(let q of pulses){q.age+=.01;q.x+=speed*.72}
+ if(kick>.05)pulses.push({x:x0,y:sy,age:.02*fast*(1-.85*soft),power:kick})
+ let tension=.045+.115*diff,damp=.917+.067*inertia
+ for(let y=0;y<ny;y++){
+ let v=y/(ny-1),speedRow=speed*(1+evo*.66*sin(8*v+flow*4))*(nx-1)
+ for(let x=0;x<nx;x++){
+ let u=x/(nx-1),i=y*nx+x,d=u-flow,f=Z[i],left=x?Z[i-1]:f
+ let lap=left+(x<nx-1?Z[i+1]:f)+(y?Z[i-nx]:f)+(y<ny-1?Z[i+nx]:f)-4*f
+ let dx=(u-x0)*1.6,dy=v-sy,dist=dx*dx+dy*dy
+ let force=kick*1.82*exp(-dist*155)
+ let a=v-(1-mx)*.7-.15-.09*sin(10*d+flow)
+ force+=mel*(attack*(.31+.14*fast)+.0095*q.mel+.035*q.events[3]+.025*q.events[4])*exp(-((u-.31)**2)*44-a*a*75)
+ force+=snap*.59*cos(22*v)*exp(-((u-.44)**2)*26)
+ force+=air*(1+2.1*smooth((air-.5)*2))*(q.air*.0015+attack*.04*q.air+.034*q.events[6]+.018*q.events[5])*sin(74*d+24*v+flow*12)
+ force+=.0019*bass*q.bass*sin(11*d+2*sin(6*v+flow*2))
+ let drift=speedRow*(.36+.26*evo*sin(8*u+v*6+flow*3))
+ let uv=U[i]+drift*((x?U[i-1]:U[i])-U[i])
+ let next=sqrt(damp)*uv+.5*(tension*lap-(.006+.017*elastic)*f)+force
+ if(!x||!y||x===nx-1||y===ny-1)next*=.8944
+ tmp[i]=next
+ }
+ }
+ for(let y=0;y<ny;y++)for(let x=nx-1;x>=0;x--){
+ let i=y*nx+x,z=Z[i],v=y/(ny-1)
+ let d=speed*(nx-1)*(.4+.22*evo*sin(8*v+flow*4))
+ Z[i]=max(-7,min(7,z+.5*tmp[i]+(x?d*(Z[i-1]-z):0)))
+ }
+ let a=U;U=tmp;tmp=a
+}
+function render(q,P,canvas,g,offset=0){
+ let W=canvas.width,H=canvas.height,rows=max(2,Math.round(P[12])),cols=nx*2,grid=cols*rows,depth=P[3],evo=P[1],mel=P[10]
+ let Y=new Float32Array(grid),L=new Float32Array(grid)
+ if(!g.historyOnly&&song.paused&&!liveTime){drag=tension;blend=Number(springOn)}
+ const paint=chroma.mode&&!g.historyOnly
+ if(paint&&inks?.length!==grid*4)inks=new Uint8Array(grid*4)
+ const mapped=paint&&boundInk
+ if(mapped){
+  if(lightFx?.length!==grid){weightsRGB=new Float32Array(grid*3);lightFx=new Float32Array(grid)}
+  lightFx.fill(0)
+ }
+ const rgb=paint?inks:null, response=chroma.react*.01
+ let round=cl(P[16]??.75)
+ 
+ const fade=1-smooth((quietTime/tune.quiet-.45)/.49)
+ const base=vol, span=base+blend*(fade*height-base)
+ let energy=smooth(span/.23),peak=smooth((base-.57)/.16)
+ const delays=new Float32Array(rows)
+ for(let r=0;r<rows;r++)delays[r]=lag*smooth(abs(2*r/(rows-1)-1))
+
+ for(let x=0;x<cols;x++){
+ let u=x/(cols-1),d=u-flow,c=min(nx-2,Math.floor(u*(nx-1))),a=u*(nx-1)-c
+ let last=-1
+ const slot=((cursor-Math.round(u*102)+256)&255)*7
+ const bassInk=(memory[slot]+memory[slot+1])*.5, bodyInk=(memory[slot+2]+memory[slot+3]+memory[slot+4])/3, airInk=(memory[slot+5]+memory[slot+6])*.5
+ const mask=featherSide(1-min(u,1-u)/marginRatio(drag,W/H))
+ const pull=blend*smooth(drag/.07)*mask*(.88-.46*drag)
+ const offsetY=pull*fade*(nearLevel-edgeLevel)
+ const travel=1+.14*sin(9*d)+.06*sin(15*d+.6)
+ for(let y=0;y<rows;y++){
+ let v=y/(rows-1),h=v-.5,i=x+y*cols,r=min(ny-2,Math.floor(v*(ny-1))),b=v*(ny-1)-r,j=r*nx+c
+ let f=Z[j],dx=Z[j+1]-f,dy=Z[j+nx]-f,cross=Z[j+nx+1]-f-dx-dy
+ let z=f+dx*a+dy*b+cross*a*b,slope=(dx+b*cross)*1.55-(dy+a*cross)*.61
+ let phase=10*d+1.42*sin(4*h+flow*1.6+.52*evo*sin(13*d+v*7))+evo*z*.56
+ let rings=0
+ for(let pulse of pulses){
+ let dx=(u-pulse.x)*min(2,W/H),dy=(v-pulse.y)*max(.32,vol),r=sqrt(dx*dx+dy*dy+.0001),a=r-pulse.age*.62
+ rings+=pulse.power*smooth(pulse.age/(.08-.05*(P[17]??.65)+.045*(P[18]??.6)))*exp(-1.36*pulse.age-a*a*25)*cos(a*30)
+ }
+ let sheet=sin(phase)+.37*cos(17*d-5*h+flow*2)
+ let gap=h-(.5-mx)*.66-.08*sin(9*d+flow)
+ let focus=mel*q.mel*exp(-gap*gap*54)
+ if(mapped){
+   const j=i*3
+   // Use the same ring, melodic focus and fine ripple coordinates as the strand solver.
+   const ridge=abs(rings),melody=exp(-gap*gap*54)
+   weightsRGB[j]=(.12+1.25*ridge+.18*abs(sheet))*bassInk+1.65*ridge
+   weightsRGB[j+1]=(.14+.75*melody+.38*abs(z))*bodyInk+.55*focus
+   weightsRGB[j+2]=airInk*(.065+.65*abs(slope)+.27*(.5+.5*sin(74*d+24*v+flow*12)))
+  }else if(paint){
+  const motion=.5+.30*sin(6.25*d-2.5*v-1.2)+.16*cos(10*v+5*d)+.10*sin(18*d-9*v)
+  const lowInk=bassInk*(.53+.32*sheet+.35*tanh(2*rings))
+  const midInk=bodyInk*(.48+.42*cos(8*v-5*d+z))
+  const highInk=airInk*(.43+.38*sin(14*d+11*v+.5*z))
+  const excite=.82*highInk+.56*midInk-.65*lowInk+.2*tanh(z+rings)
+  let t=cl(.5+.84*(motion-.5)+response*excite)
+  if(chroma.mode===3){
+   const mix=(memory[slot+1]-memory[slot+5])*.09+(memory[slot+2]-memory[slot+4])*.08
+   t=.83*d+.17*v+.085*sin(v*8+d*5)+response*(.37*excite+mix)
+   t-=Math.floor(t)
+  }
+  const k=Math.round(255*t)*4,j=i*4
+  inks[j]=tintLut[k];inks[j+1]=tintLut[k+1];inks[j+2]=tintLut[k+2];inks[j+3]=255
+ }
+ let bend=depth*(.049*sheet*(.45+smooth(P[8]/.25)*((P[18]??.6)>0?low:q.bass))+.048*z+.035*rings)-.72*gap*focus
+ // Blend the original rectified displacement with a rounded envelope and signed wave.
+ let original=.58*abs(z)+2*abs(rings)
+ let envelope=.58*(sqrt(z*z+.24)-.49)+2*(sqrt(rings*rings+.0324)-.18)
+ let drive=original+round*(envelope-original+.19*z+.48*rings)
+ 
+ let delay=delays[y]*travel, n=delay|0
+ let delayed=history[(head+12-n)%12]*(1-delay+n)+history[(head+11-n)%12]*(delay-n)
+ let spread=base+blend*(delayed*fade-base)
+ let rim=peak*(.48-.5*base)*(1-blend)+blend*smooth((delayed*fade-.51)/.24)*(.48-.5*delayed*fade)
+ let edge=Math.sign(h)*Math.pow(2*h,4)*rim*tanh(.21+.18*sin(phase)+drive+pressure*1.5)
+ const limit=offsetY>0?.76*spread:min(.76*spread,.84-spread)
+ const constraint=max(0,limit)*tanh(offsetY/max(.001,limit))
+ let py=.5-h*constraint+spread*(h+.098*tanh(bend/.098)*smooth((.5-abs(h))*7)*energy)+edge
+ last=Y[i]=max(py,last+.29*span/(rows-1))
+ let light=.46+.218*sheet+.54*rings+.48*tanh(-slope*depth*2.6)+.22*focus+.11*glow+.07*cos(phase*1.7+7*h)
+ L[i]=cl((1-energy)+energy*(.48+(light-.48)*P[14]*1.55))
+ }}
+ // Smooth positions across the wave, never across time or luminance.
+ if(round>0){
+ let buf=new Float32Array(cols),sep=.29*span/(rows-1)
+ for(let r=0;r<rows;r++){
+ let edge=smooth((abs(2*r/(rows-1)-1)-.42)/.52)
+ if(!edge)continue
+ let start=r*cols
+ buf.set(Y.subarray(start,start+cols))
+ for(let k=0;k<cols;k++){
+ let sum=0
+ for(let j=1;j<=5;j++)sum+=(buf[max(0,k-j)]+buf[min(cols-1,k+j)]-2*buf[k])*[0,.2006,.1217,.056,.0197,.0053][j]
+ Y[start+k]+=edge*round*sum
+ }
+ }
+ for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
+ for(let i=grid-cols-1;i>=0;i--)Y[i]=min(Y[i],Y[i+cols]-sep)
+ }
+ 
+ if(edgeStamp<0||edgeCache.length!==grid)edgeCache=Y.slice()
+ else if(stamp>edgeStamp){
+  const dt=stamp-edgeStamp
+  for(let r=0;r<rows;r++){
+   const weight=smooth((abs(2*r/(rows-1)-1)-.38)/.58)
+   const follow=1-exp(-dt/(.01+4.8*weight))
+   for(let i=r*cols;i<(r+1)*cols;i++){
+    edgeCache[i]+=follow*(Y[i]-edgeCache[i])
+   }
+  }
+ }
+ edgeStamp=stamp
+ if(blend>0){
+  for(let i=0;i<grid;i++)Y[i]+=blend*(edgeCache[i]-Y[i])
+  const sep=.25*span/(rows-1)
+  for(let i=cols;i<grid;i++)Y[i]=max(Y[i],Y[i-cols]+sep)
+ }
+ if(g.historyOnly){field.record(Y,L);return Y}
+ const halo=field.apply(Y,L,cols,rows,span,flow,mapped?lightFx:null,saturation)
+ if(paint){
+  const depth=chroma.sat*.01*saturation
+  const D=mapped?chroma.diffuse*.01:0,blendD=smooth(D/.83)
+  const soft=D?dye.sample(cols,rows,D,weightsRGB,lightFx,memory,cursor,stamp,flow):null
+  if(!D)dye.reset()
+  for(let x=0;x<cols;x++){
+   const o=((cursor-Math.round(x/(cols-1)*102)+256)&255)*7
+   const multi=chroma.mode===3
+   const neutral=.45*(1-smooth(response/.45)),active=1-neutral/.45
+   const b0=neutral+active*memory[o],b1=neutral+active*memory[o+1],b2=neutral+active*memory[o+2],b3=neutral+active*memory[o+3],b4=neutral+active*memory[o+4],b5=neutral+active*memory[o+5],b6=neutral+active*memory[o+6]
+   const air=(b5+b6)*.5
+   for(let i=x;i<grid;i+=cols){
+    const j=i*4
+    if(!mapped){
+     for(let c=0;c<3;c++)inks[j+c]=255-(255-inks[j+c])*saturation
+     continue
+    }
+    let l=weightsRGB[i*3],m=weightsRGB[i*3+1],h=weightsRGB[i*3+2]+air*lightFx[i]
+    l=l*l;m=m*m;h=h*h
+    const total=l+m+h+.00001,f=response/total
+    l=l*f+(1-response)*.33;m=m*f+(1-response)*.54;h=h*f+(1-response)*.13
+    let red=0,green=0,blue=0
+    for(let a=0;a<7;a++){
+     if(!multi&&a!==0&&a!==3&&a!==6)continue
+     let weight=a<2?l:a<5?m:h
+     if(multi)weight*=(neutral+active*memory[o+a]+.01)/(a<2?b0+b1+.02:a<5?b2+b3+b4+.03:b5+b6+.02)
+     red+=weight*bandColors[3*a];green+=weight*bandColors[3*a+1];blue+=weight*bandColors[3*a+2]
+    }
+    const hi=max(red,green,blue),diff=max(20,hi-min(red,green,blue)),gain=255*depth/diff
+    inks[j]=255-(hi-red)*gain;inks[j+1]=255-(hi-green)*gain;inks[j+2]=255-(hi-blue)*gain;inks[j+3]=255
+    if(soft){
+     const bass=soft[0][i],body=soft[1][i],high=soft[2][i]
+     const factor=response/.72
+     const t=smooth((cl(.52+(body/(body+bass+.001)-.52)*factor)-.19)/.65)
+     const warm=smooth((cl(.14+(high/(high+body+bass+.001)-.14)*factor)-.175)/.209)
+     for(let c=0;c<3;c++){
+      let a=bandColors[c],b=bandColors[9+c],e=bandColors[18+c]
+      if(multi){
+       a=(a*(b0+.01)+bandColors[3+c]*(b1+.01))/(b0+b1+.02)
+       b=(bandColors[6+c]*(b2+.01)+b*(b3+.01)+bandColors[12+c]*(b4+.01))/(b2+b3+b4+.03)
+       e=(bandColors[15+c]*(b5+.01)+e*(b6+.01))/(b5+b6+.02)
+      }
+      const cool=a+(b-a)*t
+      const white=chroma.mode===1?.75:2.95
+      const tone=255-depth*(255-cool-(e-cool)*warm)*(1-white*warm*(1-warm))
+      inks[j+c]=Math.round(inks[j+c]+blendD*(tone-inks[j+c]))
+     }
+    }
+   }
+  }
+ }
+ // Integrate the final strand positions on the presentation clock.
+ const ease=P[18]??.6, dry=fxDry||fxMaster===0
+ if(ease>0){
+  if(prior<0||stamp-prior>25||ys.length!==grid||dry!==dryState){ys=Y.slice();ls=L.slice()}
+  else if(stamp>prior){
+   const dt=liveTime&&lastLive?max(.5,min(stamp-prior+1,liveTime-lastLive)):stamp-prior+sub-previousSub
+   const follow=cl(dt/max(dt,dt+ease*3.8-sub))
+   for(let i=0;i<grid;i++){
+    ys[i]+=follow*(Y[i]-ys[i])
+    ls[i]+=follow*(L[i]-ls[i])
+   }
+  }
+  prior=stamp;lastLive=liveTime;previousSub=sub;dryState=dry;Y.set(ys);L.set(ls)
+ }else prior=-1
+ const particles=field.grains(Y,L,halo,cols,rows,W,H,flow,P[15],rgb,saturation*chroma.sat*.01)
+ const echoes=field.echoes(Y,L,halo)
+ if(g.raster){
+  for(const [y,l] of echoes)g.raster(y,l,cols,rows,P,W,H,offset,null,rgb)
+  g.raster(Y,L,cols,rows,P,W,H,offset,halo,rgb);if(particles)g.grains?.(particles);return Y
+ }
+ if(!bitmap||bitmap.width!==W||bitmap.height!==H)bitmap=g.createImageData(W,H)
+ let pix=bitmap.data;pix.fill(0);for(const [Y0,L0,lightMap] of [...echoes,[Y,L,halo]]){const Y=Y0,L=L0,halo=lightMap
+ for(let r=0;r<rows;r++)for(let x=0;x<W;x++){
+ let s=x*(cols-1)/W,k=Math.floor(s),t=s-k,i=k+r*cols,l=L[i]+t*(L[i+1]-L[i]),cy=H*(Y[i]+t*(Y[i+1]-Y[i]))
+ if(round>0){
+ let a=Y[i-(k>0?1:0)],b=Y[i],c=Y[i+1],d=Y[i+(k<cols-2?2:1)]
+ let sm=(a*(1-t)**3+b*(4-6*t*t+3*t*t*t)+c*(1+3*t+3*t*t-3*t*t*t)+d*t*t*t)/6
+ cy+=round*smooth((l+.19)/.15)*smooth((abs(2*r/(rows-1)-1)-.42)/.52)*(H*sm-cy)
+ }
+ const ci=4*i,red=rgb?(rgb[ci]*(1-t)+rgb[ci+4]*t)/255:1,green=rgb?(rgb[ci+1]*(1-t)+rgb[ci+5]*t)/255:1,blue=rgb?(rgb[ci+2]*(1-t)+rgb[ci+6]*t)/255:1
+ let half=max(.48,P[13]*(.33+.47*l)*H/1080),value=255*P[15]*(.16+.84*l)
+ if(halo){
+  const a=i*3,p=halo[a+1],q=halo[a+4]
+  const focus=((p>>10)*(1-t)+(q>>10)*t)/1023
+  const shift=((p&1023)*(1-t)+(q&1023)*t)/1023*max(2,H*.0065)
+  const power=(halo[a]+t*(halo[a+3]-halo[a]))*P[15]*190
+  const spread=power>1?max(4,H*.021):0
+  const radius=half+focus*max(3,H*.009)
+  const extent=max(radius+shift+1,spread)
+  if(shift===0&&focus===0){
+   for(let y=max(0,Math.floor(cy-extent));y<min(H,cy+extent);y++){
+    const j=(y*W+x)*4,d=abs(y+.5-cy)
+    const l=max(value*cl(half+.5-d),spread?power*max(0,1-d/spread)**2:0)
+    pix[j]=max(pix[j],l*red);pix[j+1]=max(pix[j+1],l*green);pix[j+2]=max(pix[j+2],l*blue);pix[j+3]=255
+   }
+   continue
+  }
+  for(let y=max(0,Math.floor(cy-extent));y<min(H,cy+extent);y++){
+   const j=(y*W+x)*4,d=y+.5-cy,b=spread?power*max(0,1-abs(d)/spread)**2:0
+   for(let c=0;c<3;c++){
+    const dist=abs(d+(c-1)*shift)
+    const core=cl(half+.5-dist)
+    const soft=max(0,1-dist/radius)**2
+    pix[j+c]=max(pix[j+c],(c===0?red:c===1?green:blue)*max(b,value*(core*(1-focus)+soft*focus*.68)))
+   }
+   pix[j+3]=255
+  }
+  continue
+ }
+ for(let y=Math.floor(cy-half);y<cy+half;y++){let j=(y*W+x)*4,b=value*(min(cy+half,y+1)-max(cy-half,y));pix[j]=max(pix[j],b*red);pix[j+1]=max(pix[j+1],b*green);pix[j+2]=max(pix[j+2],b*blue);pix[j+3]=255}
+ }
+ }
+ if(particles)paintDust(pix,particles,W,H)
+ g.putImageData(bitmap,0,0)
+ return Y
+}
+let bitmap
+return {colorLevel:()=>saturation,render,step,clearField,fx:field,clock:(t,live=false)=>{sub=live?0:t-Math.floor(t);liveTime=live?t:0},hits:()=>[hitK,hitS],shift:x=>{flow=x}}}
+
+const $=x=>document.querySelector(x),canvas=$('canvas'),ctx=canvas.getContext('2d'),song=new Audio(),bank=$('#bank'),seek=$('#seek'),note=$('#note')
+const defs=['流速','翻涌','弹性','纵深','运动惯性','弥散','画面响应强度','上下展开','低频','军鼓','旋律','高频','光栅数量','线宽','对比度','亮度','边缘圆润度']
+const presets={
+ '微澜':[23,18,38,34,58,30,46,47,25,16,74,28,81,1.55,51,82,97],
+ '长涌':[45,33,80,79,86,89,56,71,72,18,42,10,55,2.4,63,88,100],
+ '脉冲':[68,36,24,63,18,24,60,65,98,97,28,48,61,2.15,84,90,84],
+ '翻卷':[53,94,59,98,63,73,60,70,58,44,95,64,77,1.85,71,86,88],
+ '裂浪':[85,86,88,91,37,65,75,97,100,97,75,90,47,3.25,92,98,74]}
+const descriptions={
+ '微澜':'慢速细纹 · 中段轻微起伏，留出大面积黑场',
+ '长涌':'宽阔长波 · 大范围推进，余波缓慢回落',
+ '脉冲':'快速回弹 · 低频和重拍形成短促的冲击',
+ '翻卷':'内部翻涌 · 中高频推动局部折叠与交错',
+ '裂浪':'大幅扩张 · 强拍拉开边缘，保留圆滑波峰'}
+let savedSwitches={},current='脉冲',values=presets[current].slice(),switches=[true,true,true,true],tab=-1,T=[],frame=-1,url='',loading=0
+try{
+ const last=JSON.parse(localStorage.getItem('resona01:' + 'ortho84')||'null')
+ const x=last||JSON.parse(localStorage.getItem('resona01:' + 'ortho83')||'null')
+ if(x){
+ for(let [key,row] of Object.entries(x.presets||{}))if(/^我的预设 \d+$/.test(key)&&Array.isArray(row)&&row.length===17)presets[key]=row
+ savedSwitches=x.savedSwitches||{}
+ if(last||Object.hasOwn(presets,x.bank)){
+ current=Object.hasOwn(presets,x.bank)?x.bank:current
+ values=x.values;switches=x.switches
+ }
+ }
+}catch{}
+function remember(){try{localStorage.setItem('resona01:' + 'ortho84',JSON.stringify({values,switches,presets,savedSwitches,bank:bank.value}));return true}catch{return false}}
+function options(){bank.replaceChildren(...Object.keys(presets).map(name=>new Option(name,name)))}
+options();bank.value=current
+function range(el){el.style.setProperty('--fill',100*(el.value-el.min)/(el.max-el.min)+'%')}
+const finishes=['原图','半调','磨砂','柔梦','磷光','银盐','棱镜','水墨','蚀刻','长曝光']
+const filmConfig={kind:0,intensity:90,scale:50,music:0}
+const filmState={last:0,signal:0,key:'',time:0,seen:false}
+try{
+ const s=JSON.parse(localStorage.getItem('resona01:' + 'ortho12'))
+ for(const k in filmConfig)if(Number.isInteger(s?.[k])&&s[k]>=0&&s[k]<=(k==='kind'?9:100))filmConfig[k]=s[k]
+}catch{}
+function paperContrast(){
+ document.body.classList.toggle('paperMode',[7,8].includes(filmConfig.kind)&&filmConfig.intensity>25)
+}
+paperContrast()
+function resetFilm(){filmState.seen=false}
+function finishChange(){paperContrast()
+ try{localStorage.setItem('resona01:' + 'ortho12',JSON.stringify(filmConfig))}catch{}
+ forced=true
+}
+function addFinish(){
+ const box=document.createElement('section')
+ box.id='film'
+ box.innerHTML='<label class="row">艺术滤镜<select aria-label="艺术滤镜"></select></label><div id="filmSettings"></div>'
+ const sel=box.querySelector('select'),settings=box.lastChild
+ finishes.forEach((name,i)=>sel.add(new Option(name,i)))
+ sel.value=filmConfig.kind
+ for(const [k,name] of [['intensity','强度'],['scale','尺度'],['music','音乐响应']]){
+  const l=document.createElement('label')
+  l.innerHTML='<div class="row">'+name+'<output></output></div><input type="range" min="0" max="100" value="'+filmConfig[k]+'">'
+  const e=l.lastChild,redraw=()=>{range(e);l.querySelector('output').textContent=e.value+'%'}
+  e.oninput=()=>{filmConfig[k]=+e.value;redraw();finishChange()}
+  redraw();settings.append(l)
+ }
+ const show=()=>{
+  settings.hidden=!filmConfig.kind
+  settings.querySelectorAll('label')[1].firstElementChild.firstChild.nodeValue=filmConfig.kind===9?'曝光时长':'尺度'
+ }
+ sel.onchange=()=>{filmConfig.kind=+sel.value;show();resetFilm();finishChange()}
+ show();document.getElementById('params').prepend(box)
+}
+function finishFrame(input,both,q,qa){
+ if(fxDry||!filmConfig.kind||filmConfig.intensity===0){resetFilm();return null}
+ const now=performance.now(),dt=now-filmState.last,t=song.currentTime
+ const key=[mode.value,both,filmConfig.kind,!!gpu,stand,bank.value,chroma.mode].join('/')
+ const reset=!filmState.seen||dt>450||key!==filmState.key||t<filmState.time||abs(t-filmState.time)>dt*.002+.15
+ const level=cl(both?max(q.vol,qa.vol):input?q.vol:qa.vol)
+ filmState.signal=reset?level:filmState.signal+(level-filmState.signal)*(1-exp(-dt/170))
+ const amount=.01*filmConfig.intensity*(1-.01*filmConfig.music*(1-smooth(filmState.signal/.8)))
+ const decay=reset?0:exp(-dt/(65+filmConfig.scale*4.5))
+ Object.assign(filmState,{key,seen:true,last:now,time:t})
+ return {kind:filmConfig.kind,amount,zoom:2**((filmConfig.scale-50)/38),decay}
+}
+song.addEventListener('seeking',resetFilm)
+function cpuFinish(){
+ const layer=()=>document.createElement('canvas')
+ const src=layer(),history=layer(),small=layer(),tmp=layer()
+ const g=src.getContext('2d',{willReadFrequently:true}),b=tmp.getContext('2d',{willReadFrequently:true}),h=history.getContext('2d'),d=small.getContext('2d')
+ const noise=i=>{let n=Math.imul(i^23741,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3b);return ((n^n>>>16)>>>0)/4294967296}
+ return (W,H,f)=>{
+  const n=f.kind,ratio=n===9||n===3?1:min(1,1440/max(W,H)),w=Math.round(W*ratio),height=Math.round(H*ratio),z=max(.35,f.zoom*max(.62,min(w,height)/900))
+  if(src.width!==w||src.height!==height){
+   for(let a of [src,tmp,history]){a.width=w;a.height=height}
+   f.decay=0
+  }
+  g.fillStyle='#000';g.fillRect(0,0,w,height);g.drawImage(canvas,0,0,w,height)
+  const soft=r=>{
+   const a=max(1,Math.round(w/r)),v=max(1,Math.round(height/r))
+   if(small.width!==a||small.height!==v){small.width=a;small.height=v}
+   d.drawImage(src,0,0,a,v);b.drawImage(small,0,0,w,height)
+  }
+  ctx.save();ctx.fillStyle='black';ctx.fillRect(0,0,W,H);ctx.drawImage(src,0,0,W,H)
+  if(n===9||n===3){
+   ctx.globalCompositeOperation='lighter'
+   if(n===9){
+    h.globalAlpha=1-f.decay;h.drawImage(src,0,0)
+    ctx.globalAlpha=f.amount;ctx.drawImage(history,0,0)
+    ctx.globalAlpha=.42*f.amount;ctx.drawImage(history,0,0)
+   }else for(let r of [4,18,52]){soft(z*r);ctx.globalAlpha=.67*f.amount;ctx.drawImage(tmp,0,0,W,H)}
+  }else{
+   soft(max(1.4,z*[1,5,2,4,4,2,2,10,3][n]))
+   const image=g.getImageData(0,0,w,height),a=image.data,v=b.getImageData(0,0,w,height).data
+   const dst=b.createImageData(w,height),o=dst.data
+   const pitch=max(4,Math.round(z*8)),line=Math.round(pitch*.866)
+   for(let y=0;y<height;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,k=4*i,r=noise(i)-.5,s=noise(i+831220)-.5
+    let j=k,mask=0
+    if(n===1){
+     const row=Math.round(y/line),dx=(row%2)*Math.floor(pitch/2),xx=Math.round((x-dx)/pitch)*pitch+dx,yy=row*line
+     j=4*(min(height-1,yy)*w+min(w-1,max(0,xx)))
+     const peak=max(v[j],v[j+1],v[j+2])
+     mask=cl(.5+pitch*min(.512,.58*sqrt(peak/164))-sqrt((x-xx)**2+(y-yy)**2))*210/(peak+12)
+    }
+    if(n===2||n===7||n===8){
+     const f=z*(n===2?9:n===7?3.6:2)
+     j=4*(max(0,min(height-1,Math.round(y+s*f)))*w+max(0,min(w-1,Math.round(x+r*f))))
+    }
+    for(let c=0;c<3;c++){
+     const l=a[k+c],p=v[k+c]
+     let val=l
+     if(n===1)val=.23*l+v[j+c]*mask
+     if(n===2)val=.41*l+.72*v[j+c]+.45*a[j+c]+r*7
+     if(n===4){const pitch=1+max(0,f.zoom-.4)*max(.6,min(w,height)/900);val=(l*1.35+p*.96)*(Math.floor(x/pitch)%3===c?1.5:.72)*(Math.floor(y/pitch)%5<2?.34:1)}
+     if(n===5)val=4+Math.pow(l/255,.83)*209+p*.56+(noise(Math.floor(y/max(1,z*1.5))*w+Math.floor(x/max(1,z*1.5)))+s-.5)*(.25*l+19)
+     if(n===6){
+      const shift=(c-1)*Math.round(z*(5.6+2.4*sin(x*.006-y*.009))),ix=4*(max(0,min(height-1,y+shift))*w+max(0,min(w-1,x+shift)))+c
+      val=.37*l+.81*a[ix]+.22*p
+     }
+     if(n===7||n===8){
+      const alpha=n===7?1.07:((x+y)/z%7<2||(x-y+7*w)/z%11<1)?1.82:.76
+      const peak=max(a[j],a[j+1],a[j+2]),fog=max(v[k],v[k+1],v[k+2])
+      val=[248,244,232][c]+(r+s)*9-alpha*max(0,(n===7?1.15:1.33)*peak+(n===7?1.98:.75)*fog-.61*(a[j+c]+p))
+     }
+     o[k+c]=val
+    }
+    o[k+3]=255
+   }
+   b.putImageData(dst,0,0);ctx.globalAlpha=f.amount;ctx.drawImage(tmp,0,0,W,H)
+  }
+  ctx.restore()
+ }
+}
+
+const cpuPost=cpuFinish()
+function build(){$('#fxPage').hidden=tab!==4;$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
+ $('#params').replaceChildren()
+ for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
+ let el=document.createElement('label'),unit=i===12?' 条':i===13?' 像素':'%'
+ el.innerHTML='<div class="row">'+defs[i]+'<output></output></div><input type="range" min="'+(i===12?25:i===13?.6:0)+'" max="'+(i===12?109:i===13?5:100)+'" step="'+(i===13?.05:1)+'">'
+ let slider=el.querySelector('input')
+ slider.value=values[i]
+ if(i>=8&&i<=11){slider.disabled=!switches[i-8];if(slider.disabled)el.title='请先开启对应声音开关'}
+ function refresh(){range(slider);el.querySelector('output').textContent=slider.disabled?'已关闭':slider.value+unit}
+ refresh();slider.oninput=()=>{values[i]=+slider.value;refresh();remember();invalidate()}
+ $('#params').append(el)
+ }
+ if(tab===0)addDrag();if(tab===2){addInk();addFinish()}
+ document.querySelectorAll('#switches button').forEach((b,i)=>b.setAttribute('aria-pressed',switches[i]))
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i-1;$('nav .active').classList.remove('active');b.classList.add('active');build()})
+function invalidate(){if(song.paused){P=settings();frame=simIndex=-1;forced=true}}
+function choose(v){selectFX();values=v.slice();switches=savedSwitches[bank.value]?.slice()||[true,true,true,true];remember();build();invalidate()}
+bank.onchange=()=>{choose(presets[bank.value]);drawStrips()}
+$('#reset').onclick=()=>{bank.value='脉冲';choose(presets['脉冲'])}
+$('#save').onclick=()=>{let n='我的预设 '+(Object.keys(presets).length-4);presets[n]=values.slice();savedSwitches[n]=switches.slice();options();bank.value=n;persistFX();drawStrips();note.textContent=remember()?'已保存 '+n:'已暂存在本次会话'}
+for(let [i,name] of ['低频','军鼓','旋律','高频'].entries()){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{switches[i]=!switches[i];build();remember();invalidate()};$('#switches').append(b)}
+build()
+$('#meters').innerHTML=audioCore.names.concat('起音','延音','旋律').map(n=>'<div class="meter"><span>'+n+'</span><div class="bar"><i></i></div></div>').join('')
+$('#lamps').innerHTML=['低频冲击','军鼓','节拍'].map(n=>'<span><i></i>'+n+'</span>').join('')
+let bars=document.querySelectorAll('.bar i'),lamps=document.querySelectorAll('#lamps i')
+function settings(){return values.map((v,i)=>i>=8&&i<=11&&!switches[i-8]?0:i===12||i===13?v:v/100).concat(Number($("#response")?.value??65)/100,Number($("#softness")?.value??60)/100)}
+let P=settings()
+function makeFinishGL(gl,compile,main,grid){
+ const program=gl.createProgram()
+ compile(gl.VERTEX_SHADER,`#version 300 es
+ void main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`,program)
+ compile(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ uniform sampler2D src,prev;
+ uniform vec2 dim;
+ uniform int op;
+ uniform float strength,scale,keep;
+ out vec4 result;
+ float rand(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float peak(vec3 v){return max(max(v.r,v.g),v.b);}
+ vec3 at(vec2 p){return textureLod(src,p/dim,0.).rgb;}
+ vec3 soft(vec2 p,float radius){
+  float lv=max(0.,log2(radius));
+  vec2 u=p/dim,d=.48*radius/dim;
+  return .25*(textureLod(src,u+d,lv).rgb+textureLod(src,u-d,lv).rgb+textureLod(src,u+vec2(d.x,-d.y),lv).rgb+textureLod(src,u+vec2(-d.x,d.y),lv).rgb);
+ }
+ void main(){
+ vec2 p=gl_FragCoord.xy,uv=p/dim;
+ vec3 v=at(p),c=v;
+ float z=max(.35,scale*max(.62,min(dim.x,dim.y)/900.));
+ vec2 noise=vec2(rand(floor(p)),rand(floor(p)+49.3))-.5;
+ if(op==10){result=vec4(mix(v,texture(prev,uv).rgb,keep),1.);return;}
+ if(op==1){
+  float d=max(3.,8.*z),row=floor(p.y/(.866*d));
+  vec2 center=vec2((floor(p.x/d-.5*mod(row,2.))+.5+.5*mod(row,2.))*d,(row+.5)*.866*d);
+  vec3 a=soft(center,d*.47);float l=peak(a);
+  float radius=d*min(.512,.58*sqrt(l*1.55));
+  c=.23*v+a*(.83/(l+.047))*(1.-smoothstep(radius-.6,radius+.6,length(p-center)));
+ }else if(op==2){
+  vec2 q=p+z*4.7*(noise*2.+.25*sin(p.yx*.13+p.xy*.06));
+  c=.41*v+.72*soft(q,2.*z)+.45*at(q)+noise.x*.026;
+ }else if(op==3){
+  c=.72*v+.81*soft(p,4.5*z)+.92*soft(p,19.*z)+.6*soft(p,62.*z);
+ }else if(op==4){
+  float pitch=1.+max(0.,scale-.4)*max(.60,min(dim.x,dim.y)/900.);
+  vec3 mask=vec3(.72);mask[int(mod(floor(p.x/pitch),3.))]=1.5;
+  c=(v*1.35+soft(p,5.*z)*.96)*mask*(mod(floor(p.y/pitch),5.)<2.?.34:1.);
+ }else if(op==5){
+  c=.016+.82*pow(v,vec3(.83))+.56*soft(p,2.3*z)+(rand(floor(p/max(.9,z)))+noise.y-.5)*(.25*v+.074);
+ }else if(op==6){
+  float d=z*(5.6+2.4*sin(.006*p.x-.009*p.y));
+  vec3 split=vec3(at(p+vec2(d,d)).r,v.g,at(p-vec2(d,d)).b);
+  c=.37*v+.81*split+.22*soft(p,z*2.);
+ }else if(op==7||op==8){
+  bool wash=op==7;
+  vec2 q=p+noise*z*(wash?3.6:2.);
+  vec3 ink=at(q),b=soft(p,(wash?8.:2.6)*z),h=wash?soft(p,26.*z):vec3(0.);
+  vec3 paper=vec3(.973,.957,.91)+.035*(noise.x+noise.y);
+  float hatch=mod((p.x-p.y)/z,7.)<2.||mod((p.x+p.y)/z,11.)<1.?1.82:.76;
+  vec3 tone=wash?.61*ink+.86*b+1.1*h:.66*ink+.47*b;
+  float density=(wash?.84:1.14)*peak(ink)+.58*peak(b)+1.5*peak(h);
+  vec3 colored=max(vec3(0.),1.26*density-.65*(ink+b+.45*h));
+  c=paper-(wash?1.07:hatch)*mix(tone,colored,smoothstep(.005,.09,peak(b)-min(b.r,min(b.g,b.b))));
+ }else if(op==9)c=.78*v+1.64*texture(prev,uv).rgb;
+ result=vec4(mix(v,clamp(c,0.,1.),strength),1.);
+ }`,program)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ const loc=k=>gl.getUniformLocation(program,k)
+ const op=loc('op'),strength=loc('strength'),scale=loc('scale'),dim=loc('dim'),keep=loc('keep')
+ gl.useProgram(program);gl.uniform1i(loc('src'),2);gl.uniform1i(loc('prev'),3)
+ let src=null,prev=null,next=null,w=0,h=0
+ const fb=gl.createFramebuffer()
+ gl.useProgram(main)
+ function texture(){
+  const t=gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D,t)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  for(let axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,null)
+  return t
+ }
+ return (W,H,f)=>{
+  gl.activeTexture(gl.TEXTURE2)
+  if(w!==W||h!==H){
+   for(let t of [src,prev,next])if(t)gl.deleteTexture(t)
+   prev=next=null;w=W;h=H;src=texture()
+  }
+  if(f.kind===9&&!prev){prev=texture();next=texture();f.decay=0}
+  gl.bindTexture(gl.TEXTURE_2D,src)
+  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h)
+  if(f.kind!==9){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
+  else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,prev||src)
+  gl.useProgram(program);gl.disable(gl.BLEND);gl.viewport(0,0,w,h)
+  gl.uniform2f(dim,w,h);gl.uniform1f(strength,f.amount);gl.uniform1f(scale,f.zoom)
+  if(f.kind===9){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,next,0)
+   gl.uniform1i(op,10);gl.uniform1f(keep,f.decay)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   ;[prev,next]=[next,prev]
+   gl.bindTexture(gl.TEXTURE_2D,prev)
+  }
+  gl.uniform1i(op,f.kind);gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.enable(gl.BLEND);gl.useProgram(main);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,grid)
+ }
+}
+
+function startGL(surface){
+ const gl=surface.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true})
+ if(!gl||gl.isContextLost())throw Error('WebGL 2 不可用')
+ const prog=gl.createProgram()
+ function shader(type,s,program=prog){
+ let obj=gl.createShader(type);gl.shaderSource(obj,s);gl.compileShader(obj)
+ if(!gl.getShaderParameter(obj,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(obj))
+ gl.attachShader(program,obj);gl.deleteShader(obj)
+ }
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ uniform highp sampler2D grid;
+ uniform highp sampler2D pigment;uniform bool useInk;
+ out vec3 tint;
+ uniform vec4 style;
+ out float delta;
+ out float radius;
+ out float light; out vec4 lens;
+ void main(){
+ int x=gl_VertexID/2;
+ int y=gl_InstanceID; tint=useInk?texelFetch(pigment,ivec2(x,y),0).rgb:vec3(1.);
+ ivec2 size=textureSize(grid,0);
+ vec2 pt=texelFetch(grid,ivec2(x,y),0).rg;
+ float side=float(gl_VertexID%2)*2.-1.;
+ float edge=smoothstep(.42,.94,abs(2.*float(y)/float(size.y-1)-1.));
+ float a=texelFetch(grid,ivec2(max(0,x-1),y),0).r;
+ float b=texelFetch(grid,ivec2(min(size.x-1,x+1),y),0).r;
+ float cy=pt.x+smoothstep(-.19,-.04,pt.y)*style.w*edge*(a+b-2.*pt.x)/6.;
+ radius=max(.48,style.y*(.33+.47*pt.y)*style.x/1080.);
+ vec2 optics=texelFetch(grid,ivec2(x,y),0).ba;
+ float focus=floor(optics.y/1024.)/1023.;
+ float shift=mod(optics.y,1024.)/1023.*max(2.,style.x*.0065);
+ float spread=optics.x>.004?max(4.,style.x*.021):0.;
+ lens=vec4(optics.x*style.z*.745,focus,shift,max(3.,style.x*.009));
+ delta=side*max(radius+1.+focus*lens.w+shift,spread);
+ light=style.z*(.16+.84*pt.y);
+ gl_Position=vec4(2.*float(x)/float(size.x-1)-1.,1.-2.*(cy+delta/style.x),0.,1.);
+ }`)
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in float delta;
+ in float radius;
+ in vec3 tint; in float light; in vec4 lens; uniform vec4 style;
+ out vec4 color;
+ void main(){
+ float coverage=clamp(min(radius,delta+.5)-max(-radius,delta-.5),0.,1.);
+ if(lens.x+lens.y+lens.z<=0.){color=vec4(tint*(light*coverage),1.);return;}
+ vec3 d=abs(vec3(delta)+vec3(-lens.z,0.,lens.z));
+ vec3 core=clamp(radius+.5-d,0.,1.);
+ vec3 soft=max(vec3(0.),1.-d/(radius+lens.y*lens.w));
+ float halo=max(0.,1.-abs(delta)/max(4.,style.x*.021));
+ color=vec4(tint*max(light*mix(core,soft*soft*.68,lens.y),vec3(lens.x*halo*halo)),1.);
+ }`)
+ gl.linkProgram(prog)
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
+ gl.useProgram(prog)
+ const pigment=gl.createTexture(),useInk=gl.getUniformLocation(prog,'useInk')
+ gl.uniform1i(gl.getUniformLocation(prog,'pigment'),1)
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,pigment)
+ for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+ gl.activeTexture(gl.TEXTURE0)
+ let tw=0,th=0
+ const tex=gl.createTexture(),style=gl.getUniformLocation(prog,'style')
+ gl.bindTexture(gl.TEXTURE_2D,tex)
+ for(let p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST)
+ gl.enable(gl.BLEND);gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE)
+ let data
+ const dustProgram=gl.createProgram()
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec3 particle;layout(location=1) in vec3 tint;
+ out vec3 glowRGB;
+ void main(){
+  gl_Position=vec4(particle.x*2.-1.,1.-particle.y*2.,0.,1.);
+  gl_PointSize=particle.z;
+  glowRGB=tint;
+ }`,dustProgram)
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec3 glowRGB;
+ out vec4 color;
+ void main(){color=vec4(vec3(glowRGB*(1.-smoothstep(.27,.62,length(gl_PointCoord-.5)))),1.);}`,dustProgram)
+ gl.linkProgram(dustProgram)
+ if(!gl.getProgramParameter(dustProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(dustProgram))
+ const dustVA=gl.createVertexArray(),dustBuffer=gl.createBuffer()
+ gl.bindVertexArray(dustVA);gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer)
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12)
+ gl.bindVertexArray(null)
+ function grains(points){
+  gl.useProgram(dustProgram);gl.bindVertexArray(dustVA)
+  gl.bindBuffer(gl.ARRAY_BUFFER,dustBuffer);gl.bufferData(gl.ARRAY_BUFFER,points,gl.STREAM_DRAW)
+  gl.drawArrays(gl.POINTS,0,points.length/6)
+  gl.bindVertexArray(null);gl.useProgram(prog)
+ }
+
+ let finishPass;return {grains,finish(w,h,f){finishPass??=makeFinishGL(gl,shader,prog,tex);finishPass(w,h,f)},begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo,rgb){
+ if(!data||data.length!==Y.length*4){
+ data=new Float32Array(Y.length*4)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,cols,rows,0,gl.RGBA,gl.FLOAT,null)
+ }
+ for(let i=0;i<Y.length;i++){data[i*4]=Y[i];data[i*4+1]=L[i];data[i*4+2]=halo?halo[i*3]:0;data[i*4+3]=halo?halo[i*3+1]:0}
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,cols,rows,gl.RGBA,gl.FLOAT,data)
+ gl.uniform1i(useInk,rgb?1:0)
+ if(rgb){
+ gl.activeTexture(gl.TEXTURE1)
+ if(tw!==cols||th!==rows){tw=cols;th=rows;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,cols,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,rgb)}
+ else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,cols,rows,gl.RGBA,gl.UNSIGNED_BYTE,rgb)
+ gl.activeTexture(gl.TEXTURE0)
+ }
+ gl.viewport(0,offset,W,H);gl.uniform4f(style,H,P[13],P[15],P[16])
+ gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,cols*2,rows)
+ }}
+}
+const surface=$('#gl'),widgets=['backend','res','fps'],timers=[['response','瞬态响应',0,100,65,'%'],['softness','波形平滑',0,100,60,'%'],['lead','文件画面提前',-200,200,0,' 毫秒'],['delay','现场画面延时',0,200,0,' 毫秒']]
+let gpu=null,glError='',forced=true,deadline=0,measured=0,drawCount=0,drawSum=0,periodStart=0,drawCost=0,match=null
+let pref={}
+try{pref=JSON.parse(localStorage.getItem('resona01:' + 'ortho83output')||'{}')||{}}catch{}
+if(matchMedia('(max-width:1100px),(pointer:coarse)').matches)pref={res:'1280',fps:'30',...pref}
+function saveOutput(){
+ let obj={}
+ for(let key of widgets)obj[key]=$('#'+key).value
+ try{localStorage.setItem('resona01:' + 'ortho83output',JSON.stringify(obj))}catch{}
+}
+function resize(){resetFilm();
+ let size=+$('#res').value,long=max(1,canvas.clientWidth,canvas.clientHeight),scale=size?size/long:min(devicePixelRatio,1680/long)
+ canvas.width=max(2,Math.round(canvas.clientWidth*scale));canvas.height=max(2,Math.round(canvas.clientHeight*scale))
+ surface.width=gpu?canvas.width:2;surface.height=gpu?canvas.height:2
+ surface.hidden=!gpu;canvas.style.opacity=gpu?'0':'1'
+ forced=true;deadline=0;periodStart=performance.now();drawCount=drawSum=measured=drawCost=0
+}
+function applyOutput(){
+ gpu=null;glError=''
+ if($('#backend').value==='auto'){
+ try{gpu=cachedGL??=startGL(surface)}catch(e){glError=' · 已回退';console.warn(e)}
+ }
+ resize();saveOutput()
+}
+let cachedGL=null
+surface.addEventListener('webglcontextlost',e=>{e.preventDefault();cachedGL=gpu=null;glError=' · 已回退';resize()})
+surface.addEventListener('webglcontextrestored',applyOutput)
+for(let [key,title,lo,hi,val,unit] of timers){
+ let label=document.createElement('label')
+ label.innerHTML=title+'<output></output><input type="range" id="'+key+'" min="'+lo+'" max="'+hi+'" step="'+(key==='response'||key==='softness'?1:10)+'">'
+ $('#timing').append(label)
+ let el=$('#'+key);el.value=val
+ el.oninput=()=>{label.querySelector('output').textContent=el.value+unit;range(el);saveOutput();if(el.matches(':active'))forced=true}
+ widgets.push(key)
+}
+for(let key of widgets){
+ let el=$('#'+key)
+ if(pref[key]!=null&&(el.tagName!=='SELECT'||Array.from(el.options).some(o=>o.value===pref[key])))el.value=pref[key]
+ if(el.oninput){el.oninput();const previous=el.oninput;el.oninput=()=>{previous();if(key==='response'||key==='softness')invalidate();else forced=true}}
+ else el.onchange=applyOutput
+}
+$('#safe').onclick=()=>{$('#res').value='1280';$('#fps').value='30';applyOutput()}
+$('#restore').onclick=()=>{
+ for(let [key,,,val] of timers){let el=$('#'+key);el.value=val;el.oninput()}
+ $('#backend').value='auto';$('#fps').value='60';$('#res').value='0';applyOutput()
+}
+$('#match').onclick=()=>{
+ if(!stream||!latest||performance.now()-latest>300){$('#matchState').textContent='请先启用输入';return}
+ match=[];$('#matchState').textContent='演奏中 · 正在测量…'
+}
+function sampleGain(f){
+ if(!match)return
+ match.push(db(f[0]))
+ if(match.length<500)return
+ let v=match.sort((a,b)=>a-b)[474];match=null
+ if(v<-65){$('#matchState').textContent='信号过低，已保留原增益';return}
+ $('#gain').value=Math.round(-15-v);$('#gain').oninput()
+ $('#matchState').textContent='匹配完成 · '+cfg.gain+' dB，请复查噪声门'
+}
+function monitor(ms){
+ if(ms-periodStart>=1000){
+ measured=1000*drawCount/(ms-periodStart);drawCost=drawSum/max(1,drawCount)
+ drawSum=drawCount=0;periodStart=ms
+ }
+ let label=(gpu?'图形加速':'处理器'+glError)+' · '+canvas.width+' × '+canvas.height
+ $('#summary').textContent=label+' · '+measured.toFixed(0)+' 帧/秒'
+ $('#perf').textContent=label+'\n实绘 '+measured.toFixed(1)+' / '+$('#fps').value+' 帧/秒 · 提交 '+drawCost.toFixed(1)+' 毫秒\n音频 10 毫秒 · 输入队列 '+queue.length+' 帧'
+}
+function paint(input,both,q,qa){
+ let start=performance.now(),W=canvas.width,H=canvas.height
+ if(gpu){
+ gpu.begin()
+ if(both){
+ let h=Math.floor(H/2)
+ A.render(qa,P,{width:W,height:H-h},gpu,h)
+ B.render(q,P,{width:W,height:h},gpu,0)
+ }else (input?B:A).render(q,P,canvas,gpu,0)
+ }else if(both){
+ if(temp.width!==W||temp.height!==Math.floor(H/2)){temp.width=W;temp.height=Math.floor(H/2)}
+ ctx.clearRect(0,0,W,H)
+ A.render(qa,P,temp,gc);ctx.drawImage(temp,0,0)
+ B.render(q,P,temp,gc);ctx.drawImage(temp,0,temp.height)
+ }else (input?B:A).render(q,P,canvas,ctx)
+ const pass=finishFrame(input,both,q,qa)
+ if(pass){
+ if(gpu){
+  try{gpu.finish(W,H,pass)}catch(e){
+   console.warn(e);gpu=null;glError=' · 滤镜已切换至处理器';resize()
+  }
+ }else cpuPost(W,H,pass)
+ }
+ drawCount++;drawSum+=performance.now()-start
+}
+// Let CSS interpolate the viewport. Allocate raster buffers only at rest.
+let stageTimer
+function settleStage(){
+ clearTimeout(stageTimer)
+ stageTimer=setTimeout(()=>{
+  resize()
+  document.getElementById('sideDrag')?.refresh()
+ },60)
+}
+const viewportObserver=new ResizeObserver(settleStage)
+viewportObserver.observe(canvas)
+window.onresize=settleStage;applyOutput();if(innerWidth<750)document.body.classList.add("fold")
+function fmt(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+const db=x=>20*Math.log10(max(1e-6,x))
+const tracker=()=>audioCore.tracker(tune)
+const id=s=>document.getElementById(s),mode=id('mode'),channel=id('channel'),device=id('device'),statusLine=id('state'),guide=id('guide'),B=engine(),A=engine()
+const temp=document.createElement('canvas'),gc=temp.getContext('2d')
+const controls=[['gain','输入增益',-24,24,1,' dB'],['gate','噪声门',-80,-20,1,' dBFS'],['cut','低切',0,150,5,' 赫兹'],['attack','开门',5,200,5,' 毫秒'],['release','释放',100,3000,50,' 毫秒']]
+let cfg={gain:6,gate:-50,cut:35,attack:20,release:800},live=tracker(),sim=[],stream=null,ac,processor,session=0,queue=[],readout={},latest=0,lastMs=0,carry=0,stand='live',simIndex=-1,report=null,testing=false
+const silence=()=>({bands:[0,0,0,0,0,0,0],events:[0,0,0,0,0,0,0],bass:0,vol:0,mid:0,low:0,high:0,air:0,sustain:0,attack:0,mel:0,center:.4,snare:0,kick:0,bpm:0,beat:0})
+const isAB=()=>['sim','ab'].includes(mode.value)
+function showDevice(s){statusLine.textContent=s}
+ let lowSince=0
+ setInterval(()=>{
+ if(!stream||!latest){lowSince=0;return}
+ const peak=Math.max(readout.pl||0,readout.pr||0)
+ if(peak>.985){showDevice('输入接近削波，请降低音量');lowSince=0}
+ else if(peak<.0005){
+ lowSince||=performance.now()
+ if(performance.now()-lowSince>3000)showDevice('输入过低，请检查静音、音量或声道')
+ }else{
+ lowSince=0
+ if(/输入过低|接近削波/.test(statusLine.textContent))showDevice(sharing?'共享音频':stream.getAudioTracks()[0]?.label||'系统默认输入')
+ }
+ },500)
+function sendConfig(){processor?.port.postMessage({cut:cfg.cut,ch:channel.selectedIndex})}
+for(let [key,name,minV,maxV,stepV,unit] of controls){
+ let label=document.createElement('label');label.innerHTML=name+'<output></output><input type="range" id="'+key+'" min="'+minV+'" max="'+maxV+'" step="'+stepV+'">'
+ id('knobs').append(label)
+ let input=id(key);input.value=cfg[key];input.oninput=()=>{range(input);cfg[key]=+input.value;label.querySelector('output').textContent=input.value+unit;range(input);sendConfig()};input.oninput()
+}
+for(let ch of ['L','R'])id('lr').insertAdjacentHTML('beforeend','<div>'+(ch==='L'?'左':'右')+'<meter min="-75" max="0" low="-12" high="-3" optimum="-20" id="m'+ch+'"></meter><span id="n'+ch+'">—</span></div>')
+// One capture per selected microphone. Each consumer owns a separate clone.
+const inputs=window.orthoInputs={
+ pool:new Map(),
+ async acquire(key=''){
+  const md=navigator.mediaDevices
+  if(!md?.getUserMedia)throw Error('请使用 HTTPS 并允许麦克风')
+  let group=this.pool.get(key)
+  if(!group){
+   group={leases:new Set()}
+   this.pool.set(key,group)
+   group.source=Promise.resolve().then(()=>md.getUserMedia({audio:{...(key?{deviceId:{exact:key}}:{}),...(key?{channelCount:{ideal:10}}:{}),echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})).then(s=>{
+    const tr=s.getAudioTracks()[0]
+    if(!tr){s.getTracks().forEach(t=>t.stop());throw Error('设备无音轨')}
+    tr.addEventListener('ended',()=>{
+     if(this.pool.get(key)===group)this.pool.delete(key)
+     for(const lease of [...group.leases])lease.dispatchEvent(new Event('ended'))
+    })
+    return tr
+   }).catch(e=>{this.pool.delete(key);throw e})
+  }
+  const tr=await group.source,clone=tr.clone(),stop=clone.stop.bind(clone)
+  group.leases.add(clone)
+  clone.stop=()=>{
+   stop()
+   if(group.leases.delete(clone)&&!group.leases.size){
+    if(this.pool.get(key)===group)this.pool.delete(key)
+    tr.stop()
+   }
+  }
+  return new MediaStream([clone])
+ },
+ async display(){
+  const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude'})
+  const audio=s.getAudioTracks()[0]
+  if(!audio){s.getTracks().forEach(t=>t.stop());throw Error('没有共享声音。请选播放音乐的标签页并勾选共享音频，或导入本地文件。')}
+  for(const t of s.getVideoTracks()){
+   t.enabled=false
+   t.addEventListener('ended',()=>{if(stream===s)disconnect('系统共享已结束')})
+  }
+  return s
+ },
+ error(e,share){
+  if(e.name==='NotAllowedError')return share?'已取消共享或未授权，请重新选择并共享音频':'未获得麦克风权限，请在网站设置中允许后重试'
+  if(['NotFoundError','OverconstrainedError'].includes(e.name))return '设备已不可用，请切换到系统默认设备后重试'
+  if(e.name==='NotReadableError')return '输入被占用或已断开，请重新连接'
+  return e.message
+ }
+}
+let sharing=false,refreshToken=0
+const shareBtn=id('systemAudio')
+if(navigator.mediaDevices?.getDisplayMedia&&window.AudioWorkletNode){
+ shareBtn.hidden=false
+ shareBtn.onclick=()=>{mode.value='line';setMode();connect(true)}
+}else id('shareHelp').textContent='此浏览器不提供共享音频入口，请导入音乐或使用麦克风。'
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>refresh().catch(()=>{}))
+window.addEventListener('pageshow',()=>refresh().catch(()=>{}))
+refresh().catch(()=>{})
+
+
+async function refresh(){
+ const token=++refreshToken
+ let list=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'),prior=device.value
+ if(token!==refreshToken)return list;
+ if(prior&&stream&&!sharing&&!list.some(d=>d.deviceId===prior)&&list.some(d=>d.label))disconnect('所选输入已移除，请确认默认设备后点启用输入')
+ device.replaceChildren(new Option('系统默认输入',''))
+ for(let [i,d] of list.entries())if(d.deviceId)device.add(new Option(d.label||'输入 '+(i+1),d.deviceId))
+ device.value=list.some(d=>d.deviceId===prior)?prior:''
+ return list
+}
+id('refresh').onclick=()=>refresh().catch(e=>showDevice(e.message))
+function disconnect(message='采集已停止 · 麦克风关闭'){
+ sharing=false;device.disabled=false;session++;let s=stream;stream=null;processor?.disconnect();processor=null;s?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});ac=null;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};latest=0;readout={};showDevice(message)
+ if(testing)finish('中断');micState(false);id('connect').disabled=false;id('connect').textContent='启用输入'
+}
+async function connect(share=false){
+ disconnect();let ticket=session
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode){showDevice('请用 Safari 或 Chrome 直接打开 HTTPS 网址，并允许麦克风');return}
+ if(!['line','mic','ab'].includes(mode.value)){mode.value='mic';setMode()}
+ let chosen=device.value,request=()=>share?inputs.display():inputs.acquire(chosen)
+ showDevice(share?'请选择共享对象并勾选共享音频':'正在请求音频权限…')
+ try{
+ let context=ac=new AudioContext({latencyHint:'interactive'});id('connect').disabled=true;let pending=request(chosen);pending.catch(()=>{});context.resume().catch(()=>{});let input=await pending;if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}stream=input;await context.resume()
+ let path=URL.createObjectURL(new Blob([audioCore.worklet()],{type:'text/javascript'}))
+ try{await context.audioWorklet.addModule(path)}finally{URL.revokeObjectURL(path)}
+ if(ticket!==session)return
+ 
+ if(ticket!==session){input.getTracks().forEach(t=>t.stop());return}
+ stream=input
+ let list=await refresh().catch(()=>[])
+ if(ticket!==session)return
+ sharing=share;device.disabled=share;let track=input.getAudioTracks()[0],info=track.getSettings()
+ if(info.channelCount===1)channel.selectedIndex=0;else if(share)channel.selectedIndex=2
+ let source=context.createMediaStreamSource(input),node=processor=new AudioWorkletNode(context,'ortho',{outputChannelCount:[1]})
+ live=tracker();sendConfig()
+ node.port.onmessage=({data})=>{
+ if(session!==ticket)return
+ latest=performance.now();readout=data;let q=live(data.f,cfg);sampleGain(data.f);queue.push({at:latest,q});if(queue.length>36)queue.shift()
+ if(testing)collect(q,data)
+ }
+ source.connect(node);node.connect(context.destination)
+ track.onended=()=>{if(ticket===session)disconnect(share?'系统共享已结束':'输入已断开，请重新选择设备并启用');refresh().catch(()=>{})}
+ track.onmute=()=>showDevice('设备暂时静音');track.onunmute=()=>showDevice(track.label)
+ showDevice(track.label+' · '+context.sampleRate+' 赫兹 · '+(info.channelCount||'?')+' 声道 · 无回放')
+ micState(true);id('connect').disabled=false;id('connect').textContent=share?'改用设备':'重新连接';if(share){id('mic').textContent='停止共享';showDevice('正在分析共享音频 · 不回放')}
+ }catch(e){if(ticket===session)disconnect(inputs.error(e,share))}
+}
+id('connect').onclick=()=>connect();id('stop').onclick=()=>disconnect()
+device.onchange=()=>{if(stream)connect()};channel.onchange=()=>{live=tracker();queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};sendConfig();if(testing)finish('声道已更改')}
+window.addEventListener('pagehide',()=>disconnect())
+function setMode(keep){drawStrips();forced=true;
+ let m=mode.value;if(sharing&&m!=='line')disconnect();if(fileBands&&(m==='sim'&&!sim.length||bandDirty)){reanalyse();bandDirty=false}
+ if(m==='file'||m==='sim'){if(ac)disconnect();showDevice(m==='sim'?'上方全曲参照，下方实时参照 · 不开麦':'文件播放 · 麦克风关闭')}
+ else{if(m!=='ab')song.pause()
+ if(!stream)showDevice('请点击启用输入 · 确认硬件监听已关闭')
+ }
+ if(keep!==true&&(m==='line'||m==='mic')){
+ let defaults=m==='line'?[0,-65,0,10,500]:[6,-50,35,20,800]
+ controls.forEach(([key],i)=>{id(key).value=defaults[i];id(key).oninput()})
+ }
+ id('labels').hidden=!isAB();id('labelB').textContent=m==='sim'?'下 · 实时模拟':'下 · 房间拾音'
+ frame=simIndex=-1;queue=[];displayQ=null;if(match){match=null;$("#matchState").textContent="匹配已取消"};B.clearField();live=tracker()
+}
+mode.onchange=setMode
+function standby(s){
+ if(s==='live'&&stand!=='live'&&song.paused)frame=simIndex=-1
+ stand=s;id('black').style.opacity=s==='black'?1:0
+ id('standby').textContent={live:'实时',hold:'收束',black:'黑场'}[s]
+ id('standby').classList.toggle('warn',s!=='live')
+}
+id('standby').onclick=()=>standby(stand==='live'?'hold':stand==='hold'?'black':'live')
+
+let prevPanel=0,displayQ=null,needsPaint=false
+function loop(ms){
+ requestAnimationFrame(loop)
+ let dt=min(100,ms-lastMs);lastMs=ms
+ let input=['ab','mic','line'].includes(mode.value),both=isAB(),position=((cover&&mode.value==='file'&&song.paused&&song.currentTime===0?18.35:song.currentTime)+Number($('#lead').value)/1000)*100,i=min(T.length-1,max(0,Math.floor(position))),q=silence(),qa=silence(),dirty=false,dest=settings()
+ carry+=dt
+ let ticks=Math.floor(carry/10);carry-=ticks*10
+ let advance=()=>{P=P.map((a,j)=>a+.0673*(dest[j]-a))}
+ if((!input||both)&&i>=0){
+ qa=T[i]
+ if(frame!==i){
+ if(frame<0||i<frame||i-frame>36){A.clearField();frame=max(-1,i-250);P=dest;A.shift(frame*.003)}
+ while(frame<i){frame++;advance();A.step(stand==='live'?T[frame]:silence(),P);if(effects[11].on&&i-frame>=4&&i-frame<=116&&(i-frame)%5===0)A.render(T[frame],P,canvas,{historyOnly:true})}
+ dirty=true
+ }
+ q=qa
+ if(mode.value==='sim'){
+ if(simIndex<0||i<simIndex||i-simIndex>36){B.clearField();simIndex=max(-1,i-250);B.shift(simIndex*.003);dirty=true}
+ while(simIndex<i){simIndex++;B.step(stand==='live'?sim[simIndex]:silence(),P);if(effects[11].on&&i-simIndex>=4&&i-simIndex<=116&&(i-simIndex)%5===0)B.render(sim[simIndex],P,canvas,{historyOnly:true})}
+ q=sim[i]
+ }
+ }
+ if(input){
+ let until=performance.now()-Number($('#delay').value),consumed=0
+ while(queue.length&&queue[0].at<=until){
+ let x=queue.shift().q;displayQ=x;if(!both||song.paused)advance()
+ B.step(stand==='live'?x:silence(),P);dirty=true;consumed++
+ }
+ if(!consumed&&(!latest||until-latest>=120)){
+ displayQ=null
+ for(let j=0;j<ticks;j++){B.step(silence(),P);dirty=true}
+ }
+ q=displayQ||silence()
+ }
+ if(stand!=='live'){
+ qa=q=silence()
+ if(song.paused)for(let j=0;j<ticks;j++){A.step(q,P);if(!input)B.step(q,P);dirty=true}
+ }
+ A.clock(position);B.clock(input?ms/10:position,input)
+ needsPaint||=dirty
+ if(forced||(needsPaint&&ms>=deadline-1)){
+ let interval=1000/Number($('#fps').value)
+ deadline=forced||ms>deadline+interval?ms+interval:deadline+interval
+ forced=needsPaint=false
+ paint(input,both,q,qa);window.noteDraw?.()
+ }
+ window.liveBandEnergy=q.bands; if(ms-prevPanel<100)return
+ monitor(ms)
+ id('masterLevel').textContent=Math.round(cl(q.vol)*100)+'%';prevPanel=ms
+ let b=q.bands.concat(q.attack,q.sustain,q.mel)
+ bars.forEach((el,j)=>el.style.transform='scaleX('+b[j]+')')
+ let sourceEngine=input||both?B:A
+ let meters=sourceEngine.fx.meters()
+ if(tab===4)fxMeters.forEach((item,i)=>item.style.transform='scaleX('+(fxDry?0:meters[i]*fxMaster/100)+')')
+ let [k,s]=sourceEngine.hits()
+ lamps.forEach((el,j)=>el.style.opacity=.13+.87*cl([k,s,q.beat][j]))
+ $('#bpm').textContent=(q.bpm?'≈ '+q.bpm:'—')+' 拍/分'
+ if(!seeking)seek.value=song.currentTime;range(seek);$('#time').textContent=fmt(song.currentTime)+' / '+fmt(T.length/100)
+ let fresh=latest&&ms-latest<500
+ for(let ch of ['L','R']){
+ let v=fresh?db(readout[ch.toLowerCase()]): -120
+ id('m'+ch).value=v;id('n'+ch).textContent=v<=-100?'—':v.toFixed(1)+' dB'
+ }
+ id('levels').textContent=fresh?((readout.channels===1?'单声道 · ':'')+'峰值 '+db(max(readout.pl,readout.pr)).toFixed(1)+' dBFS · '+(q.gate>.2?'开门':'闭门')+(max(readout.pl,readout.pr)>.985?' · 削波风险':'')):(stream?'等待输入信号':'未采集')
+ if(testing){let part=stage();if(part===6)finish(!fresh?'输入信号中断':'完成');else guide.textContent=tasks[part]+' · '+Math.ceil(ends[part]-(performance.now()-started)/1000)+' 秒'}
+}
+let started=0,dataLog=[],tasks=['检查输入','保持房间安静','每隔两秒拍一次手','哼唱长音','正常讲话或唱歌','播放音乐'],ends=[5,20,35,50,70,130]
+function stage(){let j=ends.findIndex(s=>(performance.now()-started)/1000<s);return j<0?6:j}
+function collect(q,d){
+ let j=stage();if(j===6)return
+ dataLog[j].push([db(d.l),db(d.r),db(max(d.pl,d.pr)),q.level,q.kick,q.snare,q.attack])
+}
+function begin(){
+ if(testing){finish('停止');return}
+ if(!stream||performance.now()-latest>500||!latest){guide.textContent='请先启用音频输入';return}
+ dataLog=tasks.map(()=>[]);started=performance.now();testing=true;guide.classList.add('active');id('begin').textContent='停止测试'
+}
+function finish(reason){
+ testing=false;id('begin').textContent='开始测试';guide.classList.remove('active')
+ let rows=dataLog.map((a,j)=>{
+ if(!a.length)return {stage:tasks[j],samples:0}
+ const percentile=(k,p)=>a.map(row=>row[k]).sort((a,b)=>a-b)[Math.floor(p*(a.length-1))]
+ return {stage:tasks[j],samples:a.length,left:percentile(0,.5),right:percentile(1,.5),peak:percentile(2,1),level:percentile(3,.5),p95:percentile(3,.95),kick:a.filter(r=>r[4]).length,snare:a.filter(r=>r[5]).length}
+ })
+ let noise=rows[1],gate=noise.samples>600&&noise.p95>-95?Math.round(max(-80,min(-20,noise.p95+6))):null
+ report={reason,rows,channel:channel.selectedIndex,settings:{...cfg},suggestedGate:gate}
+ guide.textContent=reason+' · '+(gate?'建议噪声门 '+gate+' dBFS · 底噪段触发 '+(noise.kick+noise.snare)+' 次':'请查看报告及有效信号')
+ id('download').disabled=false
+}
+id('begin').onclick=begin;id('download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='ORTHO-Test.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+
+id('remoteHelp').onclick=id('pair').onclick=()=>id('pairBox').showModal();id('close').onclick=()=>id('pairBox').close();
+async function load(bytes,name,mime){
+ cover=name==='原创节奏';let token=++loading;song.pause();T=[];fileBands=reference=null;note.textContent='正在分析音频…'
+ try{
+ let decoder=new OfflineAudioContext(2,1,48000),buf=await decoder.decodeAudioData(bytes.slice(0))
+ if(token!==loading)return
+ fileBands=audioCore.analyse(buf);reference=audioCore.reference(fileBands);reanalyse();if(url)URL.revokeObjectURL(url)
+ url=URL.createObjectURL(new Blob([bytes],{type:name==='原创节奏'?'audio/wav':mime||$('input[type=file]').files[0]?.type||'audio/mpeg'}));song.src=url
+ seek.max=buf.duration;frame=-1;$('#track').textContent=name;$('#jump').hidden=name!=='原创节奏';note.textContent='已就绪 · 导入和拾音仅在本机处理'
+ }catch(e){note.textContent='无法解码，请选择 MP3 或 WAV'}
+}
+$('input[type=file]').onchange=async e=>{let f=e.target.files[0];if(f){mode.value='file';setMode();load(await f.arrayBuffer(),f.name)}}
+function play(){if(T.length)song.paused?song.play().catch(()=>note.textContent='播放失败，请重新导入'):song.pause()}
+$('#play').onclick=play;song.onplay=()=>{cover=false;frame=-1;$('#play').textContent='Ⅱ'};song.onpause=()=>$('#play').textContent='▶'
+seek.oninput=()=>{if(T.length)song.currentTime=+seek.value;range(seek)}
+$('#jump').onchange=e=>{if(T.length&&e.target.value!==''){song.currentTime=+e.target.value;e.target.value='';if(song.paused)play()}}
+let toggle=()=>document.body.classList.toggle('clean')
+canvas.onclick=()=>{if(!document.body.classList.contains('fold')&&!document.body.classList.contains('clean'))document.body.classList.add('fold');else toggle()};$('#clean').onclick=toggle;$('#fold').onclick=()=>document.body.classList.toggle('fold')
+$('#full').onclick=async()=>{try{await document.documentElement.requestFullscreen()}catch{}document.body.classList.add('clean')}
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)document.body.classList.remove('clean')}
+window.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;let action={s:'hold',b:'black',l:'live'}[e.key.toLowerCase()];if(action)standby(action);if(e.key==='Escape')document.body.classList.remove('clean');if(e.key.toLowerCase()==='h')toggle();if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();if(!e.repeat)play()}}
+requestAnimationFrame(loop)
+const compact=matchMedia('(max-width:1100px),(pointer:coarse)'),aside=$('aside'),nav=$('nav')
+let fileBands=null,reference=null
+function reanalyse(){bandDirty=false;
+ if(!fileBands)return
+ const a=audioCore.tracker(tune,reference),b=audioCore.tracker(tune)
+ const input={gain:0,gate:-75,attack:5,release:500}
+ T=fileBands.map(f=>a(f,input))
+ sim=mode.value==='sim'?fileBands.map(f=>b(f,input)):[]
+ frame=simIndex=-1;forced=true
+}
+function bandControls(){
+ const selector=id('whichBand'),host=id('envelopes')
+ for(let i=0;i<7;i++)selector.add(new Option(audioCore.names[i]+' · '+audioCore.edges[i]+'–'+audioCore.edges[i+1]+' 赫兹',i))
+ try{let saved=JSON.parse(localStorage.getItem('resona01:' + 'ortho84-bands'))
+ if(Array.isArray(saved)&&saved.length===7&&saved.every(x=>x.attack>=5&&x.attack<=200&&x.release>=30&&x.release<=1200&&x.gain>=0&&x.gain<=2))tune.bands=saved}catch{}
+ function commit(){
+ try{localStorage.setItem('resona01:' + 'ortho84-bands',JSON.stringify(tune.bands))}catch{}
+ if(isAB()||mode.value==='file')reanalyse()
+ else bandDirty=true
+ }
+ function show(){
+ let b=tune.bands[selector.selectedIndex]
+ host.replaceChildren()
+ for(let [key,label,lo,hi,step,unit] of [['gain','频段增益',0,200,1,'%'],['attack','起音时间',5,200,1,' 毫秒'],['release','释放时间',30,1200,10,' 毫秒']]){
+ let item=document.createElement('label')
+ item.innerHTML=label+'<output></output><input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">'
+ let el=item.lastChild
+ el.value=key==='gain'?Math.round(b.gain*100):b[key]
+ el.oninput=()=>{range(el);item.querySelector('output').textContent=el.value+unit;b[key]=+el.value/(key==='gain'?100:1)}
+ el.onchange=commit;el.oninput();host.append(item)
+ }
+ }
+ selector.onchange=show
+ id('resetBand').onclick=()=>{let i=selector.selectedIndex;tune.bands[i]=audioCore.defaults()[i];show();commit()}
+ id('resetAllBands').onclick=()=>{tune.bands=audioCore.defaults();show();commit()}
+ show()
+}
+function tuneControls(){
+ const mount=id('dynamics')
+ for(let [k,title,a,b,step,unit] of [['beat','节拍灵敏度',0,100,1,'%'],['compression','视觉动态压缩',0,100,1,'%'],['quiet','静音收束',.5,6,.1,' s'],['volume','文件音量',0,100,1,'%']]){
+ let el=document.createElement('label')
+ el.innerHTML=title+'<output></output><input type="range" min="'+a+'" max="'+b+'" step="'+step+'">'
+ let r=el.lastChild;r.value=tune[k];r.id='tune-'+k
+ let sync=()=>{range(r);el.querySelector('output').textContent=r.value+unit}
+ r.oninput=()=>{sync();if(k==='beat')return;tune[k]=+r.value;if(k==='volume')song.volume=tune.volume/100;else invalidate()}
+ r.onchange=()=>{if(k==='beat'){tune.beat=+r.value;if(['mic','line'].includes(mode.value))bandDirty=true;else reanalyse()}}
+ sync();mount.append(el)
+ }
+}
+function drawStrips(){id('bias').textContent=descriptions[bank.value]||'自定义运动参数'
+ {const sel=bank,box='styles'
+ let host=id(box)
+ if(host.children.length!==sel.options.length){
+ host.replaceChildren()
+ for(let opt of sel.options){
+ let b=document.createElement('button')
+ b.textContent=opt.text;b.onclick=()=>{if(sel.value!==opt.value){sel.value=opt.value;sel.dispatchEvent(new Event('change'))}
+ }
+ host.append(b)
+ }}
+ Array.from(host.children).forEach((b,i)=>{let on=i===sel.selectedIndex;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)})
+ }
+}
+let fxSaved={},fxMeters=[]
+function loadFX(){
+ try{
+  const s=JSON.parse(localStorage.getItem('resona01:' + 'ortho88fx')||localStorage.getItem('resona01:' + 'ortho87fx')||localStorage.getItem('resona01:' + 'ortho86fx')||localStorage.getItem('resona01:' + 'ortho85fx'))
+  if(s&&Number.isFinite(s.master))fxMaster=cl(s.master/100)*100
+  if(typeof s?.linkFX==="boolean")linkFX=s.linkFX; if(s?.banks)fxSaved=s.banks
+ }catch{}
+ selectFX()
+}
+function persistFX(){
+ fxSaved[bank.value]=effects.map(c=>({...c}))
+ try{localStorage.setItem('resona01:' + 'ortho88fx',JSON.stringify({linkFX,master:fxMaster,banks:fxSaved}))}catch{}
+}
+function selectFX(reset=false){previewSlice=false;previewDust=false;
+ let saved=fxSaved[bank.value]
+ effects=factoryFX(bank.value).map((c,i)=>!reset&&saved?.[i]?{...c,...saved[i]}:c)
+ renderFX()
+}
+function changedFX(rebuild=false){
+ persistFX()
+ forced=true
+ if(rebuild&&song.paused){frame=-1;simIndex=-1}
+ showFX()
+}
+function showFX(){
+ id('linkFX').textContent=linkFX?'特效联动 · 开':'特效联动 · 关'
+ id('linkFX').setAttribute('aria-pressed',linkFX)
+ id('linkFX').classList.toggle('active',linkFX)
+ id('mix').value=fxMaster;range(id('mix'));id('mixNum').textContent=fxMaster+'%'
+ id('fxMenu').textContent=fxDry?'原图':'特效 '+fxMaster+'%'
+ for(let j=0;j<effects.length;j++){
+  let c=effects[j],name=fxNames[j]
+  for(let b of [id('quick'+j),id('switch'+j)]){
+   b.classList.toggle('active',c.on)
+   b.setAttribute('aria-pressed',c.on)
+   b.textContent=(c.on?'− ':'+ ')+name
+  }
+ }
+}
+function renderFX(){
+ const host=id('lanes');host.replaceChildren();fxMeters=[]
+ for(let [j,c] of effects.entries()){
+  let div=document.createElement('div')
+  div.innerHTML='<hr><div class="row"><button id="switch'+j+'"></button><div class="bar"><i></i></div><button class="params">参数 ＋</button></div><div class="detail" hidden></div>'
+  if(j===0||j===3||j===8){const section=document.createElement('h4');section.textContent=j===8?'波形与时间':j?'光学滤镜':'形变与材质';host.append(section)}host.append(div)
+  let detail=div.lastChild,expand=div.querySelector('.params')
+  expand.onclick=()=>{detail.hidden=!detail.hidden;expand.textContent=detail.hidden?'参数 ＋':'参数 −';expand.setAttribute('aria-expanded',!detail.hidden)}
+  let meter=div.querySelector('i');fxMeters.push(meter)
+  if(j===1){
+   const hint=document.createElement('small')
+   hint.textContent='范围控制绸带跨度，强度控制摆幅。剥离使用更短的起音和释放时间。'
+   detail.append(hint)
+  }
+  if(j>=8){
+   const hint=document.createElement('small')
+   hint.textContent=['旋律持续时，相邻线束交错穿行。','低频冲击激起两组相互干涉的波纹。','起音模式只响应强瞬态，线束短暂错开。','起音模式在连续起音时触发，从左往右每片回看约 70 毫秒，最右约 1 秒。','高频延音从不同位置释放颗粒，离开线束后随风四散、淡出。风速控制向右推进，湍流控制上下翻飞。'][j-8]
+   detail.append(hint)
+  }
+  if(j===11){
+   const btn=document.createElement('button')
+   btn.textContent='持续预览切片'
+   btn.onclick=()=>{
+    previewSlice=!previewSlice
+    if(previewSlice)c.on=true
+    btn.textContent=previewSlice?'恢复音乐触发':'持续预览切片'
+    btn.classList.toggle('active',previewSlice)
+    changedFX(true)
+   }
+   detail.prepend(btn)
+  }
+  if(j===12){
+   const btn=document.createElement('button')
+   btn.textContent='持续预览颗粒'
+   btn.onclick=()=>{
+    previewDust=!previewDust
+    if(previewDust)c.on=true
+    btn.textContent=previewDust?'恢复音乐触发':'持续预览颗粒'
+    btn.classList.toggle('active',previewDust)
+    changedFX(true)
+   }
+   detail.prepend(btn)
+  }
+  const flip=()=>{if(j===12&&previewDust)detail.firstChild.click();if(j===11&&previewSlice)detail.firstChild.click();c.on=!c.on;changedFX(true)}
+  id('quick'+j).onclick=id('switch'+j).onclick=flip
+  for(let [key,label,opts] of [...(j===12?[['dye','粒子着色',['跟随原色','白炽衰减','色彩漂移','纯白']]]:[]),['source','驱动来源',fxSources],['trigger','触发方式',['起音','延音','骤降']],['blend','叠加方式',['自适应','优先','独立']]]){
+   let wrap=document.createElement('label'),sel=document.createElement('select')
+   wrap.className='selectLine';wrap.append(label,sel);detail.append(wrap)
+   opts.forEach((n,i)=>sel.add(new Option(n,i)));sel.selectedIndex=c[key];if(key==='dye'){sel.id='grainTint';sel.setAttribute('aria-label','粒子着色')}
+   sel.onchange=()=>{c[key]=sel.selectedIndex;changedFX(true)}
+  }
+  for(let [key,label,lo,hi,step,unit] of [['strength','强度',0,100,1,'%'],['range','影响范围',0,100,1,'%'],['attack','起音',5,400,5,' 毫秒'],['release','释放',100,2400,10,' 毫秒'],['response','音频响应',0,100,1,'%'],...(j===12?[['wind','风速',0,100,1,'%'],['turbulence','湍流',0,100,1,'%']]:[])]){
+   let wrap=document.createElement('label')
+   wrap.innerHTML=label+'<output></output><input type="range" min="'+lo+'" max="'+hi+'" step="'+step+'">'
+   detail.append(wrap)
+   let el=wrap.lastChild,update=()=>wrap.querySelector('output').textContent=el.value+unit
+   el.value=c[key];update()
+   el.oninput=()=>{c[key]=+el.value;update();changedFX()}
+   el.onchange=()=>changedFX(true)
+  }
+ }
+ showFX()
+}
+function initFX(){id('linkFX').onclick=()=>{linkFX=!linkFX;changedFX()}
+ fxNames.forEach((name,j)=>{
+  const b=document.createElement('button')
+  b.id='quick'+j
+  id(j===12?'fxStrip':j>=8?'waveStrip':j<3?'fxStrip':'optStrip').append(b)
+ })
+ id('mix').oninput=()=>{fxMaster=+id('mix').value;changedFX()}
+ id('fxReset').onclick=()=>{selectFX(true);changedFX(true)}
+ id('fxMenu').onclick=()=>{document.body.classList.remove('fold');id('fxTab').click()}
+ const dry=active=>{fxDry=active;resetFilm();forced=true;id('compare').textContent=active?'原图对照':'按住看原图';showFX()}
+ id('compare').onpointerdown=e=>{e.preventDefault();id('compare').setPointerCapture(e.pointerId);dry(true)}
+ id('compare').onlostpointercapture=()=>dry(false)
+ id('compare').oncontextmenu=e=>e.preventDefault()
+ window.addEventListener('keydown',e=>{if(!e.repeat&&e.code==='KeyV'&&!e.ctrlKey&&!e.altKey&&!e.metaKey)dry(true)})
+ window.addEventListener('keyup',e=>{if(e.code==='KeyV')dry(false)})
+ window.addEventListener('blur',()=>{if(fxDry)dry(false)})
+ loadFX()
+}
+function layout(){
+ aside.prepend(nav);id('hint').append(note);id('hint').after(id('jump'));document.body.classList.add('fold')
+ id('dismiss').textContent='×'
+ id('readings').prepend(id('bpm'))
+ id('tools').prepend(id('summary'),id('pair'),$('.file'),id('full'),id('standby'),id('clean'))
+ $('footer').append(id('mic'));if(!shareBtn.hidden){const sys=document.createElement('button');sys.textContent='系统音频';sys.onclick=()=>{document.body.classList.remove('fold');nav.children[0].click();shareBtn.click()};id('tools').insertBefore(sys,id('full'))}
+ id('fold').textContent='设置'
+ id('clean').textContent='演出'
+ tuneControls();bandControls();drawStrips();initFX()
+ let oldReset=id('reset').onclick
+ id('reset').onclick=()=>{oldReset();fxMaster=80;selectFX(true);changedFX(true);for(let [k,v] of Object.entries({beat:50,compression:0,quiet:2,volume:100})){let r=id('tune-'+k);r.value=v;r.oninput();r.onchange()}drawStrips()}
+}
+layout()
+id('dismiss').onclick=()=>document.body.classList.add('fold')
+nav.addEventListener('click',()=>aside.scrollTop=0)
+let touchY
+nav.addEventListener('touchstart',e=>touchY=e.touches[0].clientY,{passive:true})
+nav.addEventListener('touchend',e=>{if(compact.matches&&e.changedTouches[0].clientY-touchY>60)document.body.classList.add('fold')},{passive:true})
+function micState(on){id('mic').classList.toggle('hot',on);id('mic').textContent=on?'断开':'麦克风'}
+id('mic').onclick=()=>{
+ if(stream){disconnect();return}
+ mode.value='mic';setMode();document.body.classList.remove('fold');nav.querySelector('button').click();connect()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&ac?.state!=='running')ac?.resume().catch(()=>showDevice('请点重新连接恢复采集'))})
+let seeking=false
+seek.onpointerdown=()=>seeking=true
+for(let evt of ['pointerup','pointercancel','change','blur'])seek.addEventListener(evt,()=>seeking=false)
+id('demo').onclick=()=>{mode.value='file';setMode();demo()}
+function demo(){
+ const sr=24000,n=sr*32,s=new Float32Array(n),wav=new ArrayBuffer(n*2+44),w=new DataView(wav)
+ function tag(i,t){for(let j=0;j<t.length;j++)w.setUint8(i+j,t.charCodeAt(j))}
+ tag(0,'RIFF');w.setUint32(4,36+2*n,true);tag(8,'WAVEfmt ');w.setUint32(16,16,true)
+ w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,sr,true);w.setUint32(28,sr*2,true)
+ w.setUint16(32,2,true);w.setUint16(34,16,true);tag(36,'data');w.setUint32(40,n*2,true)
+ let seed=1999,last=0
+ for(let i=0;i<n;i++){
+ let t=i/sr,bar=Math.floor(t/2),p=t%2,k=Math.floor(p*8),u=p%.125,h=p%.25,b=p%.5
+ let root=[55,43.6535,65.4064,48.9994][bar%4],f=root*2**([0,7,12,15,19,12,10,7][k>>1]/12),chorus=bar>=8
+ let a=2*PI*root*b,lead=2*PI*f*2*h
+ let bass=.26*tanh(1.6*sin(a)+.37*sin(2*a))*exp(-4*b)*(1-exp(-250*b))
+ let pluck=.15*(sin(lead)+.32*sin(2.002*lead))*exp(-13*h)*(1-exp(-620*h))
+ let kick=([0,6,8,11].includes(k)||chorus&&k===14)?.82*sin(2*PI*(49*u+2.4*(1-exp(-44*u))))*exp(-25*u):0
+ seed=(Math.imul(1664525,seed)+1013904223)>>>0
+ let noise=seed/2147483648-1,sn=p%1-.5
+ let snap=sn<0?0:(.35*noise+.22*sin(2*PI*188*sn))*exp(-18*sn)
+ let hat=.082*(noise-last)*exp(-u*(k%4===2?45:130));last=noise
+ let pad=chorus?.105*tanh(2*sin(2*PI*2*root*p)+1.3*sin(2*PI*3*root*p))*min(1,15*p,15*(2-p)):0
+ s[i]=.85*tanh(bass+pluck+pad+(bar>=2?kick+hat:0)+(bar>=4?snap:0))*min(1,t*10,32-t)
+ w.setInt16(44+i*2,s[i]*32767,true)
+ }
+ load(wav,'原创节奏')
+}
+demo()</script></html>

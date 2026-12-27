@@ -29,7 +29,7 @@ function makeField(canvas){
  }
  function draw(ms,p,q,tint,drive,quality){
  if(ms-last<(quality===1?32:15))return
- let dt=min(.075,(ms-last)/1000);last=ms
+ let dt=min(.075,(ms-last)/1000);last=ms;window.noteDraw?.()
  for(let i=0;i<7;i++)levels[i]+=(q[i]-levels[i])*(1-exp(-dt*(q[i]>levels[i]?22:6)))
  let low=levels[0]*.68+levels[1]*.32,mid=(levels[2]+levels[3]+levels[4])/3,hi=(levels[5]+levels[6])*.5
  let amp=cl((low*.34+mid*.46+hi*.2)*1.65),pulse=[low*.73+mid*.27,low,mid,hi][drive]

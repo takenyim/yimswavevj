@@ -1,23 +1,45 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080a11"><title>RESONA · 现场视觉</title>
-<link rel="stylesheet" href="ui.css"></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f9ff"><title>RESONA 01.7 · 现场视觉</title>
+<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="v14.css"><link rel="stylesheet" href="light.css"><link rel="stylesheet" href="shell.css"><link rel="stylesheet" href="desk.css"></head><body>
 <header><div class="brand"><svg viewBox="0 0 38 30" aria-hidden="true"><path d="M1 15Q10 -9 19 15T37 15M1 15Q10 39 19 15T37 15M1 15C13 15 14 0 23 9S30 15 37 15"/></svg>RESONA</div>
-<nav><button data-m="0">光栅</button><button data-m="1">流体</button><button data-m="2">点阵</button><button data-m="3" class="on">混合</button></nav>
-<div class="tools"><button id="audioBtn">输入</button><button id="blackout" title="黑场 B">黑场</button><button id="full" title="全屏 F">全屏</button></div></header>
+<button id="inspectorBtn">设置</button><nav><button data-m="0">光栅</button><button data-m="1">流体</button><button data-m="2">点阵</button><button data-m="3" class="on">混合</button></nav>
+<div id="bpmMark"><i></i><b>—</b> BPM</div><div class="tools"><div id="inputMark"><span>输入</span><i></i><b>0%</b></div><button id="audioBtn">输入</button><button id="outBtn">输出 ↗</button><button id="deskToggle" hidden>控制台</button><button id="blackout" title="黑场 B">黑场</button><button id="full" title="全屏 F">全屏</button></div></header>
 <main><canvas id="art" aria-label="混合画面，点击隐藏控制栏"></canvas>
+<div id="direct" aria-label="画面快捷控制"></div>
 <div id="status"><span id="led"></span><span id="source">无声预演</span><div id="meters"></div><span id="fps"></span></div>
 <div id="mix">
 <div id="scenes"><small>HYBRID　/　场景</small><div class="row"><button>折光膜</button><button>潮汐线</button><button>星尘</button></div></div>
-<div id="faders"></div><div class="row"><button id="edit">高级设置</button><button id="clean">净屏</button></div>
+<div id="faders"></div><div class="row"><button id="edit">高级设置</button></div>
 </div></main>
-<section id="input" hidden><div class="row"><b>共用输入</b><button data-close>关闭</button></div>
-<p>从这里接入，切换画面可继续播放。各模式自带的音源仅供该模式使用。离线演出前，请联网打开一次光栅并按需准备人声资源。</p>
-<div class="row"><button id="fileBtn">导入音乐</button><button id="mic">麦克风</button><button id="stop">停止</button></div>
-<input type="file" accept="audio/*" id="file" hidden><audio controls hidden></audio>
-<label>音频设备<select id="device"><option value="">系统默认输入</option></select></label>
-<div class="row"><button id="demo">无声预演</button><button id="native">使用独立输入</button></div><p id="info"></p></section>
+<section id="input" class="welcome">
+<div class="sky" aria-hidden="true"></div>
+<div class="entrance">
+<div class="topline"><span>RESONA　/　01.7</span><button id="lang">EN</button><button id="back" hidden>返回画面</button></div>
+<div class="intro"><small>LIVE VISUAL INSTRUMENT</small><h1>让声音流动<span>．</span></h1><p id="subtitle">选择输入，随时切换画面</p></div>
+<div class="sources"></div>
+<div id="options" hidden>
+<div id="route" hidden><label><span>输入设备</span><select id="device"><option value="">系统默认</option></select></label>
+<label><span>通道</span><select id="channel"><option value="mix">自动 / 立体声</option></select></label>
+<label><span>增益</span><input id="gain" type="range" min="-18" max="24" value="0"><output>0 dB</output></label>
+<div id="meter"><div></div></div><div class="row"><button id="refresh">刷新设备</button><button id="calibrate">测底噪</button><button id="connect" class="go">启用输入</button></div></div>
+<div id="midiRoute" hidden><label><span>MIDI 设备</span><select id="midis"></select></label><label><span>通道</span><select id="midich"></select></label><div class="row"><button id="midiOff">断开 MIDI</button><button id="midiOn" class="go">连接 MIDI</button></div></div>
+<div id="fileRoute" hidden><audio controls hidden></audio><div class="row"><button id="other">选择音乐</button><button id="prev">上一首</button><button id="next">下一首</button><button id="loop">循环</button></div><select id="playlist" aria-label="播放列表"></select></div>
+</div>
+<input type="file" accept="audio/*" multiple id="file" hidden>
+<div class="minor"><button id="share">共享系统音频</button><button id="demo">无声预览　→</button></div>
+<p id="info" role="status"></p>
+<div class="row actions"><button id="stop" hidden>停止输入</button><button id="enter" class="go" hidden>进入演出　→</button></div>
+</div></section>
+<div id="stats"><div id="frameMark">— FPS　— ms</div><div id="latMark" title="估算采集、分析窗口和显示等待，未包含设备与视觉缓动全链路">延迟 —</div></div>
+
 <section id="pro" hidden><div class="row"><b>混合设置</b><button data-close>关闭</button></div>
 <p>光栅确定起伏，流体推动波面，点阵沿波面取样。将任意一项推至零可单独去除。</p>
 <div id="fine"></div><label>节奏驱动<select id="driver"><option>全频</option><option>低频</option><option>中频</option><option>高频</option></select></label><label>色彩<select id="tint"><option>极光</option><option>琥珀</option><option>银白</option><option>蓝紫</option></select></label><label>渲染上限<select id="quality"><option>自动 · 60 帧</option><option>720p · 30 帧</option><option>1080p · 60 帧</option></select></label>
 <div class="row"><button id="reset">还原场景</button><button id="keep">保存到本机</button></div></section>
+<aside id="inspector" hidden>
+<div class="row"><div><small id="model"></small><h2 id="presetName"></h2></div><button id="foldStudio" aria-label="收起编辑栏">×</button></div>
+<div class="settingHead"><button id="bankBtn">场景预览</button><label>高级选项 <input type="checkbox" id="advanced"></label></div>
+<div id="panelTabs"></div><div id="spectrum" hidden></div><div id="knobs"></div><div id="extra"></div>
+<div id="desk" hidden><div id="rack"></div><div id="columns"></div></div></aside>
+<section id="library" hidden><div class="row"><b>场景</b><button data-close>关闭</button></div><div id="cards"></div></section>
 <div id="notice" hidden></div><button id="curtain" hidden aria-label="退出黑场"></button>
-<script src="field.js"></script><script src="stage.js"></script></body></html>
+<script src="field.js"></script><script src="stage.js"></script><script src="sound.js"></script><script src="studio.js"></script><script src="v14.js"></script><script src="editor.js"></script><script src="desk.js"></script><script src="output.js"></script></body></html>
