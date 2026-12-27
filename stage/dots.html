@@ -1,0 +1,1405 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LATTICE / 05.1.1 — ORBIT + OP + SILK + VINYL</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090909;color:#eee;font:12px "Segoe UI","Microsoft YaHei",sans-serif;--a:#d4fc79}canvas{position:fixed;inset:0;width:100%;height:100%}
+header,footer,section,#notice{position:fixed;transition:opacity .3s}header,footer{left:0;right:0;display:flex;gap:15px;align-items:center;padding:0 3vw}header{height:76px;top:0;background:linear-gradient(#090909e6,transparent)}footer{bottom:0;height:86px;background:linear-gradient(transparent,#090909eb)}
+strong{font:600 17px Arial;letter-spacing:4px}small,#clock,#tempo,.val{font:11px Consolas,monospace;letter-spacing:1px;color:#aaa}#state{color:var(--a)}.space{flex:1}button,select{cursor:pointer;color:inherit;font:inherit;border:1px solid #ffffff35;background:#101010df;border-radius:30px;padding:9px 16px;white-space:nowrap}
+button:hover,button.on{border-color:var(--a);color:var(--a)}#play{background:var(--a);color:#111;height:43px;width:43px;padding:0;font-size:16px;flex:none}#name{max-width:20vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+input{accent-color:var(--a);cursor:pointer;margin:0;min-width:0;height:4px}#seek{flex:1}section{right:3vw;top:74px;max-height:calc(100% - 164px);overflow:auto;background:#101010fa;padding:22px;width:min(305px,94vw);border:1px solid #333;border-radius:14px}label{display:grid;grid-template-columns:65px 1fr 46px;align-items:center;margin:19px 0;gap:9px}.val{text-align:right}h3{font-size:12px;font-weight:500;letter-spacing:1px;margin:0 0 13px;color:#ccc}#meter div{display:grid;grid-template-columns:47px 1fr 80px;align-items:center;gap:8px;margin:9px 0;color:#aaa;font:11px Consolas,"Microsoft YaHei"}i{background:#343434;height:3px}b{display:block;background:var(--a);height:100%;transform-origin:left;transform:scaleX(0)}hr{border:0;border-top:1px solid #333;margin:20px 0}#notice{bottom:94px;left:50%;transform:translateX(-50%);background:#111;padding:10px 16px;border-radius:8px}#notice:empty{display:none}.clean{cursor:none}.clean header,.clean footer,.clean section{opacity:0;pointer-events:none}
+@media(max-width:760px){header,footer{gap:7px}button{padding:8px 10px}small,#clock,#tempo{display:none}footer{flex-wrap:wrap;justify-content:center;align-content:center;gap:10px;height:110px}#seek{flex-basis:46%}#name{max-width:27vw}section{max-height:calc(100% - 190px)}strong{font-size:14px;letter-spacing:2px}}
+
+#perf{font:12px Consolas,monospace;white-space:nowrap;color:#eee;font-variant-numeric:tabular-nums}
+#interval{color:#aaa;font-size:11px}
+body.pinStats #perf{position:fixed;top:14px;right:16px;background:#090909dc;padding:6px 10px;border-radius:5px;z-index:3}
+body.pinStats:not(.clean) #perf{position:static;background:none;padding:0}
+@media(max-width:650px){#interval,#engine{display:none}}
+@media(max-width:380px){header{gap:4px}header strong{font-size:12px;letter-spacing:1px}header button{padding:7px}}
+
+section{width:min(329px,94vw);padding:16px;top:66px;max-height:calc(100dvh - 145px);scrollbar-width:thin;scrollbar-color:#444 #151515}
+nav,.tools,#modes{display:flex;gap:5px}nav button,.tools button{flex:1}section button,#modes button{padding:7px 11px;border-radius:7px}
+section button.on,#modes button.on{background:#d4fc7912;border-color:#d4fc7977;color:var(--a)}
+section label{margin:13px 0;grid-template-columns:60px 1fr 55px}section h3{margin:17px 0 7px;color:#aaa;font-size:11px}
+#meter button{display:grid;align-items:center;grid-template-columns:58px 1fr 78px;gap:8px;padding:5px 7px;width:100%;background:none;border-color:transparent;text-align:left;font-size:11px}
+#meter button.on{background:#ffffff0d;color:var(--a)}#meter button.muted{opacity:.5}
+#meter em{font:11px Consolas,monospace;text-align:right}#meter i{height:4px}#meter b{background:currentColor}
+.tools{margin:10px 0 6px}#hint,#saved,#main p{color:#999;font-size:11px}#saved{margin-bottom:0}
+@media(max-width:1050px){#interval,header small{display:none}header{gap:8px}}
+@media(max-width:760px){header{height:92px;align-content:center;flex-wrap:wrap}#modes{order:9;width:100%;justify-content:center}section{top:93px;max-height:calc(100dvh - 201px)}}
+@media(min-width:550px) and (max-width:760px){#seek{flex:1}footer{height:78px}}
+#auto{position:relative;overflow:hidden}#auto.on:after{content:"";position:absolute;bottom:0;left:0;height:2px;background:var(--a);width:var(--progress,0%)}
+@media(max-width:1070px){header{gap:7px}#interval,header small{display:none}}
+@media(max-width:850px){#engine,#tempo{display:none}}
+@media(max-width:890px){#tempo{display:none}}@media(max-width:400px){#modes button{padding:7px 6px;font-size:11px}}
+#strengths label{font-family:Consolas,monospace;letter-spacing:1px}#strengths .current,#strengths .current .val{color:var(--a)}
+#autoWrap{position:relative;display:flex}#autoStage{position:absolute;top:100%;width:100%;text-align:center;font-size:10px;color:var(--a);white-space:nowrap}
+#inputMeter{display:flex;gap:5px;align-items:center;color:var(--a);font:11px Consolas,"Microsoft YaHei",monospace;white-space:nowrap}
+#inputMeter i{width:48px}#inputPct{width:4ch;text-align:right}
+@media(max-width:1260px){#interval,header small{display:none}header{gap:7px}}
+@media(max-width:1040px){#engine,#inputMeter i{display:none}header button{padding:8px 10px}}
+@media(max-width:940px){#tempo{display:none}}
+@media(max-width:760px){section{top:104px}}
+@media(max-width:420px){header{gap:4px}header button{padding:7px}header strong{font-size:12px;letter-spacing:1px}#perf{font-size:10px}}
+@media(max-width:355px){header strong{display:none}}
+
+@media(max-width:1350px){header small,#interval{display:none}header{gap:6px}}
+@media(max-width:1130px){#engine,#inputMeter i{display:none}}
+@media(max-width:1040px){#tempo{display:none}}
+@media(max-width:860px){#modes button{padding:7px 6px}#modes{gap:3px}}
+@media(max-width:360px){#modes button{padding:7px 4px;font-size:10px}}
+</style>
+<canvas id="view"></canvas>
+<header><strong>LATTICE</strong><small>05.1.1</small><div id="modes"><button id="ORBIT">ORBIT</button><button id="OP">OP 挤压</button><button id="SILK" title="3 丝绸">SILK</button><button id="VINYL" title="4 黏性刻纹">VINYL</button><div id="autoWrap"><button id="auto" aria-pressed="false" title="A 自动切换 · 1 / 2 / 3 / 4 临时接管 8 秒 · 再按 A 关闭">AUTO</button><span id="autoStage"></span></div></div><span class="space"></span><small id="state">● IDLE</small><span id="tempo">— BPM</span><span id="inputMeter" title="增益前 RMS 电平 · −60 至 0 dBFS 对应 0 至 100%"><span>输入</span><i><b id="inputBar"></b></i><span id="inputPct">0%</span></span><span id="perf" title="每秒刷新，P 键可在演出时显示帧率"><span id="engine" style="color:#999;font-size:10px;margin-right:6px"></span><span id="fps">— FPS</span><span id="interval"> · — ms</span></span><button id="params">调节</button><button id="present" title="F 进入演出，单击画面显示控制">全屏演出 ↗</button></header>
+<footer><button id="play" aria-label="播放或暂停">▶</button><span id="name">内置节奏</span><span id="clock">0:00</span><input id="seek" aria-label="播放位置" type="range" min="0" max="1000" value="0"><button id="demo">内置节奏</button><button id="file">导入音乐</button><input type="file" accept="audio/*" id="pick" hidden><button id="mic">麦克风</button></footer>
+<section id="panel" hidden>
+<nav><button id="mainTab" class="on">演出控制</button><button id="bandsTab">七段校准</button></nav>
+<div id="mix" hidden>
+<h3>频段电平　 /　Hz</h3><div id="meter"></div>
+<div class="tools"><button id="enable"></button><button id="solo">SOLO</button><button id="test">模拟脉冲</button></div>
+<div id="hint">模拟仅在静音待机时可用，不发声</div>
+<h3>音频　/　三种风格共享</h3><div id="sound"></div>
+
+<button id="resetBand">重置本段</button>
+</div>
+<div id="main"><h3>风格强度</h3><div id="strengths"></div><hr><h3>全局</h3><div id="controls"></div><hr>
+<button id="reset">恢复全部默认</button><p>空格 播放　H 隐藏　P 演出帧率</p><p>1 ORBIT　2 OP　3 SILK　4 VINYL　A 自动　F 全屏</p></div>
+<p id="saved"></p></section><div id="notice" role="status"></div><audio id="audio" loop></audio>
+<script>
+'use strict';
+function createVJAudio(){
+ const edges=[30,80,200,500,1500,3500,7000,14000]
+ const names=['超低频','低频','低中频','中频','中高频','高频','极高频']
+ const defaults=()=>names.map((_,i)=>({attack:[10,28,12,35,18,8,6][i],release:[150,310,140,300,180,110,90][i],gain:1,sens:.5,on:true}))
+ const {min,max,sqrt,exp,round,log10,PI}=Math,cl=x=>max(0,min(1,x))
+ // Each band uses a Butterworth high-pass and low-pass pair. Keep state across blocks.
+ function sampler(sr,publish){
+  const co=new Float64Array(14*7),sums=new Float64Array(8)
+  for(let j=0;j<14;j++){
+   let hi=j%2===0,h=edges[(j+1)>>1],w=2*PI*min(h/sr,.48)
+   let c=Math.cos(w),a=Math.sin(w)/Math.SQRT2,k=1/(1+a),b=(1+(hi?c:-c))*k/2
+   co.set([b,(hi?-2:2)*b,b,2*c*k,(a-1)*k],7*j)
+  }
+  let n=0,offset=0,tick=1,dc=0,L=0,R=0,pl=0,pr=0,oldCh=-1
+  function flush(stereo){
+   if(!n)return
+   publish({f:Array.from(sums,v=>sqrt(v/n)),l:sqrt(L/n),r:sqrt(R/n),pl,pr,channels:stereo?2:1})
+   sums.fill(0);L=R=pl=pr=n=0
+  }
+  function push(l,r,ch=0,cut=0){
+   if(ch!==oldCh){
+    for(let i=5;i<co.length;i+=7)co[i]=co[i+1]=0
+    n=offset=dc=L=R=pl=pr=0;tick=1;sums.fill(0);oldCh=ch
+   }
+   let hp=1-exp(-2*PI*cut/sr)
+   for(let i=0;i<l.length;i++){
+    let x=l[i],y=r?r[i]:0
+    L+=x*x;R+=y*y;pl=max(pl,Math.abs(x));pr=max(pr,Math.abs(y))
+    let v=ch===1?y:ch===2&&r?(x+y)*.5:x
+    dc+=hp*(v-dc);if(hp)v-=dc
+    sums[0]+=v*v
+    let a=v
+    for(let j=0;j<14;j++){
+     const k=j*7,z=co[k]*a+co[k+5]
+     co[k+5]=co[k+1]*a+co[k+3]*z+co[k+6]
+     co[k+6]=co[k+2]*a+co[k+4]*z
+     if(j&1){if(edges[j>>1]<sr*.48)sums[(j>>1)+1]+=z*z;a=v}else a=z
+    }
+    n++;offset++
+    if(offset>=round(sr*tick/100)){flush(!!r);tick++}
+   }
+  }
+  return {push,flush}
+ }
+ function analyse(buf){
+  let rows=[],s=sampler(buf.sampleRate,d=>rows.push(d.f))
+  s.push(buf.getChannelData(0),buf.numberOfChannels>1?buf.getChannelData(1):null,2);s.flush(buf.numberOfChannels>1)
+  return rows
+ }
+ function reference(rows){
+  const v=Array.from({length:8},(_,k)=>Float32Array.from(rows,r=>r[k]).sort()[Math.floor(rows.length*.98)]||0)
+  return v.map((x,i)=>max(.0001,x,v[0]*(i>5?.18:.08)))
+ }
+ function tracker(cfg,refs){
+  let ref=[.18,.12,.12,.09,.09,.07,.046,.036],floor=[.07,.05,.05,.035,.035,.03,.028,.021]
+  let avg=new Float64Array(8),env=new Float64Array(7),last=new Int32Array(7).fill(-100)
+  let n=0,gate=0,history=[],phase=0,period=0,confidence=0,prev=null,before=null,lk=-90,ls=-90,center=.4,sustain=0,base=0,mel=0,silent=0
+  return (f,input)=>{
+   n++
+   const gain=10**(input.gain/20),level=20*log10(max(1e-6,f[0]*gain))
+   let target=cl((level-input.gate+3)/6);target*=target*(3-2*target)
+   gate+=(target-gate)*(1-exp(-10/max(1,target>gate?input.attack:input.release)))
+   if(gate<.001)gate=0
+   const raw=[],rise=[],bands=[],events=[]
+   for(let i=0;i<8;i++){
+    let s=f[i]*gain*gate,c=i?cfg.bands[i-1]:null
+    ref[i]=max(floor[i],ref[i]*.999,s,i>5?ref[0]*.16:0)
+    const value=cl((s/(refs?refs[i]:ref[i]))**.67*(c?(c.on?c.gain:0):1))
+    raw.push(value)
+    let r=max(0,value-avg[i]);rise.push(r)
+    avg[i]+=(value-avg[i])*.0593
+    if(!i)continue
+    let k=i-1
+    env[k]+=(value-env[k])*(1-exp(-10/max(1,value>env[k]?c.attack:c.release)))
+    if(!c.on)env[k]=0
+    bands.push(env[k])
+    let fired=r>.28-.19*c.sens&&value>.13&&n-last[k]>=10&&(!prev||value>prev.raw[i]+.035)
+    if(fired)last[k]=n
+    events.push(fired?cl(r*2.4):0)
+   }
+   let vol=raw[0],bass=max(bands[0],bands[1]),mid=bands[3],high=bands[4],air=.55*bands[5]+.45*bands[6]
+   let [dv,dk,db,dl,dm,dh,dt,da]=rise,lowRise=max(dk,db*.82),top=max(dt,da)
+   const attack=cl(1.4*dv+dm+.7*dh+.6*top),flux=cl(lowRise*1.7+dh+top+.5*dv)
+   center+=((mid*.34+high*.77+air*.95)/(bands[2]+mid+high+air+.001)-center)*.0835
+   sustain+=((mid*.65+high*.35)-sustain)*.03875;base+=(sustain-base)*.00652
+   mel+=(cl(.65*sustain+1.7*max(0,sustain-base)+.52*max(0,mid-bass)+.4*dm-.23*air)-mel)*.054
+   history.push(flux);if(history.length>1200)history.shift()
+   silent=vol<.008?silent+1:0
+   if(silent===250){history=[];period=confidence=0}
+   if(history.length>=300&&n%100===0){
+    let best=0
+    for(let j=34;j<=100;j++){
+     let a=.01,b=.01,s=0
+     for(let i=j;i<history.length;i++){let v=history[i],u=history[i-j];a+=v*v;b+=u*u;s+=u*v}
+     s/=sqrt(a*b);if(s>best){best=s;period=j}
+    }
+    confidence=cl((best-.23)*2);let score=0
+    for(let j=0;j<period;j++){let a=0;for(let i=j;i<history.length;i+=period)a+=history[i];if(a>score){phase=n-history.length+1+j;score=a}}
+   }
+   let beat=period?confidence*exp(-((n-phase-round((n-phase)/period)*period)**2)/76):0
+   const hit=cl(lowRise*2.25+.42*dl+.24*dv-.53*top-.12*avg[1])
+   const snap=cl(dt*.65+da*.4+dh*.87+dm*.68+dl*.44+dv*.43-lowRise*.43)
+   let kick=0,snare=0
+   if(prev){
+    let threshold=(50-cfg.beat)*.003
+    if(n-lk>=24&&max(prev.raw[1],prev.raw[2])>.23&&prev.hit>.46+threshold&&prev.hit>=(before?.hit||0)&&prev.hit>hit){
+     lk=n;kick=(.48+.83*prev.hit)*(.4+.6*max(bands[0],bands[1]))
+    }
+    let sc=.62*prev.snap+.16*prev.attack+.12*prev.top+.1*prev.beat
+    if(n-ls>=18&&prev.top>.5&&prev.raw[5]>.28&&prev.raw[3]>.21&&prev.snap>.44&&sc>.70+(refs?0:.065)+threshold*.7&&prev.attack>.35&&prev.snap>=(before?.snap||0)&&prev.snap>snap){
+     ls=n;snare=sc*(.45+.55*bands[2])
+    }
+   }
+   before=prev;prev={raw,hit,snap,attack,top:max(raw[6],raw[7]),beat}
+   return {bands,events,vol,bass,mid,high,air,attack,sustain,mel,center,kick,snare,beat,confidence,level,gate,bpm:confidence>.18?round((period<=44?3000:6000)/period):0}
+  }
+ }
+ function worklet(){
+  return createVJAudio.toString()+`
+  class Capture extends AudioWorkletProcessor{
+   constructor(){super();this.cfg={ch:0,cut:35};this.port.onmessage=e=>this.cfg=e.data;this.meter=createVJAudio().sampler(sampleRate,d=>this.port.postMessage(d))}
+   process(inputs,outputs){
+    for(const c of outputs[0])c.fill(0)
+    let [l,r]=inputs[0]
+    if(l)this.meter.push(l,r,this.cfg.ch,this.cfg.cut)
+    return true
+   }
+  }
+  registerProcessor("ortho",Capture)`
+ }
+ return {edges,names,defaults,sampler,analyse,reference,tracker,worklet}
+}
+
+
+const $=id=>document.getElementById(id),audio=$('audio'),core=createVJAudio(),cfg={beat:50,bands:core.defaults()},opts={},defaults=[
+['size','盘面尺寸',58,110,94],['ratePct','转速倍数',25,400,100],['tone','点阵大小',45,145,100],['back','背景亮度',0,150,87],['response','背景响应',0,150,100],['gain','输入增益',-18,24,0],['orbitPower','ORBIT',0,150,100],['opPower','OP',0,150,100],['silkPower','SILK',0,150,100],['vinylPower','VINYL',0,150,100]]
+
+const names=['底鼓','贝斯','军鼓','旋律','中高频','踩镲','镲片']
+const storageKey='lattice.v043.settings'
+let mode='ORBIT',selected=0,solo=-1,test=-1,testTime=0,op=0,silk=0
+const audioDefs=[['gain','频段增益',0,200,100,'%'],['sens','灵敏度',0,100,50,'%'],['attack','起音',5,200,10,'ms'],['release','释放',30,1200,150,'ms']]
+const audioDefault=i=>({gain:100,sens:50,attack:[6,10,6,12,8,5,5][i],release:[115,180,90,180,120,80,65][i],on:true})
+const sound=names.map((_,i)=>audioDefault(i)),maps={ORBIT:'轨道牵引',OP:'波纹挤压',SILK:'丝绸起伏',VINYL:'黏性刻纹'}
+const rateSteps=[25,50,100,200,300,400]
+const inputs=[]
+function slider(parent,def,obj,change){
+ const [key,title,lo,hi,val,unit]=def,el=document.createElement('label')
+ el.innerHTML=title+'<input type="range" aria-label="'+title+'" min="'+lo+'" max="'+hi+'"><span class="val"></span>'
+ $(parent).append(el)
+ const r=el.querySelector('input')
+ const rate=key==='ratePct'
+ if(rate){r.min=0;r.max=rateSteps.length-1;r.step=1}
+ function refresh(){
+   r.value=rate?rateSteps.indexOf(obj[key]):obj[key]
+   const label=rate?obj[key]/100+'×':obj[key]+unit
+   el.lastChild.textContent=label
+   if(rate)r.setAttribute('aria-valuetext',label)
+ }
+ r.oninput=()=>{obj[key]=rate?rateSteps[+r.value]:+r.value;refresh();change();save()}
+ refresh();return refresh
+}
+function restoreValues(dest,data,defs){
+ for(const [k,,lo,hi] of defs)if(Number.isFinite(data?.[k]))dest[k]=Math.max(lo,Math.min(hi,data[k]))
+}
+for(const [k,,,,v] of defaults) opts[k]=v
+try{
+ const state=JSON.parse(localStorage.getItem(storageKey)||localStorage.getItem('lattice.v03.settings')||'{}')
+ restoreValues(opts,state.opts,defaults)
+ opts.ratePct=rateSteps.reduce((a,b)=>Math.abs(a-opts.ratePct)<=Math.abs(b-opts.ratePct)?a:b)
+ if(Object.hasOwn(maps,state.mode))mode=state.mode
+ names.forEach((_,i)=>{
+ restoreValues(sound[i],state.sound?.[i],audioDefs)
+ sound[i].on=state.sound?.[i]?.on!==false
+ })
+}catch{}
+function save(){
+ try{localStorage.setItem(storageKey,JSON.stringify({mode,sound,opts}));$('saved').textContent='已保存到本机'}
+ catch{$('saved').textContent='浏览器未允许保存，仅本次有效'}
+}
+function tune(){
+ sound.forEach((v,i)=>Object.assign(cfg.bands[i],{...v,gain:v.gain/100,sens:v.sens/100}))
+}
+for(const def of defaults)inputs.push(slider(def[0].endsWith('Power')?'strengths':'controls',[...def,({gain:' dB',hole:''}[def[0]]??'%')],opts,()=>{}))
+const rows=names.map((name,i)=>{
+ const row=document.createElement('button')
+ row.innerHTML='<span>0'+(i+1)+' '+name+'</span><i><b></b></i><em>'+core.edges[i]+'–'+core.edges[i+1]+'</em>'
+ row.onclick=()=>{selected=i;if(solo>=0)solo=sound[i].on?i:-1;if(test>=0&&sound[i].on)return startTest(i);if(test>=0)stopTest();refreshPanel()}
+ $('meter').append(row);return row
+})
+const bars=rows.map(row=>row.querySelector('b'))
+function active(i){return sound[i].on&&(solo===-1||solo===i)}
+function highlightStyle(){
+ for(const m of Object.keys(maps))$(m).setAttribute('aria-pressed',$(m).classList.toggle('on',m===mode))
+ $('strengths').querySelectorAll('label').forEach((el,i)=>el.classList.toggle('current',Object.keys(maps)[i]===mode))
+}
+function refreshPanel(){
+ highlightStyle()
+ rows.forEach((r,i)=>{
+ r.classList.toggle('muted',!active(i));r.setAttribute('aria-pressed',r.classList.toggle('on',i===selected))
+ r.lastChild.textContent=!sound[i].on?'OFF':core.edges[i]+'–'+core.edges[i+1]
+ })
+ $('enable').textContent=names[selected]+(sound[selected].on?' ON':' OFF')
+ $('enable').classList.toggle('on',sound[selected].on)
+ $('test').classList.toggle('on',test>=0);$('test').textContent=test>=0?'停止模拟':'模拟脉冲'
+ $('solo').classList.toggle('on',solo===selected)
+ $('hint').textContent=test>=0?'无声模拟 · 点击其他频段切换测试':solo>=0?'独奏中 · '+names[solo]+'　点击 SOLO 退出':'模拟仅在静音待机时可用，不发声'
+ $('sound').replaceChildren()
+ audioDefs.forEach(d=>slider('sound',d,sound[selected],tune))
+ tune()
+}
+// Musical time is independent of the platter multiplier. Keep counting across loops.
+let automatic=false,styleAge=0,holdBeats=0,fadeBeats=0,fadeAge=0,fadeFrom=0,fromSilk=0
+let vinyl=0,fromVinyl=0
+let elapsedStyle=0,fadeSeconds=0,manualLeft=0,autoStage=''
+function scheduleStyle(){
+ elapsedStyle=fadeSeconds=manualLeft=0
+ styleAge=fadeBeats=fadeAge=0
+ holdBeats=16+8*Math.floor(Math.random()*3)
+}
+function setAutomatic(on){
+ automatic=on
+ autoStage=on?'驻留':''
+ scheduleStyle()
+ $('auto').classList.toggle('on',on)
+ $('auto').setAttribute('aria-pressed',String(on))
+ $('auto').style.setProperty('--progress','0%')
+}
+$('auto').onclick=()=>setAutomatic(!automatic)
+function updateStyle(dt,running,seconds=dt){
+ if(automatic)autoStage=test>=0?'模拟暂停':solo>=0?'独听暂停':!running?'暂停':restAge>=.46?'静音等待':''
+ if(automatic&&!autoStage&&manualLeft>0){
+   manualLeft=max(0,manualLeft-seconds)
+   autoStage='接管 '+Math.ceil(manualLeft)+'s'
+ }
+ if(automatic&&!autoStage){
+   const beats=dt*tempo/60
+   if(fadeBeats){
+     autoStage='转场'
+     fadeSeconds+=seconds
+     fadeAge=max(fadeAge+beats,fadeBeats*fadeSeconds/4)
+     const t=ease01(fadeAge/fadeBeats)
+     vinyl=fromVinyl+(Number(mode==='VINYL')-fromVinyl)*t
+     if(mode!=='VINYL'){
+       op=fadeFrom+(Number(mode==='OP')-fadeFrom)*t
+       silk=fromSilk+(Number(mode==='SILK')-fromSilk)*t
+     }
+     if(fadeAge>=fadeBeats){scheduleStyle();autoStage='驻留'}
+   }else{
+     styleAge+=beats
+     elapsedStyle+=seconds
+     const waiting=styleAge>=holdBeats||elapsedStyle>=14
+     autoStage=waiting?'等重拍':'驻留'
+     const change=Math.abs(contrast)>.29
+     const pulse=sample.beat>.42||sample.kick>.35
+     if(waiting&&(pulse||styleAge>=holdBeats+8||elapsedStyle>=18)){
+       autoStage='转场'
+       fromVinyl=vinyl
+       fadeBeats=change?4:8
+       const choices=Object.keys(maps).filter(m=>m!==mode)
+       mode=choices[Math.floor(Math.random()*choices.length)]
+       if(vinyl===1){op=Number(mode==='OP');silk=Number(mode==='SILK')}
+       fadeFrom=op;fromSilk=silk
+       highlightStyle()
+     }
+   }
+ }
+ if(!fadeBeats){
+   if(mode==='VINYL'){vinyl=min(1,vinyl+dt*1.5);return}
+   if(vinyl===1){op=Number(mode==='OP');silk=Number(mode==='SILK')}
+   vinyl=max(0,vinyl-dt*1.5)
+   const x=Number(mode==='OP')-op,y=Number(mode==='SILK')-silk
+   const t=min(1,dt*1.5/max(.00001,Math.abs(x),Math.abs(y),Math.abs(x+y)))
+   op+=x*t;silk+=y*t
+ }
+}
+function switchStyle(m){
+ if(automatic){scheduleStyle();manualLeft=8}
+ mode=m;refreshPanel();save()
+}
+function paintAuto(){
+ const progress=manualLeft?1-manualLeft/8:fadeBeats?fadeAge/fadeBeats:
+   .8*min(1,max(styleAge/holdBeats,elapsedStyle/14))+.2*max(0,(styleAge-holdBeats)/8,(elapsedStyle-14)/4)
+ $('auto').style.setProperty('--progress',(automatic?Math.round(100*min(1,progress)):0)+'%')
+ $('autoStage').textContent=autoStage
+}
+for(const m of Object.keys(maps))$(m).onclick=()=>switchStyle(m)
+function tab(main){
+ $('mix').hidden=main;$('main').hidden=!main
+ $('bandsTab').classList.toggle('on',!main);$('mainTab').classList.toggle('on',main);$('panel').scrollTop=0
+}
+$('bandsTab').onclick=()=>tab(false);$('mainTab').onclick=()=>tab(true)
+$('params').onclick=()=>{$('panel').hidden=!$('panel').hidden;$('params').classList.toggle('on',!$('panel').hidden)}
+$('enable').onclick=()=>{sound[selected].on=!sound[selected].on;if(!sound[selected].on){solo=-1;stopTest()}refreshPanel();save()}
+$('solo').onclick=()=>{if(!sound[selected].on)return say('请先开启本段');solo=solo===selected?-1:selected;refreshPanel()}
+$('resetBand').onclick=()=>{sound[selected]=audioDefault(selected);refreshPanel();save()}
+$('reset').onclick=()=>{
+ stopTest();solo=-1;names.forEach((_,i)=>{sound[i]=audioDefault(i)})
+ for(const [k,,,,v] of defaults)opts[k]=v
+ inputs.forEach(fn=>fn());setAutomatic(false);switchStyle('ORBIT')
+}
+function startTest(i){
+ if(stream||!audio.paused)return say('请先暂停播放或关闭麦克风')
+ if(!sound[i].on){stopTest();return say('请先开启本段')}
+ test=i;testTime=0;testTick=0;kick=0;resetAnalysis();refreshPanel();sync()
+}
+function stopTest(){if(test<0)return;test=-1;kick=0;resetAnalysis();refreshPanel();sync()}
+$('test').onclick=()=>test<0?startTest(selected):stopTest()
+refreshPanel();vinyl=Number(mode==='VINYL');op=Number(mode==='OP');silk=Number(mode==='SILK')
+let ctx,src,meter,live,stream,token=0,track=core.tracker(cfg),sample={},url,timer,kind='demo'
+function say(s){clearTimeout(timer);$('notice').textContent=s;timer=setTimeout(()=>$('notice').textContent='',4200)}
+
+let kickPeak=0,inputPower=0
+const peaks=new Float32Array(7)
+function accept({f},simulated=false){
+ if((test>=0)!==simulated)return
+ const power=simulated?0:f[0]*f[0]
+ inputPower+=(power-inputPower)*(power>inputPower?.32:.075)
+ sample=track(f,{gain:opts.gain,gate:-61,attack:5,release:90})
+ kickPeak=Math.max(kickPeak,sample.kick||0)
+ for(let i=0;i<7;i++)peaks[i]=Math.max(peaks[i],sample.bands[i])
+ for(let i=0;i<7;i++)hit[i]=Math.max(hit[i],sample.events[i])
+}
+function resetAnalysis(){inputPower=kickPeak=0;resetTransport();track=core.tracker(cfg);sample={};peaks.fill(0);hit.fill(0)}
+audio.addEventListener('seeking',resetAnalysis)
+
+async function setup(){
+ if(!ctx){
+ ctx=new AudioContext({latencyHint:'interactive'});src=ctx.createMediaElementSource(audio);src.connect(ctx.destination)
+ try{let path=URL.createObjectURL(new Blob([core.worklet()],{type:'text/javascript'}))
+ await ctx.audioWorklet.addModule(path);URL.revokeObjectURL(path)
+ meter=new AudioWorkletNode(ctx,'ortho');meter.port.onmessage=e=>accept(e.data);meter.port.postMessage({ch:2,cut:22})
+ }catch{
+ meter=ctx.createScriptProcessor(512,2,1);const sampler=core.sampler(ctx.sampleRate,accept)
+ meter.onaudioprocess=({inputBuffer:b})=>sampler.push(b.getChannelData(0),b.getChannelData(1),2,22)
+ }
+ meter.connect(ctx.destination);src.connect(meter)
+ }
+ await ctx.resume()
+}
+function song(){
+ const rate=32000,len=rate*16,buf=new ArrayBuffer(44+len*2),v=new DataView(buf)
+ function str(i,s){for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j))}
+ str(0,'RIFF');str(8,'WAVEfmt ');str(36,'data')
+ for(let [i,n] of [[4,36+len*2],[16,16],[24,rate],[28,rate*2],[40,len*2]])v.setUint32(i,n,true)
+ for(let [i,n] of [[20,1],[22,1],[32,2],[34,16]])v.setUint16(i,n,true)
+ let last=0
+ for(let i=0;i<len;i++){
+ let t=i/rate,b=t%.5,h=t%.25,n=Math.floor(t*2),f=[110,130.81,98,87.31][n>>3],p=2*Math.PI*b*f,noise=Math.random()*2-1
+ let y=.48*Math.sin(320*b+11*(1-Math.exp(-40*b)))*Math.exp(-13*b)+.23*Math.sin(p)*Math.sin(b*6.283)**2
+ if(n>=4)y+=(noise-last)*.082*Math.exp(-74*h)*(b>.24?1:.34)
+ if(n%2)y+=.15*(noise+Math.sin(1270*b))*Math.exp(-25*b)
+ if(n>=8){let a=p*[4,6,8,9,12,8,6,5][n%8];y+=(.12*Math.sin(a)+.046*Math.sin(a*2.01)+.02*Math.sin(a*4))*Math.exp(-6*b)*Math.min(1,b*120)}
+ last=noise;v.setInt16(44+i*2,Math.tanh(y)*29000,true)
+ }return new Blob([buf],{type:'audio/wav'})
+}
+function sync(){
+ const active=stream||!audio.paused
+ $('play').textContent=active?'Ⅱ':'▶';$('state').textContent=test>=0?'● TEST':stream?'● LIVE':active?'● PLAY':'● IDLE'
+ $('mic').classList.toggle('on',!!stream);$('mic').textContent=stream?'关闭麦克风':'麦克风';$('seek').disabled=!!stream
+}
+function stopMic(){token++;if(live)live.disconnect();if(stream)stream.getTracks().forEach(t=>t.stop());stream=live=null;sync()}
+function loadSong(file){
+ stopMic();audio.pause();if(url)URL.revokeObjectURL(url)
+ kind=file?'file':'demo';$('name').textContent=file?file.name:'内置节奏';audio.src=url=URL.createObjectURL(file||song());resetAnalysis()
+}
+async function play(file){
+ stopTest()
+ try{if(file!==undefined||!url)loadSong(file);await setup();await audio.play()}catch(e){if(e.name!=='AbortError')say('无法播放，请尝试 MP3 或 WAV 文件')}
+}
+audio.onplay=audio.onpause=sync;audio.onerror=()=>say('音频读取失败，请更换文件')
+$('play').onclick=()=>{if(stream)stopMic();else if(audio.paused)play();else audio.pause()}
+$('demo').onclick=()=>play(null);$('file').onclick=()=>$('pick').click()
+$('pick').onchange=e=>{if(e.target.files[0])play(e.target.files[0]);e.target.value=''}
+window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])play(e.dataTransfer.files[0])}
+$('seek').oninput=e=>{if(audio.duration)audio.currentTime=audio.duration*e.target.value/1000}
+$('mic').onclick=async()=>{
+ if(stream)return stopMic()
+ let id=++token
+ try{await setup();const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,autoGainControl:false,noiseSuppression:false}})
+ if(id!==token)return s.getTracks().forEach(t=>t.stop())
+ stopTest();audio.pause();stream=s;resetAnalysis();live=ctx.createMediaStreamSource(s);live.connect(meter);s.getAudioTracks()[0].onended=stopMic;sync()
+ }catch{say('无法打开麦克风，请检查浏览器权限与输入设备')}
+}
+
+let canvas=$('view');const {sin,cos,exp,PI,min,max,round,ceil,hypot}=Math,tau=PI*2
+const edgesCache=new Float32Array(256)
+let scale,reach,angle=0,phase=0,spin=0,energy=0,drift=0,prev=0,lastUI=0,kick=0,bands=Array(7).fill(0)
+function resize(){
+ let r=min(devicePixelRatio||1,2,3840/innerWidth)
+ canvas.width=round(innerWidth*r);canvas.height=round(innerHeight*r)
+ scale=min(canvas.width,canvas.height)/540;reach=hypot(canvas.width,canvas.height)/scale/2
+}
+resize();window.onresize=resize
+let gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,desynchronized:true})
+let g,program,buffer,uni,points=new Float32Array(6*16384),count=0,gray=1
+function initGL(){
+ const shader=(type,source)=>{
+ const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s)
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+ gl.attachShader(program,s)
+ }
+ program=gl.createProgram()
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec4 dotData;
+ layout(location=1) in vec2 attr;
+ uniform vec4 view;
+ out vec2 xy;
+ flat out vec2 radii;
+ flat out float gray;flat out float groovePhase;
+ void main(){
+ vec2 side=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);
+ radii=dotData.zw*view.z;
+ groovePhase=attr.x;xy=side*((attr.y< -1.?radii.xx:radii)+1.0);
+ float c=cos(attr.x),s=sin(attr.x);
+ vec2 center=dotData.xy*view.z+vec2(0.,view.w);
+ gl_Position=vec4((center+mat2(c,s,-s,c)*xy)*vec2(2.,-2.)/view.xy,0.,1.);
+ gray=attr.y;
+ }`)
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ uniform vec4 view;
+ in vec2 xy;
+ flat in vec2 radii;
+ flat in float gray;flat in float groovePhase;
+ out vec4 color;
+ void main(){
+ // Negative luminance marks an analytic circle stroke in the same batch.
+ // One square for the complete groove bed. The second radius is the inner boundary.
+ // Matte paper label with an offset ink stripe, rotated by the vertex shader.
+ if(gray< -3.5){
+   vec2 p=xy/radii.x;
+   float d=length(xy);
+   float stripe=1.-smoothstep(.135,.155,abs(p.y+.34));
+   float ink=mix(.66,.11,stripe);
+   ink-=.39*(1.-smoothstep(.012,.03,abs(p.y-.36)))*step(abs(p.x),.46);
+   ink-=.27*(1.-smoothstep(.009,.024,abs(p.y-.46)))*step(abs(p.x),.26);
+   float cover=clamp(radii.x+.5-d,0.,1.)*clamp(d-radii.y+.5,0.,1.);
+   color=vec4(vec3(ink),cover*(-gray-4.));return;
+ }
+ if(gray< -1.){
+   float u=(length(xy)-radii.y)/max(1.,radii.x-radii.y);
+   float cycles=32.*u;
+   float aa=max(.001,fwidth(cycles));
+   float pulse=.5+.5*sin(12.*u-groovePhase);
+   float line=.5+.5*cos(6.2831853*cycles+.55*pulse);
+   line=mix(line,.5,smoothstep(.33,.76,aa));
+   float ink=(.19+.23*pulse)*(.26+.74*line);
+   color=vec4(vec3(ink),(-gray-2.)*step(0.,u)*step(u,1.));return;
+ }
+ if(gray<0.){
+   float halfWidth=max(.52,.415*view.z);
+   float cover=clamp(halfWidth+.5-abs(length(xy)-radii.x),0.,1.);
+   color=vec4(vec3(-gray),cover);return;
+ }
+ if(gray>1.5){
+   // Concave liquid bridge joining two neighbouring bead centres.
+   float u=min(1.,abs(xy.x)/max(.01,radii.x));
+   float neck=radii.y*(.55+.78*u*u);
+   float cover=clamp(.5+min(neck-abs(xy.y),radii.x-abs(xy.x)),0.,1.);
+   color=vec4(vec3(gray-2.),cover*min(1.,radii.y*2.));return;
+ }
+ vec2 r=max(vec2(.0001),radii);
+ float d=length(xy/r);
+ float a=clamp(.5+(1.-d)/max(.001,fwidth(d)),0.,1.);
+ color=vec4(vec3(gray),a*min(1.,min(radii.x,radii.y)/.52));
+ }`)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program);uni=gl.getUniformLocation(program,'view')
+ buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+ for(let i=0;i<2;i++){
+ gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i?2:4,gl.FLOAT,false,24,i*16);gl.vertexAttribDivisor(i,1)
+ }
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(9/255,9/255,9/255,1)
+}
+if(gl){
+ try{initGL()}catch(err){
+ console.warn(err);const next=canvas.cloneNode();canvas.replaceWith(next);canvas=next;gl=null
+ }
+}
+if(gl){
+ canvas.addEventListener('webglcontextlost',ev=>ev.preventDefault())
+ canvas.addEventListener('webglcontextrestored',initGL)
+}else g=canvas.getContext('2d',{alpha:false})
+function dot(x,y,a,b,t){
+ if(!gl){g.moveTo(x+a*cos(t),y+a*sin(t));g.ellipse(x,y,a,b,t,0,tau);return}
+ if(count+6>points.length){const bigger=new Float32Array(points.length*2);bigger.set(points);points=bigger}
+ points[count++]=x;points[count++]=y;points[count++]=a;points[count++]=b;points[count++]=t;points[count++]=gray
+}
+function flushDots(size,lift){
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT)
+ gl.uniform4f(uni,canvas.width,canvas.height,scale*size,scale*lift)
+ gl.bufferData(gl.ARRAY_BUFFER,points,gl.STREAM_DRAW,0,count)
+ gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count/6)
+}
+
+// Measure unmodified rAF intervals, independent of animation time clamping.
+let windowStart=null,frameCount=0,peakGap=0,lastStamp=0
+document.addEventListener('visibilitychange',()=>{windowStart=null})
+function measureFrames(ms){
+ if(document.hidden)return
+ if(windowStart===null){windowStart=lastStamp=ms;frameCount=peakGap=0;return}
+ peakGap=Math.max(peakGap,ms-lastStamp);lastStamp=ms;frameCount++
+ const elapsed=ms-windowStart
+ if(elapsed<1000)return
+ const rate=frameCount*1000/elapsed
+ $('fps').textContent=rate.toFixed(1)+' FPS';$('engine').textContent=gl?'GL2':'2D'
+ $('fps').style.color=rate<30?'#ff986e':rate<50?'#f2d37a':'var(--a)'
+ $('interval').textContent=' · '+(elapsed/frameCount).toFixed(1)+' ms'
+ $('perf').title='平均帧间隔 · 本次最长间隔 '+peakGap.toFixed(1)+' ms · P 键切换演出帧率'
+ windowStart=ms;frameCount=peakGap=0
+}
+
+const levels=new Float32Array(7),hit=new Float32Array(7)
+function updateBands(dt,running,seconds=dt){
+ if(test>=0){
+ testTime+=dt
+ while(testTime>=.01){
+ testTime-=.01
+ const f=Array(8).fill(0)
+ f[0]=f[test+1]=testTick%80<16?.125:0;testTick++
+ accept({f},true)
+ }}
+ updateStyle(dt,running,seconds)
+ let sum=0
+ // Audio channels carry no position, ring index or visual preset.
+ for(let i=0;i<7;i++){
+ const raw=running&&active(i)?max(peaks[i],sample.bands?.[i]||0):0
+ levels[i]=raw
+ const onset=running&&active(i)?(i===0&&raw>.09?max(hit[i],kickPeak*min(1,raw*3)):hit[i]):0
+ bands[i]=voices[i]=min(1.65,raw+.14*onset)
+ attacks[i]=onset
+ peaks[i]=hit[i]=0
+ sum+=voices[i]
+ }
+ kickPeak=0
+ kick=max(kick*exp(-dt*9),min(1,attacks[0]))
+ return sum
+}
+let testTick=0
+// Canvas-pixel layout anchor only. No vocal input or drawing.
+const coreAnchor={x:0,y:0,radius:0}
+function updateCore(size,lift,breath){
+ coreAnchor.x=canvas.width/2;coreAnchor.y=canvas.height/2+scale*lift
+ coreAnchor.radius=max(0,((opts.hole??30)*breath-4)*scale*size)
+}
+
+// Persistent acoustic field. Each front keeps the shape of its launch style.
+const field={
+ time:0,drift:0,response:1,mean:113,ready:false,
+ border:new Float32Array(256),peaks:new Float32Array(7),
+ fronts:Array.from({length:14},()=>({active:false,offset:new Float32Array(128)})),
+ head:0,last:-10,push:-10,clear:-10,armed:true,quiet:0,score:0,load:0
+}
+function launchField(type,score,span){
+ const f=field,w=f.fronts[f.head]
+ f.head=(f.head+1)%f.fronts.length
+ f.last=f.time
+ if(type>=2)f.push=f.time
+ if(type===3){f.clear=f.time;f.armed=false;f.quiet=0}
+ w.active=true;w.age=0;w.type=type;w.start=f.mean+28
+ w.speed=span/(1.45+.72*silk-.16*op)
+ w.strength=min(1.25,.68+1.5*(score-.60))
+ w.silk=silk;w.orbit=max(0,1-silk-op);w.phase=angle
+}
+function advanceField(dt,span){
+ const f=field
+ f.time+=dt
+ f.response=follow(f.response,opts.response*.01,dt,.15,.18)
+ f.drift+=dt*(.011+.024*energy)
+ // Integrate onsets arriving in adjacent analyser frames without delaying the beat.
+ let hits=0
+ for(let i=0;i<7;i++){
+   f.peaks[i]=max(f.peaks[i]*exp(-dt/.093),min(1,attacks[i]),i===0?strike:0)
+   hits+=f.peaks[i]
+ }
+ const db=sample.level??-120
+ const rise=nDB>=12?ease01((db-sumDB/nDB-1)/10):0
+ const low=min(1,max(voices[0],voices[1],bassLoad))
+ const high=min(1,max(voices[5],voices[6]))
+ const raw=.30*f.peaks[0]+.25*low+.25*rise+.15*min(1,hits/3.5)+.05*high
+ const score=f.score=restAge===0?min(1,raw*(.86+.14*f.response)):0
+ f.load=follow(f.load,ease01((score-.32)/.34),dt,.09,.45)
+ f.quiet=score<.44?f.quiet+dt:0
+ if(f.quiet>.38&&f.time-f.clear>8)f.armed=true
+ if(opts.back&&opts.response>0&&f.response>.015&&f.time-f.clear>2.8){
+   const fresh=f.time-f.last
+   // Upgrade an onset in place if a second band arrives just after the first.
+   const type=score>=.95&&f.armed&&rise>.65&&hits>2.2?3:
+     score>=.85&&f.time-f.push>=1.5?2:score>=.60?1:0
+   const previous=f.fronts[(f.head+f.fronts.length-1)%f.fronts.length]
+   if(type&&fresh>=.18&&(type>1||f.peaks[0]>.12||hits>.5))launchField(type,score,span)
+   else if(type>previous.type&&fresh<.09){
+     f.head=(f.head+f.fronts.length-1)%f.fronts.length
+     launchField(type,score,span)
+   }
+ }
+ for(const w of f.fronts){
+   if(!w.active)continue
+   w.age+=dt
+   const d=w.speed*w.age
+   w.radius=w.start+d
+   w.width=(23+13*w.silk+10*w.age)*(w.type>1?1.34:1)
+   w.gain=w.strength*exp(-.65*w.age)*f.response
+   if(w.age>2.55||w.radius>reach/(opts.size*.01)+4*w.width){w.active=false;continue}
+   if(!opts.back)continue
+   for(let k=0;k<128;k++){
+     const a=k*tau/128-w.phase
+     w.offset[k]=w.orbit*(13*sin(3*a-w.age*2)+7*cos(2*a+w.age))+
+       w.silk*(18*sin(2*a+w.age)+.10*d*cos(a-.42))+2*sin(5*a)
+   }
+ }
+}
+function fieldBorder(dt,open){
+ const f=field
+ let sum=0
+ for(let k=0;k<256;k++){
+   let q=0
+   for(let m=-4;m<=4;m++)q=max(q,edgesCache[(k+m)&255])
+   silhouette[k]=q;sum+=q
+ }
+ const mean=sum/256
+ const alpha=f.ready?1-exp(-dt/.31):1
+ f.mean+=(mean-f.mean)*alpha
+ // Low-pass the silhouette in angle as well as time. Only the safety mask
+ // sees fine folds, and it changes opacity instead of pulling dots around.
+ for(let k=0;k<256;k++){
+   let avg=0
+   for(let m=-24;m<=24;m+=3)avg+=silhouette[(k+m)&255]
+   const target=mean+.53*(avg/17-mean)+39+10*open
+   f.border[k]+=(target-f.border[k])*alpha
+ }
+ f.ready=true
+}
+function drawField(dt,size,open){
+ const f=field,limit=reach/size+34
+ fieldBorder(dt,open)
+ const span=max(140,limit-f.mean-34)
+ advanceField(dt,span)
+ const brightness=opts.back*(.29+.26*open)*(.92+.14*energy)
+ const age=f.time-f.clear,flow=f.response
+ let last=-1
+ for(let j=0;j*17+130<limit+35;j++){
+   const base=130+17*j,n=80+16*Math.floor(j/6)
+   const progress=min(1,max(0,(base-f.mean-34)/span))
+   const arrival=age-.46*progress
+   const disappear=ease01(arrival/.19)
+   const restore=ease01((age-.94-1.12*(1-progress))/1.39)
+   const visible=1-disappear*(1-restore)*min(1,flow*1.5)
+   if(visible<.012)continue
+   const sweep=flow*span*.43*disappear*(1-ease01((arrival-.21)/.39))
+   for(let i=0;i<n;i++){
+     const a0=tau*i/n+.013*j-f.drift
+     const a=a0+.049*sin(2*a0+.22*j+.22*f.time)
+     const pos=a*256/tau,k=Math.floor(pos),frac=pos-k
+     const border=f.border[k&255]*(1-frac)+f.border[(k+1)&255]*frac
+     let r=base+(3.7+6*f.load*flow)*sin(3*a+.14*j+.43*f.time)+sweep
+     let wave=0,push=0
+     for(let l=0;l<f.fronts.length;l++){
+       const w=f.fronts[l]
+       if(!w.active||Math.abs(base-w.radius)>4*w.width+32+w.silk*.1*w.speed*w.age)continue
+       const p=pos*.5,b=Math.floor(p)
+       const offset=w.offset[b&127]+(p-b)*(w.offset[(b+1)&127]-w.offset[b&127])
+       const x=(base-w.radius-offset)/w.width
+       if(x< -3.6||x>2.4)continue
+       const crest=exp(-x*x)
+       wave+=w.gain*(crest-1.28*exp(-((x+1.57)**2)/.76))
+       push+=w.gain*(w.type>=2?26:7)*crest
+     }
+     r+=34*Math.tanh(push/34)
+     const mask=ease01((r-max(silhouette[k&255]+28,border-12))/24)
+     if(mask<.01)continue
+     const v=max(-1,min(1,wave)),light=1+(v<0?.89:.42)*v
+     const z=(1.24+.27*cos(3*a+.18*j+.28*f.time))*(1+(v<0?.50:.24)*v)
+     const ink=brightness*mask*visible*light
+     if(ink<1)continue
+     const shade=gl?round(ink):4*round(ink/4)
+     gray=(9+shade)/255
+     if(!gl&&last!==shade){
+       if(last>=0)g.fill()
+       g.beginPath();last=shade;g.fillStyle='rgb('+[9+shade,9+shade,9+shade].join(',')+')'
+     }
+     dot(r*cos(a),r*sin(a),z*1.12,z,a+PI/2)
+   }
+ }
+ if(!gl&&last>=0)g.fill()
+}
+// Shared envelopes and transient events. No spatial assignments.
+const voices=new Float32Array(7),attacks=new Float32Array(7)
+let sway=0
+let bassLift=0,flash=0,shrink=0,hat=0,air=0,airTail=0,mid=0,upper=0,shockAge=2,shockGain=0,clockV=0
+const ripples=Array.from({length:6},()=>({age:9}))
+let nextRipple=0,sinceRipple=1
+function follow(x,target,dt,up,down){
+ return x+(target-x)*(1-exp(-dt/(target>x?up:down)))
+}
+function articulate(dt){
+ clockV+=dt
+ bassLift=follow(bassLift,min(1,voices[1]),dt,.062,.24)
+ flash=max(flash*exp(-dt*10),min(1,attacks[0]+voices[0]*.24))
+ shrink=follow(shrink,min(.43,.34*bassLift+.13*voices[0]),dt,.05,.22)
+ hat=follow(hat,min(1,voices[5]),dt,.028,.105)
+ air=follow(air,min(1,voices[6]+attacks[6]*.35),dt,.055,.28)
+ airTail=follow(airTail,air,dt,.10,.30)
+ mid=follow(mid,min(1,voices[3]),dt,.055,.28)
+ upper=follow(upper,min(1,voices[4]),dt,.048,.20)
+ sway=follow(sway,mid,dt,.38,.55)
+ shockAge+=dt
+ if(attacks[2]>.07&&shockAge>.095){shockAge=0;shockGain=min(1,attacks[2])}
+ sinceRipple+=dt
+ for(const p of ripples)p.age+=dt
+ if(sinceRipple>.19&&(attacks[3]+attacks[4]>.12||sinceRipple>.53&&mid+upper>.16)){
+   const p=ripples[nextRipple++%ripples.length]
+   p.age=0;p.pos=.36+Math.random()*.31;p.direction=Math.random()*tau
+   p.gain=min(1,.75*mid+.55*upper+.5*(attacks[3]+attacks[4]))
+   p.speed=1.9+Math.random()*1.6;sinceRipple=0
+ }
+}
+function surfaceWave(u){
+ let wave=0
+ for(const p of ripples){
+   if(p.age>2.15)continue
+   const x=u-p.pos
+   wave+=p.gain*sin(p.age*p.speed*5-20*Math.abs(x)+p.direction)*exp(-p.age*1.35-14*x*x)*min(1,p.age*12)
+ }
+ return wave
+}
+function shockAt(u){
+ const lag=shockAge-(u-.24)*.26
+ return lag<0||lag>.48?0:shockGain*sin(66*lag)*exp(-lag*10)
+}
+// Shared transport. Sample the preceding four seconds at 20 Hz.
+let opening=0,openingVelocity=0,heldVolume=0,restAge=10
+const historyDB=new Float32Array(80).fill(-120)
+let cursorDB=0,tickDB=0,sumDB=0,nDB=0,fastDB=-120,contrast=0
+let tempo=120,proposal=0,stableTime=0,rpm=0
+function ease01(x){x=min(1,max(0,x));return x*x*(3-2*x)}
+function resetTransport(){
+ historyDB.fill(-120)
+ cursorDB=tickDB=sumDB=nDB=contrast=proposal=stableTime=0
+ restAge=10;tempo=120
+}
+function updateOpening(dt,running){
+ const db=running?min(0,sample.level??-120):-120
+ tickDB+=dt
+ while(tickDB>=.05){
+   tickDB-=.05
+   const old=historyDB[cursorDB]
+   if(old>-55){sumDB-=old;nDB--}
+   historyDB[cursorDB]=db
+   if(db>-55){sumDB+=historyDB[cursorDB];nDB++}
+   cursorDB=(cursorDB+1)%80
+ }
+ if(db>-55){
+   fastDB=restAge>.76?db:follow(fastDB,db,dt,.095,.145)
+   restAge=0
+   const reference=nDB?sumDB/nDB:fastDB
+   const delta=fastDB-reference
+   const accent=Math.tanh(delta/8)*ease01(nDB/12)
+   contrast=follow(contrast,accent,dt,.12,.19)
+   const gate=ease01((fastDB+55)/17)
+   heldVolume=gate*min(1,max(.39,.62+.26*ease01((fastDB+42)/28)+.19*contrast))
+ }else{
+   restAge+=dt
+   if(restAge>(running?.46:.14)){heldVolume=0;contrast=0}
+ }
+ const target=heldVolume
+ const rate=target>opening?7.2:target?5.6:3.25
+ const error=opening-target,k=openingVelocity+rate*error,decay=exp(-rate*dt)
+ opening=target+(error+k*dt)*decay
+ openingVelocity=(openingVelocity-k*rate*dt)*decay
+ if(target===0&&opening<.0001){opening=0;openingVelocity=0}
+}
+function idleStyle(a,u){
+ const tide=sin(breathPhase+u*5+.65*cos(2*a))
+ const wave=sin(tau*1.28*u-opPhase+.76*sin(2*a+u*2.4))
+ return tide+(wave-tide)*op+silk*(sin(6*u+2*sin(a+u*3)-breathPhase)-tide)
+}
+// Slow motion follows sustained level. Onsets remain in the fast ring path.
+let envelope=0,contour=0,breathPhase=0
+function updateMotion(dt,running,total){
+ const level=running&&total>0?(sample.level??-120):-120
+ const normalized=max(0,min(1,(level+56)/46))
+ const loudness=normalized*normalized*(3-2*normalized)
+ // Weight isolated kicks less than sustained midrange at the outer edge.
+ const support=min(1,total*.08+.15*bands[1]+.33*bands[2]+.55*bands[3]+.38*bands[4]+.18*bands[5]+.13*bands[6])
+ const target=min(1.12,max(0,loudness+.42*contrast))*(.38+.62*support)
+ envelope+=(target-envelope)*(1-exp(-dt/(target>envelope?.13:.32)))
+ contour+=(envelope-contour)*(1-exp(-dt/.17))
+ energy=contour
+ const motor=ease01(opening/.52)
+ spin=follow(spin,motor,dt,.42,.85)
+ const bpm=running&&test<0?sample.bpm:0
+ if(bpm>0&&level>-55){
+   if(Math.abs(bpm-proposal)>3){proposal=bpm;stableTime=0}
+   stableTime+=dt
+   if(stableTime>(Math.abs(bpm-tempo)>28?1.2:.32))tempo=follow(tempo,bpm,dt,.65,.65)
+ }else{stableTime=0;proposal=0}
+ const multiplier=opts.ratePct==null?opts.spin/5:opts.ratePct/100
+ rpm=(.55+(tempo/24-.55)*spin)*multiplier
+ breathPhase+=dt*2*PI/6.8
+}
+// OP radial transport. A shared travel clock keeps fronts ordered even at zero RPM.
+const fronts=new Float64Array(12),power=new Float32Array(12)
+let distanceOP=0,frontIndex=0,driveOP=0
+// Independent motion clocks keep moving through manual and automatic transitions.
+let orbitClock=0,windClock=0,foldAngle=0
+let orbitForce=1,pinchForce=1,silkForce=1
+const spring=()=>({x:0,v:0})
+const liftMode=spring(),billow=spring(),gust=spring(),crease=spring()
+function settle(m,target,omega,drag,dt){
+ // Damped modes, integrated in small steps for slow frames.
+ const n=Math.ceil(dt*120),h=dt/max(1,n)
+ for(let i=0;i<n;i++){
+   m.v+=(omega*omega*(target-m.x)-drag*m.v)*h
+   m.x+=m.v*h
+ }
+}
+// A short impulse and a sustained load bypass the four-second volume envelope.
+let strike=0,lockout=0,lastKick=0,bassLoad=0,edgeDetail=0
+const sling=spring(),weight=spring()
+function advanceLow(dt){
+ lockout-=dt
+ const onset=max(attacks[0],kick-lastKick)
+ lastKick=kick
+ strike=lockout<=0&&onset>.055?min(1,Math.sqrt(onset)*1.28):0
+ if(strike)lockout=.123
+ bassLoad=follow(bassLoad,Math.tanh(1.75*voices[1]),dt,.032,.22)
+ sling.v=min(19,sling.v+16*strike)
+ settle(sling,0,13.4,12,dt)
+ settle(weight,bassLoad,9.2,10.3,dt)
+ edgeDetail=follow(edgeDetail,upper+.18*hat,dt,.17,.34)
+}
+function advanceStyles(dt){
+ advanceLow(dt)
+ orbitForce=follow(orbitForce,(opts.orbitPower??100)*.01,dt,.13,.13)
+ pinchForce=follow(pinchForce,(opts.opPower??100)*.01,dt,.13,.13)
+ silkForce=follow(silkForce,(opts.silkPower??100)*.01,dt,.13,.13)
+ orbitClock+=dt*(.18+spin*(.38+.47*energy+.21*sway+.16*airTail)*(.6+.4*orbitForce))
+ // Kick loads the fabric, cymbals catch the free edge, snare sends a short crease.
+ const pulse=tempo/120
+ liftMode.v=min(8,liftMode.v+6.4*strike)
+ gust.v=min(4,gust.v+2.7*attacks[6])
+ crease.v=min(9,crease.v+6*attacks[2])
+ settle(liftMode,.45*bassLoad,5.55*pulse**.35,5.1,dt)
+ settle(billow,.72*bassLoad+.32*mid+.12*energy,4.4,4.6,dt)
+ settle(gust,.68*airTail+.24*upper,4,3.25,dt)
+ settle(crease,0,12,7.6,dt)
+ windClock+=dt*(.28+spin*(.43+.38*billow.x+.21*gust.x+.19*sway))*(.65+.35*pulse)
+ foldAngle=.39*sin(.51*windClock)+.27*sway-.31*gust.x
+}
+let opPhase=0,opDensity=1.3
+function advanceOP(dt,total){
+ const target=min(1,energy*.66+total*.17+.32*bassLoad)
+ driveOP=follow(driveOP,target,dt,.22,.62)
+ opDensity=follow(opDensity,1.04+.23*pinchForce+.07*sway,dt,.42,.42)
+ // Integrate temporal phase separately. Never rescale elapsed time by density.
+ const speed=min(.46,(.109+.25*driveOP+.061*energy)*(.74+.26*pinchForce))
+ opPhase=(opPhase+dt*tau*opDensity*speed)%(2*tau)
+ // Kick fronts travel on their own clock, so a hit never speeds up the carrier.
+ distanceOP+=dt*(.46+.21*driveOP+.075*pinchForce)
+ if(strike){
+   fronts[frontIndex]=distanceOP-.018
+   power[frontIndex]=strike
+   frontIndex=(frontIndex+1)%power.length
+ }
+}
+function waveAt(u){
+ let value=0
+ for(let k=0;k<power.length;k++){
+   if(!power[k])continue
+   const age=distanceOP-fronts[k]
+   if(age>1.36){power[k]=0;continue}
+   const x=(u-age)/(.122+.032*bassLoad)
+   value+=power[k]*(exp(-x*x)-.56*exp(-((x+1.35)**2)/1.4))
+ }
+ return max(-.8,min(1,value))
+}
+// Final disc positions, including the transition to vinyl. Each 12-unit
+// cell covers two maximum radii plus the gap. Reuse storage across frames.
+const discGrid=new Int32Array(128*128),discNext=new Int32Array(4096)
+const discData=new Float64Array(4096*10)
+let discCount=0
+const silhouette=new Float32Array(256)
+const discDepth=new Float32Array(4096)
+function placeDot(x,y,a,b,t,gap,z){
+ const p=discCount++,i=p*10,D=discData
+ discDepth[p]=z
+ const c=cos(t),s=sin(t),r=max(a,b),cap=min(1,5.5/max(r,.001))
+ a*=cap;b*=cap
+ D[i]=x;D[i+1]=y;D[i+2]=a;D[i+3]=b;D[i+4]=t;D[i+5]=gray
+ D[i+6]=c;D[i+7]=s;D[i+8]=max(a,b);D[i+9]=1
+ const gx=Math.floor(x/12),gy=Math.floor(y/12)
+ for(let row=gy-1;row<=gy+1;row++)for(let col=gx-1;col<=gx+1;col++){
+   for(let q=discGrid[(row&127)*128+(col&127)];q>=0;q=discNext[q]){
+     const j=q*10,dx=x-D[j],dy=y-D[j+1],d2=dx*dx+dy*dy
+     const reach=D[i+8]+D[j+8]+gap
+     if(d2>=reach*reach)continue
+     // Separate the two rotated ellipses along their center-to-center axis.
+     const d=Math.sqrt(d2)
+     // Fade the rear layer before it vanishes at an overlap.
+     const dz=Math.abs(z-discDepth[q])
+     if(dz>8){
+       const rear=(z<discDepth[q]?i:j)+9
+       D[rear]=min(D[rear],1-ease01((dz-8)/10)*ease01((reach-d)/(.78*reach)))
+     }
+     if(d<=gap){D[i+9]=D[j+9]=0;continue}
+     const u=(dx*c+dy*s)*a,v=(dy*c-dx*s)*b
+     const h=(dx*D[j+6]+dy*D[j+7])*D[j+2],k=(dy*D[j+6]-dx*D[j+7])*D[j+3]
+     const factor=d*(d-gap)/(Math.sqrt(u*u+v*v)+Math.sqrt(h*h+k*k))
+     D[i+9]=min(D[i+9],factor);D[j+9]=min(D[j+9],factor)
+   }
+ }
+ const cell=(gy&127)*128+(gx&127)
+ discNext[p]=discGrid[cell];discGrid[cell]=p
+}
+function drawDiscDots(mix=1){
+ const D=discData
+ let last=-1
+ for(let i=0;i<discCount*10;i+=10){
+   const f=D[i+9]
+   if(f<=0)continue
+   gray=.035+(D[i+5]-.035)*mix
+   if(!gl&&gray!==last){
+     if(last>=0)g.fill()
+     const l=round(gray*255)
+     g.fillStyle='rgb('+l+' '+l+' '+l+')';g.beginPath();last=gray
+   }
+   dot(D[i],D[i+1],D[i+2]*f,D[i+3]*f,D[i+4])
+ }
+ if(!gl&&last>=0)g.fill()
+}
+// Filter the rim in platter coordinates. A radius-only correction leaves
+// rotation intact; limit angular slip to a fraction of the motor speed.
+const rimShift=new Float32Array(4096),rimAngle=new Float32Array(4096)
+function trackRim(i,dt,radial,slip){
+ const rate=tau*rpm/60
+ const delta=(slip-rimAngle[i])*(1-exp(-dt/.16))
+ rimAngle[i]+=min(.58*rate*dt,max(-.58*rate*dt,delta))
+ rimShift[i]+=(radial-rimShift[i])*(1-exp(-dt/.089))
+}
+// Two circular rows in platter coordinates. Compare neighbouring rings
+// along the same ray even when their angular samples drift apart.
+const orbitTheta=new Float64Array(512),orbitRadius=new Float64Array(512)
+// Fixed row membership keeps beads attached to the record, even as it closes.
+const grooves=new Float32Array(12000*6),recordEdge=new Float32Array(256)
+let recordCount=0,recordPhase=0,recordForce=1
+const cuts=Array.from({length:8},()=>({age:9,strength:0,az:0}))
+let cutIndex=0,needleLift=0
+const stylus=spring(),recordBass=spring()
+const tracks=new Float32Array(36*128),pressure=new Float32Array(36*128)
+const wake=new Float32Array(36*128),needleBeam=new Float32Array(128)
+function advanceRecord(dt){
+ recordForce=follow(recordForce,(opts.vinylPower??100)*.01,dt,.14,.14)
+ recordPhase+=dt*(.19+spin*(.42+.46*mid+.2*upper))
+ if(strike){
+   const c=cuts[cutIndex++%cuts.length]
+   c.age=0;c.az=-angle-.68;c.strength=strike
+   stylus.v=min(23,stylus.v+21*strike)
+ }
+ settle(stylus,0,15,12,dt)
+ settle(recordBass,bassLoad,11,9,dt)
+ needleLift=follow(needleLift,max(hat,airTail),dt,.023,.155)
+ for(const c of cuts)c.age+=dt
+}
+// Record the strike at a fixed stylus, then carry it with the platter.
+// A travelling compression and a wider trailing trough change track spacing.
+function cutTracks(t,F,gain,edgeRoom,open){
+ pressure.fill(0);wake.fill(0)
+ for(const c of cuts){
+   if(c.age>1.08)continue
+   const front=c.age*1.48,az=c.az+2.35*c.age
+   for(let k=0;k<128;k++){
+     const l=.5+.5*cos(k*tau/128-az)
+     needleBeam[k]=c.strength*(.12+.88*l*l*l*l)
+   }
+   for(let j=0;j<36;j++){
+     const d=j/35-front
+     const peak=exp(-36*d*d),trail=exp(-46*(d+.265)**2)
+     if(peak+trail<.002)continue
+     for(let k=0;k<128;k++){
+       pressure[128*j+k]+=peak*needleBeam[k]
+       wake[128*j+k]+=trail*needleBeam[k]
+     }
+   }
+ }
+ for(let k=0;k<128;k++){
+   const a=tau*k/128,wave=2*a-t+.68*sin(a-.37*t)
+   const sector=.5+.5*cos(a-.63*t)
+   const crown=sin(wave+1.7)+.48*sin(4*a-1.45*t-2)+.25*cos(7*a+.83*t)
+   const extent=edgeRoom*.52*Math.tanh(gain*crown)*(.24+.76*sector)
+   const squeeze=sin(3*a-2.2*t)+.46*cos(5*a-t)
+   let sum=0
+   for(let j=1;j<36;j++){
+     const idx=j*128+k,u=(j-.5)/35
+     const bass=recordBass.x*sin(wave-6*u)+.47*mid*sin(4*a-9*u-2*t)
+     const snap=.54*stylus.x*(1+.46*squeeze)*cos(PI*u)
+     const strain=F*(1.72*pressure[idx]-1.31*wake[idx]+.65*bass+.99*snap+.33*shockAt(u))
+     sum+=.42+1.16/(1+exp(-2.8*strain))
+     tracks[idx]=sum
+   }
+   // Normalise each ray independently to hold both edges during impact.
+   for(let j=1;j<36;j++){
+     const idx=j*128+k,u=j/35
+     tracks[idx]=(tracks[idx]/sum-u)*open+extent*u/176
+   }
+ }
+}
+function engrave(open,inner,outer,hole,breath,size,mix){
+ const t=recordPhase,F=recordForce*open,ink=opts.tone*.01
+ const small=inner+4+(hole*breath-inner-4)*open
+ const large=outer-4+(206*breath-outer+4)*open
+ const spacing=(large-small)/35
+ const swell=F*(.18+.55*recordBass.x+.18*mid+.12*energy)
+ const gain=min(1.28,swell),turn=angle
+ const edgeRoom=min(42,259/size-large)
+ cutTracks(t,F,gain,edgeRoom,open)
+ recordEdge.fill(0);recordCount=0
+ for(let j=0;j<36;j++){
+   const u=j/35,n=round(tau*(30+176*u)/3.14)
+   const ring=small+u*(large-small),arc=tau*ring/n
+   const seam=.5*j+.13*sin(t+j),shock=shockAt(u)
+   const baseDot=min(.32*spacing,.38*arc,(.52+.46*open)*ink)
+   const ripple=sin(PI*u)
+   for(let i=0;i<n;i++){
+     const a=tau*(i+seam)/n
+     const chain=sin(round(n/9)*a-3*t+1.6*sin(3*a-t+6*u)+j*.41)
+     const bunch=cos(5*a-2*t+9*u)
+     const cut=(.5+.5*cos(6*a-4*t+4*u))**5
+     const stretch=min(1,F*(.16*upper+needleLift*(.16+1.34*cut)+.4*Math.abs(shock)))
+     const local=a+(.22+.44*stretch)*tau/n*chain+F*mid*.046*sin(3*a-3*t+5*u)
+     const th=local+turn
+     const bin=local*128/tau,lo=Math.floor(bin),f=bin-lo
+     const l=j*128+(lo&127),h=j*128+((lo+1)&127)
+     const hit=min(1,F*(pressure[l]*(1-f)+pressure[h]*f))
+     const dark=min(1,F*(wake[l]*(1-f)+wake[h]*f))
+     const r=ring+(large-small)*(tracks[l]*(1-f)+tracks[h]*f)
+       +ripple*.74*(1-open)*sin(2*a-breathPhase+5*u)
+     const x=r*cos(th),y=r*sin(th)
+     const pull=.5+.5*sin(7*a-2*t+8*u+chain)
+     const bead=baseDot*(1+.16*chain+.18*gain*bunch+.71*hit)*(1-.5*stretch*pull)*(1-.36*dark)
+     const glue=ease01(.55+.48*chain+.28*bunch+.88*hit-.64*dark+F*(.23*bassLoad+.15*mid-.21*shock)-stretch*pull)
+     const lum=.035+mix*min(.96,(.37+.36*open+.12*F*flash+.55*hit)*(.87+.13*bunch+.1*chain))*(1-.68*dark)
+     const k=recordCount
+     grooves[k]=x;grooves[k+1]=y;grooves[k+2]=bead;grooves[k+3]=lum
+     grooves[k+4]=baseDot*glue*(.76+.42*gain)*(1-.6*stretch)
+     grooves[k+5]=i?k-6:k+6*(n-1)
+     recordCount+=6
+     if(j===35){const bin=round(th*256/tau)&255;recordEdge[bin]=max(recordEdge[bin],r)}
+   }
+ }
+ for(let k=0;k<256;k++)edgesCache[k]+=mix*(recordEdge[k]-edgesCache[k])
+}
+function drawRecord(){
+ const d=grooves
+ if(!gl){g.beginPath();g.fillStyle='rgb('+round(d[3]*255)+' '+round(d[3]*255)+' '+round(d[3]*255)+')'}
+ for(let k=0;k<recordCount;k+=6){
+   const p=d[k+5],x=d[k],y=d[k+1],r=d[k+2],neck=d[k+4]
+   if(neck>.075){
+     const dx=d[p]-x,dy=d[p+1]-y,len=Math.sqrt(dx*dx+dy*dy)
+     gray=2+d[k+3]
+     dot(x+dx*.5,y+dy*.5,len*.5,min(neck,r,d[p+2]),Math.atan2(dy,dx))
+   }
+   gray=d[k+3];dot(x,y,r,r,0)
+ }
+ if(!gl)g.fill()
+}
+function frame(ms){
+ measureFrames(ms)
+ const seconds=max(0,(ms-prev)/1000),dt=min(.06,seconds),t=ms/1000;prev=ms
+ const running=test>=0||!!stream||!audio.paused
+ const total=updateBands(dt,running,min(.5,seconds))
+ updateOpening(dt,running)
+ updateMotion(dt,running,total)
+ articulate(dt)
+ advanceStyles(dt)
+ advanceRecord(dt)
+ advanceOP(dt,total)
+ angle+=dt*rpm*tau/60;phase+=dt*(.17+spin*(.31+.62*energy));drift+=dt*spin*.052
+ if(ms-lastUI>45){
+ lastUI=ms;if(!$('panel').hidden)bars.forEach((b,i)=>b.style.transform='scaleX('+levels[i]+')')
+ paintAuto()
+ const pct=running&&test<0?round(100*min(1,max(0,1+Math.log10(max(1e-8,inputPower))/6))):0
+ $('inputPct').textContent=pct+'%'
+ $('inputBar').style.transform='scaleX('+pct/100+')'
+ $('tempo').textContent=(test<0&&running&&sample.bpm?sample.bpm:'—')+' BPM · '+rpm.toFixed(1)+' RPM'
+ const sec=stream?0:Math.floor(audio.currentTime||0);$('clock').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+ if(audio.duration)$('seek').value=1000*audio.currentTime/audio.duration
+ }
+ if(!gl){g.setTransform(1,0,0,1,0,0);g.fillStyle='#090909';g.fillRect(0,0,canvas.width,canvas.height)}
+ count=0
+ const size=opts.size/100,lift=4.4*sin(breathPhase-.48)*(1-.9*spin)
+ const breath=1+.039*sin(breathPhase)*(1-.84*spin)+.016*energy
+ if(!gl)g.setTransform(scale*size,0,0,scale*size,canvas.width/2,canvas.height/2+scale*lift)
+ const open=ease01(opening),rest=1-open
+ const inner=34*breath,outer=113*breath,lineAlpha=1-ease01(open/.54),spindle=4.4*breath
+ const record=typeof vinyl==='undefined'?0:vinyl
+ const orbit=max(0,1-op-silk)
+ const hole=opts.hole??30
+ const liveHole=hole*max(.48,1-(1-record)*(shrink*orbit*orbitForce+.16*op*driveOP*pinchForce+.22*silk*silkForce*billow.x)-record*.19*recordForce*bassLoad)
+ updateCore(size,lift,breath)
+ if(typeof coreAnchor!=='undefined'){
+   coreAnchor.radius=(spindle*lineAlpha+max(0,liveHole*breath-4)*(1-lineAlpha))*scale*size
+ }
+ const orbitAmp=orbitForce*min(1,.18+.68*energy+.17*bassLift)
+ const tide2=.096+.065*sin(.71*orbitClock)
+ const tide3=.091+.074*cos(.59*orbitClock+.7)
+ const tide4=.067+.054*sin(.83*orbitClock-1)
+ const current=.38*sin(.67*orbitClock)+.12*mid
+ const opAmp=pinchForce*(.42+.49*driveOP+.09*upper)
+ const opRelief=.68+.53*bassLoad
+ const drive=silkForce*(.52+.47*billow.x+.21*energy)
+ const clothAmp=drive<.86?drive:.86+.38*Math.tanh((drive-.86)/.38)
+ const loom=windClock,slant=foldAngle+.72*angle
+ const ca=cos(slant),sa=sin(slant)
+ const tilt=.44+.11*sin(.7*loom)+.11*gust.x
+ const cameraY=cos(tilt),cameraZ=sin(tilt)
+ const foldSpeed=1.42*loom+.13*liftMode.x
+ const ripple=2.2+3.3*edgeDetail+5*crease.x
+ const pointSize=opts.tone*.01
+ const room=max(227,264/size),knee=room-30
+function layoutDisc(){
+ discCount=0;discGrid.fill(-1)
+ const gap=min(.98,max(.36,.95/(scale*size)))
+ if(opts.back)edgesCache.fill(0)
+ let lastN=0
+ for(let j=0;j<28;j++){
+   const u=j/27,r=hole+(206-hole)*u-(hole-liveHole)*(1-u)**4
+   const n=6*round(tau*(30+176*u)/39),taper=min(1,r/(30+176*u))
+   const anchor=sin(PI*u),roll=1-(1-u)**4
+   const packet=op>0?waveAt(u):0,travel=tau*opDensity*u-opPhase
+   const shock=shockAt(u),orbitWave=orbit>0?surfaceWave(u):0
+   const fade=ease01(u/.34),tail=u**3
+   const row=(j&1)*256,prior=256-row
+   let cursor=-lastN
+   for(let i=0;i<n;i++){
+     const a=tau*i/n,base=a+angle,ct=cos(base),st=sin(base)
+     let dr=0,turn=0,twist=0,major=0,minor=0,light=0,depth=0
+     // ORBIT: asymmetric lobes advect the entire pattern. Bass thickens
+     // the arms wherever they form, rather than a particular row.
+     if(orbit>0){
+       const az=a+current*sin(a+orbitClock*.87+u)+.18*cos(2*a-1.1*orbitClock-2*u)
+       const field=tide2*cos(2*az-1.3*u-.71*orbitClock)+tide3*cos(3*az+2.8*u+orbitClock)
+          +tide4*sin(4*az+1.7*u-1.21*orbitClock)+.039*cos(5*a-3*u+.49*orbitClock)
+       const arc=sin(3*a+3.6*u+orbitClock+.89*sin(a-1.31*orbitClock+u)+current*cos(2*a+.43*orbitClock))
+       const arm=.5+.5*cos(11*u+1.2*sin(2*a+4*u)+.7*cos(a+u*4)+orbitAmp*2.8*sin(2*a+u*5.5-orbitClock))
+       const pull=orbitAmp*roll
+       const tension=.65*sin(2*a+orbitClock+3*u)+.35*arc
+       // Bound angular shear without damping the shared kick rotation.
+       const load=.127*sling.x*.62+.105*bassLoad
+       const shear=.147*orbitAmp*u,flutter=.025*orbitForce*roll*hat
+       const stress=3.45*orbitForce*roll*Math.abs(load)+4.95*shear+9*Math.abs(flutter)
+       const compliance=1/Math.sqrt(1+(stress/.78)**2)
+       const slip=orbitForce*roll*(.08255*sling.x+.025*(orbitWave+shock))+
+         compliance*(orbitForce*roll*load*tension+shear*arc+flutter*sin(9*a+clockV*5))
+       const theta=a+slip
+       turn+=orbit*slip
+       let target=r*breath+r*pull*.42*Math.tanh(field/.42)+orbitForce*(anchor*(14*bassLoad*tension+8*sling.x*arc+6*orbitWave)+4*shock*roll+tail*airTail*(17+7*sin(4*a+orbitClock)))
+       // Reserve space for the remaining rings before reaching the rim.
+       const ceiling=room-2.35*(27-j),width=42
+       if(target>ceiling-width)target=ceiling-width+width*Math.tanh((target-ceiling+width)/width)
+       if(lastN){
+         while(cursor<lastN*2-2){
+           const k=cursor+1
+           if(orbitTheta[prior+(k+lastN)%lastN]+Math.floor(k/lastN)*tau>theta)break
+           cursor++
+         }
+         const l=prior+(cursor+lastN)%lastN,h=prior+(cursor+1+lastN)%lastN
+         const start=orbitTheta[l]+Math.floor(cursor/lastN)*tau
+         const end=orbitTheta[h]+Math.floor((cursor+1)/lastN)*tau
+         const floorR=orbitRadius[l]+(orbitRadius[h]-orbitRadius[l])*(theta-start)/(end-start)+2.1
+         const gapR=target-floorR
+         if(gapR<3)target=floorR+3*exp((gapR-3)/3)
+       }
+       orbitTheta[row+i]=theta;orbitRadius[row+i]=target
+       dr+=orbit*(target-r*breath)
+       twist+=orbit*pull*.55*arc
+       const stretch=min(.88,orbitAmp*(.66+.32*upper)*(.5+.5*sin(2*a+8*u+.7+orbitClock))**2)
+       const d=max(.6,2+orbitForce*(1.48*(arm-.5)+.22*cos(j*1.57)+arm*arm*1.68*bassLoad))
+       major+=orbit*(d+stretch*1.58);minor+=orbit*d*(1-.91*stretch)
+       light+=orbit*(201+orbitForce*(46*flash+19*arm+16*shock))
+     }
+     // OP: travelling pressure fronts and alternating compression.
+     if(op>0){
+       const az=a+.34*sin(phase*.62)
+       const p=travel+.93*sin(2*az+u*2.4)+.29*sin(3*az-phase*.55)+.16*sway
+       const crest=cos(p),shear=sin(p),fold=.5+.5*crest
+       const ridge=opRelief*(.68*crest+packet)
+       const pinch=ease01(.7*(1-fold)+.18*shock-.26*packet)
+       const bend=sin(2*az+.55*shear+.42*sin(travel*.5))
+       turn+=op*opAmp*(.062*shear-.15*bend+.022*packet*cos(2*az))
+       dr+=op*opAmp*anchor*(-9*shear+10.6*ridge+2.6*bend+2*shock)
+       twist+=op*opAmp*(.74*shear+.35*bend)
+       const d=2.08+pinchForce*(.94*ridge+.28*bassLoad+.17*airTail)
+       major+=op*d*(1+.38*pinch*opAmp);minor+=op*d*max(.1,1-.91*pinch*opAmp)
+       light+=op*(203+pinchForce*(45*ridge+21*flash+12*hat*crest))
+     }
+     // SILK: evaluate a 3D sheet in camera space. Material points rotate
+     // through a slower travelling wave. Analytic slopes give moving highlights.
+     let dx=0,dy=0
+     if(silk>0){
+       const x=r*ct,y=r*st,X=(ca*x+sa*y)/206,Y=(ca*y-sa*x)/206
+       const bend=3.35*X+.63*loom
+       const p=5.7*Y+1.58*sin(bend)+.85*X-foldSpeed
+       const q=3.7*X-2.65*Y+.91*loom
+       const h=2*p+.84*sin(q)+.58*loom
+       const w=6.8*X+2*Y-1.85*loom
+       const A=35+13*billow.x+9*weight.x,B=17+9*gust.x
+       const z=clothAmp*fade*(A*sin(p)+B*sin(q)+ripple*sin(h)+
+         48*liftMode.x*(1-.62*u)+tail*(8+21*gust.x)*cos(w)+hat*1.4*anchor*sin(3*h))
+       const dp=clothAmp*fade*(A*cos(p)+2*ripple*cos(h))/206
+       const dq=clothAmp*fade*(B*cos(q)+.84*ripple*cos(h)*cos(q))/206
+       const zx=dp*(.85+5.293*cos(bend))+3.7*dq,zy=5.7*dp-2.65*dq
+       const slope=zy*ca+zx*sa
+       const spec=exp(-3.7*(slope+.38)**2-.38*(zx*ca-zy*sa)**2)
+       const crest=.5+.5*sin(p+.5)
+       const gloss=.68*spec+.32*crest
+       const perspective=920/(920-z*cameraY)
+       const sx=x*perspective,sy=(y*(1-(1-cameraY)*min(1,clothAmp)*fade)-z*cameraZ)*perspective
+       const edge=ease01((u-.54)/.29)
+       dx=silk*(sx-x);dy=silk*(sy-y);depth=z*silk
+       if(edge>0){
+         const id=discCount
+         const slip=Math.atan2(sy*ct-sx*st,sx*ct+sy*st)
+         trackRim(id,dt,Math.sqrt(sx*sx+sy*sy)-r,slip*.55)
+         const edgeR=r*breath+rimShift[id]
+         dx+=edge*silk*(edgeR*cos(base+rimAngle[id])-sx-x*(breath-1))
+         dy+=edge*silk*(edgeR*sin(base+rimAngle[id])-sy-y*(breath-1))
+       }
+       const d=max(.43,2+min(1.2,silkForce)*(3.1*gloss-1.29))*perspective
+       major+=silk*d*(1+.19*spec*clothAmp)
+       minor+=silk*d*max(.28,min(1,1-.34*clothAmp*slope))
+       twist+=silk*.51*clothAmp*sin(p)
+       light+=silk*(199+min(1,silkForce)*(105*gloss-43+z*.33))
+     }
+     const th=base+turn
+     let x=(r*breath+dr)*cos(th)+dx,y=(r*breath+dr)*sin(th)+dy
+     const radius=Math.sqrt(x*x+y*y)
+     if(radius>knee&&orbit<1){
+       const f=orbit+(1-orbit)*(knee+30*Math.tanh((radius-knee)/30))/radius
+       x*=f;y*=f
+     }
+     const idle=idleStyle(a,u),restA=base+(1-silk*tail)*(1-silk*(1-fade))*.034*idle*(.5+op)+op*.027*sin(2*a+travel)
+     const restR=inner+4+(outer-inner-8)*u+anchor*(1.35+op*.9)*idle
+     const restDot=.66+.32*idle+.06*cos(2*a+4*u)
+     x=x*open+restR*cos(restA)*rest
+     y=y*open+restR*sin(restA)*rest
+     major=pointSize*(major*taper*open+restDot*(1.94+.25*op)*rest)
+     minor=pointSize*(minor*taper*open+restDot*(.74-.24*op*idle)*rest)
+     const rotation=(th+PI/2+twist)*open+(restA+PI/2+op*.68*idle)*rest
+     gray=min(1,max(.14,(148*rest+open*light)/255))
+     if(!gl)gray=round(gray*16)/16
+     placeDot(x,y,major,minor,rotation,gap,depth*open)
+     if(opts.back&&u>.48){
+       const k=round(Math.atan2(y,x)*256/tau)&255
+       edgesCache[k]=max(edgesCache[k],Math.sqrt(x*x+y*y))
+     }
+   }
+   lastN=n
+ }
+}
+ if(record<1)layoutDisc()
+ if(record>0)engrave(open,inner,outer,liveHole,breath,size,record)
+
+ if(opts.back)drawField(dt,size,open)
+ else if(typeof field!=='undefined'){field.ready=false;advanceField(dt,reach/size)}
+ if(lineAlpha>.001){
+   const labelR=inner*(1-open)+liveHole*breath*open-1.6
+   if(labelR>spindle){
+     if(gl){
+       gray=-4-lineAlpha
+       dot(0,0,labelR,spindle,angle-.19)
+     }else{
+       g.save();g.globalAlpha=lineAlpha;g.rotate(angle-.19)
+       g.beginPath();g.arc(0,0,labelR,0,tau);g.moveTo(spindle,0);g.arc(0,0,spindle,0,tau)
+       g.clip('evenodd');g.fillStyle='#a8a8a8';g.fillRect(-labelR,-labelR,labelR*2,labelR*2)
+       g.fillStyle='#1c1c1c';g.fillRect(-labelR,-.485*labelR,2*labelR,.29*labelR)
+       g.fillRect(-.46*labelR,.34*labelR,.92*labelR,.04*labelR)
+       g.fillRect(-.26*labelR,.44*labelR,.52*labelR,.03*labelR);g.restore()
+     }
+   }
+ }
+ if(lineAlpha>.001){
+   const start=inner+(liveHole*breath-inner)*open+1,end=outer+(206*breath-outer)*open-1,grooveTime=breathPhase+.9*op*sin(breathPhase)
+   if(gl){
+     gray=-2-lineAlpha
+     dot(0,0,end,start,grooveTime)
+   }else{
+     g.lineWidth=(end-start)/56
+     for(let k=1;k<32;k++){
+       const u=k/32,c=round(9+lineAlpha*(66+30*sin(12*u-grooveTime)))
+       g.beginPath();g.arc(0,0,start+(end-start)*u,0,tau)
+       g.strokeStyle='rgb('+c+' '+c+' '+c+')';g.stroke()
+     }
+   }
+ }
+ if(record<1)drawDiscDots(1-record)
+ if(record>0)drawRecord()
+ if(lineAlpha>.001){
+   const stroke=(9+146*lineAlpha)/255
+   for(const radius of [inner+(liveHole*breath-inner)*open,outer+(206*breath-outer)*open]){
+     if(gl){
+       gray=-stroke
+       dot(0,0,radius,radius,0)
+     }else{
+       g.beginPath();g.arc(0,0,radius,0,tau);g.lineWidth=max(.83,1/(scale*size))
+       g.strokeStyle='rgb('+round(stroke*255)+' '+round(stroke*255)+' '+round(stroke*255)+')';g.stroke()
+     }
+   }
+ }
+ if(gl)flushDots(size,lift);requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+const displayPerf=()=>{
+ const pinned=document.body.classList.contains('clean')&&document.body.classList.contains('pinStats')
+ const perf=$('perf')
+ if(pinned)document.body.append(perf)
+ else if(perf.parentNode===document.body)$('params').before(perf)
+}
+new MutationObserver(displayPerf).observe(document.body,{attributes:true,attributeFilter:['class']})
+const hide=()=>document.body.classList.toggle('clean')
+canvas.onclick=hide
+$('present').onclick=async()=>{if(document.fullscreenElement)return document.exitFullscreen()
+ document.body.classList.add('clean');try{await document.documentElement.requestFullscreen()}catch{say('已隐藏控制栏，单击画面恢复')}}
+document.onfullscreenchange=()=>document.body.classList.toggle('clean',!!document.fullscreenElement)
+window.onkeydown=e=>{if(e.repeat||e.ctrlKey||e.metaKey)return
+ if(e.code==='KeyA')$('auto').click()
+ if(e.code==='Digit3')switchStyle('SILK')
+ if(e.code==='Digit4')switchStyle('VINYL')
+ if(e.code==='Digit1')switchStyle('ORBIT');if(e.code==='Digit2')switchStyle('OP')
+ if(e.code==='Space'){e.preventDefault();$('play').click()}
+ if(e.code==='KeyP'){
+ const pin=document.body.classList.toggle('pinStats')
+ if(!document.body.classList.contains('clean'))say(pin?'演出时显示帧率':'演出时隐藏帧率')
+ }
+ if(e.code==='KeyH')hide();if(e.code==='KeyF')$('present').click()
+ if(e.key==='Escape')document.body.classList.remove('clean')
+}
+</script></html>

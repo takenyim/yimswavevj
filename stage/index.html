@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080a11"><title>RESONA · 现场视觉</title>
+<link rel="stylesheet" href="ui.css"></head><body>
+<header><div class="brand"><svg viewBox="0 0 38 30" aria-hidden="true"><path d="M1 15Q10 -9 19 15T37 15M1 15Q10 39 19 15T37 15M1 15C13 15 14 0 23 9S30 15 37 15"/></svg>RESONA</div>
+<nav><button data-m="0">光栅</button><button data-m="1">流体</button><button data-m="2">点阵</button><button data-m="3" class="on">混合</button></nav>
+<div class="tools"><button id="audioBtn">输入</button><button id="blackout" title="黑场 B">黑场</button><button id="full" title="全屏 F">全屏</button></div></header>
+<main><canvas id="art" aria-label="混合画面，点击隐藏控制栏"></canvas>
+<div id="status"><span id="led"></span><span id="source">无声预演</span><div id="meters"></div><span id="fps"></span></div>
+<div id="mix">
+<div id="scenes"><small>HYBRID　/　场景</small><div class="row"><button>折光膜</button><button>潮汐线</button><button>星尘</button></div></div>
+<div id="faders"></div><div class="row"><button id="edit">高级设置</button><button id="clean">净屏</button></div>
+</div></main>
+<section id="input" hidden><div class="row"><b>共用输入</b><button data-close>关闭</button></div>
+<p>从这里接入，切换画面可继续播放。各模式自带的音源仅供该模式使用。离线演出前，请联网打开一次光栅并按需准备人声资源。</p>
+<div class="row"><button id="fileBtn">导入音乐</button><button id="mic">麦克风</button><button id="stop">停止</button></div>
+<input type="file" accept="audio/*" id="file" hidden><audio controls hidden></audio>
+<label>音频设备<select id="device"><option value="">系统默认输入</option></select></label>
+<div class="row"><button id="demo">无声预演</button><button id="native">使用独立输入</button></div><p id="info"></p></section>
+<section id="pro" hidden><div class="row"><b>混合设置</b><button data-close>关闭</button></div>
+<p>光栅确定起伏，流体推动波面，点阵沿波面取样。将任意一项推至零可单独去除。</p>
+<div id="fine"></div><label>节奏驱动<select id="driver"><option>全频</option><option>低频</option><option>中频</option><option>高频</option></select></label><label>色彩<select id="tint"><option>极光</option><option>琥珀</option><option>银白</option><option>蓝紫</option></select></label><label>渲染上限<select id="quality"><option>自动 · 60 帧</option><option>720p · 30 帧</option><option>1080p · 60 帧</option></select></label>
+<div class="row"><button id="reset">还原场景</button><button id="keep">保存到本机</button></div></section>
+<div id="notice" hidden></div><button id="curtain" hidden aria-label="退出黑场"></button>
+<script src="field.js"></script><script src="stage.js"></script></body></html>
