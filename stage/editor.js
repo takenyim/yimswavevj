@@ -20,10 +20,12 @@ function range(host,[name,ref],group){
  r.value=ref.value;r.style.setProperty('--v',100*(+r.value-ref.min)/(ref.max-ref.min)+'%')
  let suffix=engine===1?'':engine===2&&name==='输入增益'?' dB':name==='线宽'?' px':name==='光栅数量'?' 条':name==='色相'?'°':'%'
  if(group==='特效'&&['起音','释放'].includes(name))suffix=' ms'
+ if(ref.dataset.suffix!=null)suffix=ref.dataset.suffix
  o.textContent=r.disabled?'已关闭':name==='转速倍数'?[.25,.5,1,2,3,4][+r.value]+'×':r.value+suffix
  }
  r.oninput=()=>{if(group==='特效')requestAnimationFrame(directRows);ref.value=r.value;ref.dispatchEvent(new Event('input',{bubbles:true}));for(let update of tracks)update()}
- r.onchange=()=>{ref.dispatchEvent(new Event('change',{bubbles:true}));for(let update of tracks)update()}
+ if(ref.dataset.config==='POST_STRENGTH')item.dataset.master='prism'
+ r.onchange=()=>{if(ref.dataset.config==='POST_STRENGTH')requestAnimationFrame(renderEditor);ref.dispatchEvent(new Event('change',{bubbles:true}));for(let update of tracks)update()}
  if(name!=='转速倍数'&&!r.disabled){
  o.title='点击输入数值';o.tabIndex=0
  o.onclick=()=>{
@@ -215,6 +217,7 @@ function fillSection(group,slot){
  }else rows.push(...use(groupId===2?'色彩':group))
  if((deskMode||adv.checked)){
  for(let r of list('[data-config]'))if(rows.some(x=>x[1]===r)||['MIC_GAIN','FLOW_SPEED','EXPOSURE','CONTRAST','SIM_RESOLUTION','DYE_RESOLUTION','SPLAT_RADIUS','CURL','DENSITY_DISSIPATION','VELOCITY_DISSIPATION'].includes(r.dataset.config))skip.add(r.closest('.ctrl')||r)
+ skip.add(find('#bg-import').closest('.ctrl'))
  const sections=list('.panel-body section')
  for(let i of [[6],[2,3,4,5],[1],[],[]][groupId])copy(extra,sections[i],true)
  if(groupId===0)action('reset-settings')
@@ -247,6 +250,7 @@ function fillSection(group,slot){
  range(host,row,group)
  if(engine===0&&row[0]==='流速')tempoSwitch(host.lastElementChild)
  }
+ if(engine===1&&(groupId===2||groupId===3))fluidTools(host,win,groupId,adv.checked||deskMode)
  if(engine===0&&groupId===2)inkEditor(host)
  if(lang==='en')for(const opt of drawer.querySelectorAll('option'))opt.text=translations[opt.text]||opt.text
  if(groupId===4&&!deskMode)create(host,'button',tr('打开输出窗口','Open output'),()=>$('#outBtn').click())
@@ -313,5 +317,146 @@ function inkEditor(host){
  }
  tracks.push(sync);sync()
  if(full)create(host,'small',tr('自选颜色固定，色相仅调整其余频段。','Hue shifts only the unedited bands.'))
+}
+
+
+function fluidTools(host,win,id,advanced){
+ const p=win.stagePort,doc=win.document,state=p.lens()
+ const text=(zh,en)=>tr(zh,en)
+ function menu(k,label,items){
+  const s=doc.createElement('select')
+  items.forEach((name,i)=>s.add(new win.Option(name,i,false,state[k]===i)))
+  s.onchange=()=>p.lensSet(k,s.selectedIndex,true)
+  range(host,[label,s],'')
+  host.lastElementChild.dataset.lens=k
+ }
+ const controls={}
+ function slider(k,label,unit='%'){
+  const el=doc.createElement('input'),[a,b]=p.lensLimits[k]
+  el.type='range';el.step=a%1||k==="COOL" ? .1 : 1;el.min=a;el.max=b;el.value=state[k];el.dataset.suffix=unit
+  el.oninput=()=>{p.lensSet(k,+el.value,false);for(const key in controls)controls[key].value=state[key]}
+  el.onchange=()=>p.lensSet(k,+el.value,true)
+  controls[k]=el
+  range(host,[label,el],'')
+  host.lastElementChild.dataset.lens=k
+ }
+ const block=()=>{const b=create(host,'div');b.className='lensBlock';return b}
+ if(id===2){
+  const box=block(),head=create(box,'div');head.className='lensHead'
+  create(head,'strong',text('图片','Image'))
+  const status=create(head,'small')
+  const bar=create(box,'div');bar.className='lensButtons'
+  const button=(key,zh,en)=>create(bar,'button',text(zh,en),()=>{doc.getElementById(key).click();if(key==='bg-extract')renderStudio()})
+  button('bg-import','导入图片','Import image')
+  const extract=button('bg-extract','提取七频段颜色','Extract colors'),clear=button('bg-clear','清除','Clear')
+  const refresh=()=>{
+   const src=p.photo()
+   extract.disabled=clear.disabled=!src
+   status.textContent=src?src.width+' × '+src.height:text('未导入','No image')
+  }
+  refresh();win.onPhotoUpdate=()=>{if(box.isConnected)refresh()}
+  menu('PHOTO_ON',text('图片用途','Image use'),[text('仅取色','Palette only'),text('持续流体背景','Fluid backdrop'),text('开场溶解','Dissolve intro'),text('静态背景','Static backdrop')])
+  if(state.PHOTO_ON===2){
+   const pane=block(),label=create(pane,'small'),actions=create(pane,'div')
+   actions.className='lensButtons'
+   const launch=create(actions,'button',text('预演 / 立即开始','Preview / Start'),()=>p.playTitle())
+   const reset=create(actions,'button',text('重置开场','Reset intro'),()=>p.resetTitle())
+   win.introControls=()=>{
+    if(!pane.isConnected)return
+    const s=p.showState(),ready=!!p.photo()
+    launch.disabled=reset.disabled=!ready
+    label.textContent=!ready?text('请先导入图片','Import an image first'):({
+     armed:text('等待音乐 · 自动触发一次','Waiting for music · one shot'),
+     playing:text('开场转场中','Dissolving title'),done:text('已结束 · 重置后再次待命','Finished · reset to arm')
+    })[s.phase]||''
+   }
+   win.introControls()
+   slider('INTRO_TIME',text('开场溶解时间','Intro duration'),' s')
+   slider('WARP',text('笔画流动','Ink motion'))
+   slider('FX_TIME',text('特效渐入','FX fade'),' s')
+   slider('TRIGGER',text('开场触发电平','Intro trigger'))
+   create(pane,'small',text('默认保留七频段配色。预演后请重置，现场有持续收音时请留意触发电平。','Palette retained. Reset after preview. Check the input threshold.'))
+  }
+
+
+  if(state.PHOTO_ON)menu('PHOTO_FIT',text('屏幕适配','Image fit'),[text('拉伸铺满','Stretch'),text('等比铺满','Cover')])
+  return
+ }
+ if(!p.prismSelected())return
+ const yes=[text('关闭','Off'),text('开启','On')]
+ const sec=(k,zh,en)=>slider(k,text(zh,en),' s')
+ const card=block()
+ const row=create(card,'div');row.className='lensHead'
+ create(row,'strong',text('自动切换','Auto transition'))
+ const toggle=create(row,'button','',()=>{p.changeAuto(!state.AUTO);renderStudio()})
+ toggle.className='showToggle'
+ const meter=create(card,'small')
+ const graph=state.AUTO&&state.DRIVE===0?create(card,'canvas'):null
+ if(graph){graph.className='dynamicTrace';graph.width=600;graph.height=114}
+ win.showControls=()=>{
+  if(!card.isConnected||!card.offsetWidth)return
+  const s=p.showState()
+  toggle.textContent=yes[+!!state.AUTO];toggle.setAttribute('aria-pressed',String(!!state.AUTO))
+  meter.textContent=text('当前棱镜 ','Prism ')+Math.round(s.value*s.fx)+'% · '+(state.AUTO?(s.waiting?text('等待稳定节拍','Waiting for beat'):text('能量 ','Energy ')+Math.round(s.level*100)+'%'):text('手动','Manual'))
+  if(graph&&state.AUTO){
+   const g=graph.getContext('2d'),b=(state.SENS-50)*.004
+   const high=Math.max(.05,Math.min(.99,state.HIGH/100-b)),low=Math.max(.01,Math.min(high-.01,state.LOW/100-b))
+   g.clearRect(0,0,600,114)
+   for(const [y,c] of [[high,'#b3546d'],[low,'#238a83']]){
+    g.fillStyle=c;g.fillRect(0,(1-y)*110,600,2)
+   }
+   g.strokeStyle='#393878';g.lineWidth=3;g.beginPath()
+   s.curve.forEach((v,i)=>g.lineTo(598-(s.curve.length-i-1)*3.75,110*(1-v)+2));g.stroke()
+   const label=s.duration?(s.target>s.from?text('渐入','In'):text('渐出','Out')):s.cooling>0?text('冷却 ','Rest ')+s.cooling.toFixed(1)+'s':s.high?text('保持 ','Hold ')+Math.floor(s.held)+'s':text('待命','Ready')
+   meter.textContent+=' · '+label
+   graph.title=text('进入 ','Enter ')+Math.round(high*100)+'% / '+text('退出 ','Exit ')+Math.round(low*100)+'%'
+  }
+ }
+ win.showControls()
+ if(state.AUTO){
+ menu('DRIVE',text('切换依据','Trigger'),[text('音乐动态','Music dynamics'),text('节拍周期 · 4/4','Bars · 4/4'),text('时间循环','Timer')])
+ menu('SHAPE',text('过渡方式','Transition'),[text('光学叠化','Crossfade'),text('空间展开','Radial reveal')])
+ if(state.DRIVE===1)slider('BARS',text('间隔小节','Bars per switch'),'')
+ if(state.DRIVE===2)sec('CYCLE','切换间隔','Interval')
+ slider('MIN_FX',text('最低强度','Minimum'));slider('MAX_FX',text('最高强度','Maximum'))
+ sec('UP','渐入时间','Fade in');sec('DOWN','渐出时间','Fade out');sec('HOLD','最短保持','Minimum hold')
+ if(state.DRIVE===0){
+ slider('SENS',text('触发灵敏度','Sensitivity'))
+ slider('PACE',text('切换频繁度','Switch frequency'))
+ sec('LIMIT','最长保持','Maximum hold')
+ sec('COOL','退出后冷却','Cooldown')
+ }
+ if(advanced&&state.DRIVE===0){
+ slider('HIGH',text('进入阈值','High threshold'));slider('LOW',text('退出阈值','Low threshold'))
+ sec('LOUD','持续强音','Loud duration');sec('QUIET','持续弱音','Quiet duration')
+ }
+ }
+
+ menu('P_MODE',text('旋转模式','Rotation'),[text('自动旋转','Auto'),text('手动角度','Manual'),text('BPM 同步','BPM sync')])
+ if(state.P_MODE!==1)slider('P_SPEED',text('旋转速度','Speed'))
+ else slider('P_ANGLE',text('手动角度','Angle'),'°')
+ slider('P_RANGE',text('采样范围','Sample range'))
+ if(advanced){
+  const box=block()
+  create(box,'small',text('拖动取色中心 · 仅控制端可见','Drag the sample center · controls only'))
+  const c=create(box,'canvas');c.width=256;c.height=144;c.className='sampleWindow'
+  c.setAttribute('aria-label',text('棱镜取色预览','Prism sampling preview'))
+  slider('P_X',text('采样中心 X','Center X'));slider('P_Y',text('采样中心 Y','Center Y'))
+  const move=e=>{
+   const r=c.getBoundingClientRect()
+   controls.P_X.value=Math.round((e.clientX-r.left)/r.width*100)
+   controls.P_Y.value=Math.round((r.bottom-e.clientY)/r.height*100)
+   controls.P_X.oninput();controls.P_Y.oninput();for(const f of tracks)f()
+  }
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);move(e)}
+  c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))move(e)}
+  c.onlostpointercapture=()=>controls.P_X.onchange()
+  p.preview(c)
+  slider('P_COUNT',text('对称组数','Symmetry pairs'),'')
+  slider('P_REPEAT',text('径向重复','Radial repeat'))
+  slider('P_RGB',text('色散强度','Dispersion'))
+  if(state.P_MODE!==1)slider('P_ANGLE',text('初始角度','Angle offset'),'°')
+ }
+ create(block(),'button',text('恢复原版棱镜','Restore original prism'),()=>{p.lensReset();renderStudio()})
 }
 

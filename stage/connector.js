@@ -26,7 +26,12 @@ let dotStrength=100,look=0,selectedFX=0
 function dotLook(i){look=i;document.getElementById('view').style.filter=dotLooks[i][1].replace(/([\w-]+)\(([.\d]+)(deg|px)?\)/g,(_,k,n,u)=>{const base=['brightness','contrast','saturate'].includes(k)?1:0;return k+'('+(base+(n-base)*dotStrength/100)+(u||'')+')'})}
 if(id===2){try{dotLook(+localStorage.getItem('resona01:dotLook')||0)}catch{dotLook(0)}}
 window.stagePort={
+ showState(){return show},changeAuto(v){lensAuto(v)},playTitle(){launchTitle()},resetTitle(){resetTitle()},
+ lens(){return config},lensLimits:id===1?lensLimits:null,
+ lensSet(k,v,commit){changeLens(k,v,commit)},lensReset(){resetLens()},
+ prismSelected(){return currentPost==='PRISM'},preview(node){lensPreview=node},photo(){return bgSourceCanvas},
  tempo(bpm){
+ if(id===1){lensBpm=bpm;lensBeatAt=performance.now();return}
  if(id!==0||!tempoOn)return
  tempoTarget=Math.max(.55,Math.min(1.75,bpm/120));tempoAt=performance.now()
  },
@@ -97,7 +102,7 @@ window.stagePort={
  try{mode.value=isMic?'mic':'line';setMode();await connect();if(stream!==s)throw Error('光栅输入连接失败')}finally{inputs.acquire=old}
  }else if(id===1){
  ensureAudioGraph();await audio.ctx.resume();if(!active||linked!==s)return
- audio.micStream=s;audio.sourceNode=audio.ctx.createMediaStreamSource(s);audio.sourceNode.connect(audio.comp);setMonitor(false);audio.active=true;setMicStatus(true);overlay.classList.add('hidden')
+ audio.micStream=s;audio.sourceNode=audio.ctx.createMediaStreamSource(s);audio.sourceNode.connect(audio.comp);connectMusicMeter(audio.sourceNode);setMonitor(false);audio.active=true;setMicStatus(true);overlay.classList.add('hidden')
  }else{
  await setup();if(!active||linked!==s)return
  stopTest();stream=s;resetAnalysis();live=ctx.createMediaStreamSource(s);live.connect(meter);sync()

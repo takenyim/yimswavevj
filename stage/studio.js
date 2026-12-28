@@ -45,11 +45,16 @@ function directRows(){
  const r=create(wrap,'input'),v=create(wrap,'small')
  r.type='range';r.setAttribute('aria-label',name+' '+tr('强度','Strength'))
  function set(n){r.value=n;v.textContent=n+'%';r.style.setProperty('--v',n+'%')}
+ if(engine===1&&title==='光效')wrap.dataset.live='prism'
  set(port().strength(i,j))
  r.oninput=()=>{set(port().strength(i,j,+r.value));for(let f of tracks)f()}
  r.onchange=()=>{if(editing)renderEditor()}
  }
  })
+ if(engine===1&&title==='光效'){
+ const auto=create(buttons,'button',tr('自动','Auto'),()=>{port().changeAuto(!port().lens().AUTO);group='特效';renderStudio()})
+ auto.id='autoPrism';auto.setAttribute('aria-pressed',String(!!port().lens().AUTO))
+ }
  buttons.scrollLeft=scroll[i]||0;if(!scroll[i])requestAnimationFrame(revealActive)
  })
 }
@@ -81,3 +86,17 @@ function revealActive(){
  }
 }
 addEventListener('resize',()=>requestAnimationFrame(revealActive))
+
+setInterval(()=>{
+ if(engine!==1||!port()?.showState)return
+ const win=frames[1].contentWindow,s=port().showState(),c=port().lens(),value=Math.round(s.value*s.fx)
+ win.introControls?.();win.showControls?.()
+ const btn=$('#autoPrism')
+ if(btn&&btn.getAttribute('aria-pressed')!==String(!!c.AUTO))btn.setAttribute('aria-pressed',String(!!c.AUTO))
+ for(const el of all('[data-live=prism],[data-master=prism]')){
+  const r=el.querySelector('input[type=range]')
+  if(!r||r.matches(':active')||el.querySelector('input[type=number]'))continue
+  const n=c.AUTO||s.duration||s.fx<1?value:c.POST_STRENGTH
+  if(+r.value!==n){r.value=n;r.style.setProperty('--v',n+'%');el.querySelector('small,output').textContent=n+'%'}
+ }
+},100)
