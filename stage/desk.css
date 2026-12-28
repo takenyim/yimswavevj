@@ -115,3 +115,13 @@ select option:checked,#input #options select option:checked{color:#10274d;backgr
 select:disabled,select option:disabled,#input #options select option:disabled{color:#506178;background-color:#eef2f7;opacity:1}
 @media(forced-colors:active){select:focus-visible{outline-color:Highlight}}
 
+
+#liveInput{font-size:12px;margin:6px 0;color:#344a67}
+#route label input[type=range]{flex:1;max-width:60%;min-width:0}
+#route label output{min-width:66px;text-align:right}
+#process summary{cursor:pointer;color:#265273;padding:6px 0;font-size:13px}
+#inspector .sourceLink{background:#e0f3f3;color:#175365;width:100%;grid-column:1/-1}
+#recover{position:fixed;z-index:30;bottom:36px;left:50%;transform:translateX(-50%);background:#fff2c9;color:#513508}
+body.entering #recover{visibility:visible;bottom:5px}
+
+body>#recover{pointer-events:auto;z-index:9999;border-radius:20px;padding:8px 16px}body>#recover[hidden]{display:none}body.entering>#recover{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 8px)}

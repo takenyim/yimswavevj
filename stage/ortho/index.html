@@ -1798,7 +1798,7 @@ function showDevice(s){statusLine.textContent=s}
  if(/输入过低|接近削波/.test(statusLine.textContent))showDevice(sharing?'共享音频':stream.getAudioTracks()[0]?.label||'系统默认输入')
  }
  },500)
-function sendConfig(){processor?.port.postMessage({cut:cfg.cut,ch:channel.selectedIndex})}
+function sendConfig(){processor?.port.postMessage({cut:window.stagePort?0:cfg.cut,ch:window.stagePort?2:channel.selectedIndex})}
 for(let [key,name,minV,maxV,stepV,unit] of controls){
  let label=document.createElement('label');label.innerHTML=name+'<output></output><input type="range" id="'+key+'" min="'+minV+'" max="'+maxV+'" step="'+stepV+'">'
  id('knobs').append(label)
@@ -1901,7 +1901,7 @@ async function connect(share=false){
  live=tracker();sendConfig()
  node.port.onmessage=({data})=>{
  if(session!==ticket)return
- latest=performance.now();readout=data;let q=live(data.f,cfg);sampleGain(data.f);queue.push({at:latest,q});if(queue.length>36)queue.shift()
+ latest=performance.now();readout=data;let q=live(data.f,window.stagePort?{gain:0,gate:-150,attack:1,release:1}:cfg);sampleGain(data.f);queue.push({at:latest,q});if(queue.length>36)queue.shift()
  if(testing)collect(q,data)
  }
  source.connect(node);node.connect(context.destination)

@@ -388,7 +388,7 @@ function accept({f},simulated=false){
  if((test>=0)!==simulated)return
  const power=simulated?0:f[0]*f[0]
  inputPower+=(power-inputPower)*(power>inputPower?.32:.075)
- sample=track(f,{gain:opts.gain,gate:-61,attack:5,release:90})
+ sample=track(f,window.stagePort?{gain:0,gate:-150,attack:1,release:1}:{gain:opts.gain,gate:-61,attack:5,release:90})
  kickPeak=Math.max(kickPeak,sample.kick||0)
  for(let i=0;i<7;i++)peaks[i]=Math.max(peaks[i],sample.bands[i])
  for(let i=0;i<7;i++)hit[i]=Math.max(hit[i],sample.events[i])
@@ -401,10 +401,10 @@ async function setup(){
  ctx=new AudioContext({latencyHint:'interactive'});src=ctx.createMediaElementSource(audio);src.connect(ctx.destination)
  try{let path=URL.createObjectURL(new Blob([core.worklet()],{type:'text/javascript'}))
  await ctx.audioWorklet.addModule(path);URL.revokeObjectURL(path)
- meter=new AudioWorkletNode(ctx,'ortho');meter.port.onmessage=e=>accept(e.data);meter.port.postMessage({ch:2,cut:22})
+ meter=new AudioWorkletNode(ctx,'ortho');meter.port.onmessage=e=>accept(e.data);meter.port.postMessage({ch:2,cut:window.stagePort?0:22})
  }catch{
  meter=ctx.createScriptProcessor(512,2,1);const sampler=core.sampler(ctx.sampleRate,accept)
- meter.onaudioprocess=({inputBuffer:b})=>sampler.push(b.getChannelData(0),b.getChannelData(1),2,22)
+ meter.onaudioprocess=({inputBuffer:b})=>sampler.push(b.getChannelData(0),b.getChannelData(1),2,window.stagePort?0:22)
  }
  meter.connect(ctx.destination);src.connect(meter)
  }

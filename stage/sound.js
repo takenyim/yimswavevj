@@ -13,7 +13,7 @@ function audioGraph(){
  bus=context.createGain();bus.connect(dest);bus.connect(analyser)
  fileNode=context.createMediaElementSource(player);fileNode.connect(context.destination);fileNode.connect(bus)
  media=context.createGain();level=context.createAnalyser();level.fftSize=1024
- gate=context.createGain();media.connect(level);media.connect(gate);gate.connect(bus)
+ highpass=context.createBiquadFilter();highpass.type="highpass";highpass.frequency.value=0;highpass.Q.value=-3;highpass.connect(media);gate=context.createGain();media.connect(level);media.connect(gate);gate.connect(bus)
  midiGain=context.createGain();midiGain.gain.value=.45;midiGain.connect(bus)
  }
  return context.resume()
@@ -31,7 +31,7 @@ function finishInput(){
  const next=kind==='stop'?null:dest.stream
  const changed=feed!==next;feed=next
  if(!feed)port()?.release()
- if(feed&&started&&(changed||kind!=='midi'))attach()
+ if(feed&&started&&(changed||!port()?.isLinked(feed)))attach()
  setLabels()
 }
 function detachDevice(){
@@ -39,7 +39,8 @@ function detachDevice(){
  old?.getTracks().forEach(t=>t.stop());sourceNode?.disconnect();sourceNode=null
  for(let n of selectedNodes)n.disconnect()
  selectedNodes=[];floor=0;gateOpen=true
- if(gate)gate.gain.value=1
+ if(gate){gate.gain.cancelScheduledValues(context.currentTime);gate.gain.value=1}
+ $('#liveInput').textContent='';$('#recover').hidden=true;activeDevice='';routedChannel='mix'
  $('#meter div').style.width='0%'
 }
 function clearPlayer(){
@@ -65,7 +66,7 @@ function showEntrance(){
  setLabels()
 }
 async function begin(){
- const first=!started;started=true;dismiss()
+ resumeAudio();const first=!started;started=true;dismiss()
  if(first)await switchTo(0)
 
  setLabels()
@@ -75,9 +76,10 @@ function failAudio(e){
  setInfo(messages[e.name]||e.message)
 }
 async function list(){
+ const version=++deviceListVersion
  if(!navigator.mediaDevices?.enumerateDevices)return
  const items=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId&&x.deviceId!=='default')
- let old=devices.value||recall14(choice+'Device')
+ if(version!==deviceListVersion)return;let old=devices.value
  devices.replaceChildren(new Option(tr('系统默认','System default'),''))
  items.forEach((x,i)=>devices.add(new Option(x.label||tr('输入 ','Input ')+(i+1),x.deviceId)))
  if(items.some(x=>x.deviceId===old))devices.value=old
@@ -85,58 +87,144 @@ async function list(){
 function route(){
  if(!sourceNode)return
  sourceNode.disconnect();selectedNodes.forEach(n=>n.disconnect());selectedNodes=[]
- if(channels.value==='mix')sourceNode.connect(media)
+ if(channels.value==='mix')sourceNode.connect(highpass)
  else{
  let n=+channels.value
- split=context.createChannelSplitter(Math.max(2,n+1));sourceNode.connect(split);split.connect(media,n,0);selectedNodes=[split]
+ split=context.createChannelSplitter(Math.max(2,n+1));sourceNode.connect(split);split.connect(highpass,n,0);selectedNodes=[split]
  }
- remember14(choice+'Channel',channels.value)
+ routedChannel=channels.value;if(activeDevice&&kind!=='share')remember14('route:'+activeDevice,routedChannel)
 }
 function gainChange(){
  const n=+$('#gain').value;$('#gain').nextElementSibling.textContent=n+' dB'
  if(media)media.gain.setTargetAtTime(10**(n/20),context.currentTime,.015)
 }
-async function acquire(type){
- const seq=++serial
- try{
- const ready=audioGraph()
- const pending=type==='share'?navigator.mediaDevices.getDisplayMedia({audio:true,video:true}):navigator.mediaDevices.getUserMedia({audio:{...(devices.value?{deviceId:{exact:devices.value}}:{}),channelCount:{ideal:type==='line'?10:2},echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
- const s=await pending
- if(seq!==serial){s.getTracks().forEach(t=>t.stop());return}
- if(!s.getAudioTracks().length){s.getTracks().forEach(t=>t.stop());throw Error(tr('共享时请勾选音频。','Select Share audio.'))}
- s.getVideoTracks().forEach(t=>t.stop());await ready
- if(seq!==serial){s.getTracks().forEach(t=>t.stop());return}
- const node=context.createMediaStreamSource(s)
- detachDevice();clearPlayer();physical=s;sourceNode=node;kind=type
- const track=s.getAudioTracks()[0],params=track.getSettings()
- const count=Math.min(32,params.channelCount||1)
- channels.replaceChildren(new Option(tr('自动 / 立体声','Auto / stereo'),'mix'))
- for(let k=0;k<count;k++)channels.add(new Option('CH '+(k+1),String(k)))
- if(type!=='share'){
- remember14(type+'Device',devices.value);await list().catch(()=>{})
- if(seq!==serial)return
- const ch=recall14(type+'Channel');if(ch&&+ch<count)channels.value=ch
+let highpass,deviceListVersion=0,activeDevice='',routedChannel='mix',lastSignalTime=0,measurement=0
+const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+const inputMode=()=>choice==='mic'||choice==='line'
+function updateProcessing(){
+ const threshold=+$('#threshold').value,cut=+$('#lowcut').value
+ floor=threshold<=-80?0:10**(threshold/20)
+ if(highpass)highpass.frequency.setTargetAtTime(cut,context.currentTime,.01)
+ if(!floor&&gate){gateOpen=true;gate.gain.setTargetAtTime(1,context.currentTime,.008)}
+ for(const [k,v] of [['threshold',floor?threshold+' dBFS':tr('关闭','Off')],['lowcut',cut?cut+' Hz':tr('关闭','Off')],['riseTime',$('#riseTime').value+' ms'],['fallTime',$('#fallTime').value+' ms']])$('#'+k).nextElementSibling.textContent=v
+}
+function resetProcessing(){
+ measurement++
+ for(const [id,value] of Object.entries({threshold:-80,lowcut:0,riseTime:10,fallTime:250,gain:0}))$('#'+id).value=value
+ gainChange();updateProcessing()
+}
+function reconnectHint(text){
+ $('#recover').hidden=false
+ $('#recover').textContent=tr('恢复音频','Resume audio')
+ setInfo(text)
+}
+function resumeAudio(){
+ if(!feed&&!physical)return
+ if(context?.state!=='running')context?.resume().catch(()=>{})
+ port()?.resumeInput()
+}
+function watchInput(t,r){
+ if(r>0.00001)lastSignalTime=t
+ if(t-(watchInput.last||0)<250)return
+ watchInput.last=t
+ const track=physical.getAudioTracks()[0]
+ const blocked=context.state!=='running'||track.muted||port()?.needsResume()
+ const empty=t-lastSignalTime>2800
+ $('#recover').hidden=!blocked&&!empty
+ const msg=blocked?tr('音频已中断，点恢复音频','Audio interrupted. Tap Resume audio'):empty?tr('已连接，暂无信号。检查静音或通道，可点恢复音频。','Connected, no signal. Check mute or channel, or tap Resume.'):!gateOpen?tr('噪声门关闭中','Gate closed'):tr('输入中','Live')
+ const db=r>0.00001?Math.round(20*Math.log10(r))+' dBFS':'−∞ dBFS'
+ $('#liveInput').textContent=msg+' · '+db
+}
+async function openCapture(device,multi,seq){
+ const audio=device?{deviceId:{exact:device}}:{}
+ const clean={echoCancellation:false,noiseSuppression:false,autoGainControl:false}
+ if(multi&&!appleTouch)audio.channelCount={ideal:10}
+ try{return await navigator.mediaDevices.getUserMedia({audio:{...clean,...audio}})}
+ catch(e){
+ if(seq!==serial)throw e
+ if(!['OverconstrainedError','TypeError','NotFoundError','NotReadableError','AbortError'].includes(e.name))throw e
+ if(device&&['OverconstrainedError','NotFoundError'].includes(e.name))throw e
+ return navigator.mediaDevices.getUserMedia({audio:device?{deviceId:{exact:device}}:true})
  }
- route();gainChange();finishInput()
- track.onended=()=>{if(physical===s){detachDevice();kind='stop';finishInput();say(tr('输入设备已断开','Input disconnected'))}}
+}
+async function acquire(type,force=false){
+ const seq=++serial,device=devices.value
+ measurement++
+ let s
+ try{
+ if(!navigator.mediaDevices?.getUserMedia)throw Error(tr('请在安全网页中打开并允许音频输入','Open over HTTPS and allow audio input'))
+ const ready=audioGraph().then(()=>true,()=>false)
+ const upgrade=!appleTouch&&!device&&type==='line'&&kind==='mic'
+ const reuse=!force&&!upgrade&&performance.now()-lastSignalTime<2800&&physical&&['mic','line'].includes(kind)&&type!=='share'&&device===activeDevice&&physical.getAudioTracks()[0]?.readyState==='live'&&!physical.getAudioTracks()[0].muted
+ if(!reuse&&physical&&type!=='share'&&kind!=='share'){detachDevice();kind='stop';finishInput()}
+ setInfo(tr('正在连接…','Connecting…'))
+ s=reuse?physical:await (type==='share'?navigator.mediaDevices.getDisplayMedia({audio:true,video:true}):openCapture(device,type==='line'||!!device,seq))
+ if(seq!==serial){if(s!==physical)s.getTracks().forEach(t=>t.stop());return}
+ const track=s.getAudioTracks()[0]
+ if(!track)throw Error(tr('共享时请勾选音频。','Select Share audio.'))
+ s.getVideoTracks().forEach(t=>t.stop())
+ if(context.state!=='running')context.resume().catch(()=>{})
+ await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,650))])
+ if(seq!==serial){if(s!==physical)s.getTracks().forEach(t=>t.stop());return}
+ if(track.readyState==='ended')throw Error(tr('设备已断开，请重新启用','Device disconnected. Retry.'))
+ if(!reuse){
+ const node=context.createMediaStreamSource(s)
+ detachDevice();clearPlayer();physical=s;sourceNode=node;activeDevice=device
+ }
+ kind=type
+ const params=track.getSettings?.()||{},count=Math.min(32,params.channelCount||1)
+ channels.replaceChildren(new Option(tr('自动 / 混合','Auto / mix'),'mix'))
+ for(let k=0;k<count;k++)channels.add(new Option('CH '+(k+1),String(k)))
+ const saved=device&&type!=='share'?recall14('route:'+device):null
+ channels.value=reuse?routedChannel:saved&&+saved<count?saved:'mix'
+ if(!channels.value)channels.value='mix'
+ route();gainChange();updateProcessing();lastSignalTime=performance.now()
+ track.onended=()=>{if(physical===s){detachDevice();kind='stop';finishInput();say(tr('输入设备已断开','Input disconnected'));setInfo(tr('请重新启用输入','Enable input again'))}}
+ track.onmute=()=>{if(physical===s)reconnectHint(tr('采集暂时中断','Input interrupted'))}
+ track.onunmute=()=>{if(physical===s)resumeAudio()}
+ finishInput()
  setInfo((track.label||type)+' · '+count+' CH · '+tr('无回放','No monitoring'))
  if(type==='share')begin()
- }catch(e){failAudio(e)}
+ else list().catch(()=>{})
+ }catch(e){if(s&&s!==physical)s.getTracks().forEach(t=>t.stop());if(seq===serial){failAudio(e);if(device&&['NotFoundError','OverconstrainedError'].includes(e.name)){devices.value='';setInfo(tr('设备已变化，已选系统默认，请再次启用','Device changed. Retry with system default.'))}}}
 }
+async function measureInput(match=false){
+ if(!physical||!inputMode()){setInfo(tr('请先启用输入','Enable input first'));return}
+ const id=++measurement,seq=serial,samples=[]
+ setInfo(match?tr('请按正常音量演奏 5 秒…','Play normally for 5 seconds…'):tr('请保持安静 2 秒…','Keep quiet for 2 seconds…'))
+ for(let i=0;i<(match?100:40);i++){await new Promise(r=>setTimeout(r,50));if(seq!==serial||id!==measurement||!physical)return;samples.push(rms())}
+ const v=samples.sort((a,b)=>a-b)[match?90:32]
+ if(v<.00001||physical.getAudioTracks()[0].muted||context.state!=='running'){setInfo(tr('信号不足，设置未变','No signal. Settings unchanged.'));return}
+ const db=20*Math.log10(v)
+ if(match){$('#gain').value=Math.round(+$('#gain').value-16-db);gainChange()}
+ else{$('#threshold').value=Math.max(-79,Math.min(-20,Math.round(db+7)));updateProcessing()}
+ setInfo(match?tr('增益已匹配，请复测底噪','Gain matched. Recheck noise floor.'):tr('已设置噪声门','Noise gate set'))
+}
+function inputEvents(){
+ for(const k of ['threshold','lowcut','riseTime','fallTime'])$('#'+k).oninput=updateProcessing
+ $('#resetInput').onclick=resetProcessing;$('#matchGain').onclick=()=>measureInput(true)
+ $('#recover').onclick=()=>{
+ resumeAudio()
+ if(physical&&['mic','line'].includes(kind)){
+ if(physical.getAudioTracks()[0].muted||(context.state==='running'&&performance.now()-lastSignalTime>2800)){devices.value=activeDevice;acquire(kind,true)}
+ else attach()
+ }
+ }
+ devices.onchange=()=>{serial++;if(physical&&devices.value!==activeDevice)setInfo(tr('点启用输入以切换设备','Enable input to switch devices'))}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeAudio()})
+ addEventListener('pageshow',resumeAudio)
+ document.addEventListener('pointerdown',resumeAudio,true)
+ updateProcessing()
+}
+
+
 let signal=new Float32Array(1024)
 function rms(){
  if(!physical)return 0
  level.getFloatTimeDomainData(signal);let v=0;for(const x of signal)v+=x*x
  return Math.sqrt(v/signal.length)
 }
-async function calibrate(){
- if(!physical){setInfo(tr('请先启用输入','Enable input first'));return}
- const seq=serial;let samples=[]
- setInfo(tr('请保持安静 2 秒…','Keep quiet for 2 seconds…'))
- for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,50));if(serial!==seq)return;samples.push(rms())}
- floor=Math.min(.15,samples.sort((a,b)=>a-b)[32]*2.2)
- setInfo(tr('噪声门 ','Gate ')+Math.round(20*Math.log10(Math.max(.00003,floor)))+' dBFS')
-}
+async function calibrate(){return measureInput(false)}
 async function playAt(i){
  if(!playlist.length)return
  const seq=++serial
@@ -179,16 +267,18 @@ async function bindMidi(){
  }catch(e){failAudio(e)}
 }
 function chooseInput(type,request=true){
+ if(choice!==type)serial++
  choice=type;remember14('last',choice)
  all('.sources button').forEach(b=>b.classList.toggle('picked',b.dataset.type===type))
  $('#options').hidden=false
  $('#route').hidden=!['mic','line'].includes(type);$('#midiRoute').hidden=type!=='midi';$('#fileRoute').hidden=type!=='file'
  setInfo('')
- if(!$('#route').hidden){devices.value='';list().catch(failAudio);setInfo(type==='mic'?tr('启用后可测量房间底噪。','Enable input to measure room noise.'):tr('授权后可选择设备和通道。','Choose a device and channel after permission.'))}
+ if(!$('#route').hidden){devices.value=physical?activeDevice:'';list().catch(failAudio);setInfo(type==='mic'?tr('启用后可测量房间底噪。','Enable input to measure room noise.'):tr('授权后可选择设备和通道。','Choose a device and channel after permission.'))}
  if(type==='midi'&&request)askMidi()
  if(type==='file'&&request&&!playlist.length)$('#file').click()
 }
 function configure(){
+ inputEvents()
  player.addEventListener('seeking',resetBeat)
  player.addEventListener('pause',resetBeat)
  $('#midiOn').disabled=true

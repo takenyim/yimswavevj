@@ -2825,13 +2825,13 @@ function updateAudio (dt, now) {
                 sq += v * v;
             }
             const rms = Math.sqrt(sq / audio.kickTime.length);
-            raw = rms * 9 * cfg.gain * config.MIC_GAIN;
+            raw = rms * 9 * cfg.gain * (window.stagePort?5:config.MIC_GAIN);
         } else {
             const lo = binOf(cfg.lo);
             const hi = Math.max(lo + 1, binOf(cfg.hi));
             let sum = 0;
             for (let b = lo; b < hi; b++) sum += audio.freq[b];
-            raw = (sum / (hi - lo) / 255) * cfg.gain * config.MIC_GAIN;
+            raw = (sum / (hi - lo) / 255) * cfg.gain * (window.stagePort?5:config.MIC_GAIN);
         }
 
         // Keep the visual envelope responsive: hard min(1, raw) flattened loud

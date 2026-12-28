@@ -190,7 +190,7 @@ function fillSection(group,slot){
  }else if(engine===0){
  if(groupId<3)rows.push(...use(group))
  if(groupId===0){section('#spring,#standby');action('save');action('reset')}
- if(groupId===1)section('#switches,#dynamics,#knobs,#match,#restore,#matchState')
+ if(groupId===1)section('#switches,#dynamics')
  if(groupId===2){rows.push(...use('色彩'));section('#binding')}
  if(groupId===3){
  rows.push(...use('滤镜'))
@@ -214,7 +214,7 @@ function fillSection(group,slot){
  add('光效',list('#post-fx button[data-post]'));add('光效强度',find('[data-config=POST_STRENGTH]'))
  }else rows.push(...use(groupId===2?'色彩':group))
  if((deskMode||adv.checked)){
- for(let r of list('[data-config]'))if(rows.some(x=>x[1]===r)||['FLOW_SPEED','EXPOSURE','CONTRAST','SIM_RESOLUTION','DYE_RESOLUTION','SPLAT_RADIUS','CURL','DENSITY_DISSIPATION','VELOCITY_DISSIPATION'].includes(r.dataset.config))skip.add(r.closest('.ctrl')||r)
+ for(let r of list('[data-config]'))if(rows.some(x=>x[1]===r)||['MIC_GAIN','FLOW_SPEED','EXPOSURE','CONTRAST','SIM_RESOLUTION','DYE_RESOLUTION','SPLAT_RADIUS','CURL','DENSITY_DISSIPATION','VELOCITY_DISSIPATION'].includes(r.dataset.config))skip.add(r.closest('.ctrl')||r)
  const sections=list('.panel-body section')
  for(let i of [[6],[2,3,4,5],[1],[],[]][groupId])copy(extra,sections[i],true)
  if(groupId===0)action('reset-settings')
@@ -241,6 +241,7 @@ function fillSection(group,slot){
  cap.onchange=()=>{win.stageCap=+cap.value}
  add('帧率上限',cap)
  }
+ if(groupId===1){const src=create(host,'button',tr('音源与噪声设置','Source & noise'),()=>$('#audioBtn').click());src.className='sourceLink'}
  for(const row of rows){
  if(engine===0&&row[0]==='配色方案'){paletteCards(host,row[1]);continue}
  range(host,row,group)

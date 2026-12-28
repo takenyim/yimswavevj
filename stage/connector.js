@@ -106,6 +106,9 @@ window.stagePort={
  }catch(e){s.getTracks().forEach(t=>t.stop());throw e}
  finally{if(!active||linked!==s)s.getTracks().forEach(t=>t.stop())}
  },
+ isLinked(feed){return ready&&!!linked&&!this.detached()},
+ resumeInput(){const c=id===0?ac:id===1?audio.ctx:ctx;if(c&&c.state!=='running'&&c.state!=='closed')c.resume().catch(()=>{})},
+ needsResume(){const c=id===0?ac:id===1?audio.ctx:ctx;return !!linked&&!!c&&c.state!=='running'},
  detached(){return ready&&linked&&(id===1?audio.micStream:stream)!==linked},
  native(){if(id===1){document.documentElement.classList.add('pick');overlay.classList.remove('hidden')}if(id===0){mode.value='file';setMode()}},
  tools(on){
@@ -146,14 +149,14 @@ window.stagePort={
  return rows
  }
  if(id===1){
- let keys={运动:'FLOW_SPEED CURL SPLAT_RADIUS DENSITY_DISSIPATION VELOCITY_DISSIPATION',声音:'MIC_GAIN BEAT_SENS SLEEP_DELAY COMPRESSION',色彩:'HUE_SHIFT SATURATION INTENSITY EXPOSURE CONTRAST',滤镜:'FILTER_STRENGTH'}[group]
- let labels={运动:['流速','旋度','注入半径','染料消散','流速衰减'],声音:['输入增益','节拍灵敏度','静音等待','压缩'],色彩:['色相偏移','饱和度','强度','曝光','对比度'],滤镜:['滤镜强度']}[group]
+ let keys={运动:'FLOW_SPEED CURL SPLAT_RADIUS DENSITY_DISSIPATION VELOCITY_DISSIPATION',声音:'BEAT_SENS SLEEP_DELAY COMPRESSION',色彩:'HUE_SHIFT SATURATION INTENSITY EXPOSURE CONTRAST',滤镜:'FILTER_STRENGTH'}[group]
+ let labels={运动:['流速','旋度','注入半径','染料消散','流速衰减'],声音:['节拍灵敏度','静音等待','压缩'],色彩:['色相偏移','饱和度','强度','曝光','对比度'],滤镜:['滤镜强度']}[group]
  let rows=keys.split(' ').map((k,i)=>[labels[i],find('input[data-config='+k+']')])
  if(group==='滤镜'){rows.push(['光效强度',find('input[data-config=POST_STRENGTH]')]);rows.unshift(['艺术滤镜',list('button[data-filter]')],['后期处理',list('button[data-post]')])}
  return rows
  }
  const rows=list('#controls input').map((r,i)=>[defaults[i][1],r])
- return group==='运动'?rows.slice(0,3):group==='画面'?rows.slice(3,5):group==='声音'?[rows[5]]:list('#strengths input').map((r,i)=>[['轨道','挤压','绸带','黑胶'][i],r])
+ return group==='运动'?rows.slice(0,3):group==='画面'?rows.slice(3,5):group==='声音'?[]:list('#strengths input').map((r,i)=>[['轨道','挤压','绸带','黑胶'][i],r])
  }
 }
 if(id===1){
