@@ -75,3 +75,43 @@ body.console #inspector .deskKnobs{display:grid;gap:12px;grid-template-columns:m
 @media(min-width:781px) and (max-width:1110px){body.projecting #inputMark{display:none}body.projecting header{font-size:12px;padding:0 8px}body.projecting header nav button{padding-inline:7px}body.projecting header .tools button{padding-inline:5px}}
 @media(max-height:660px){#rack #direct{max-height:74px}#viewport{max-height:20vh}}
 
+
+#inspector .speedRow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 10px;grid-column:1/-1}
+#inspector .speedRow input[type=range]{grid-column:1/-1}
+#inspector #tempoToggle{display:flex;align-items:center;gap:6px;font:500 11px 'Segoe UI';padding:4px 9px;background:#e1e7ef}
+#tempoToggle:before{content:'';width:21px;height:12px;border-radius:9px;background:radial-gradient(circle at 6px,white 4px,transparent 5px),#a3afc3}
+#tempoToggle[aria-pressed=true]:before{background:radial-gradient(circle at 15px,white 4px,transparent 5px),#229688}
+#inspector #tempoToggle[aria-pressed=true]{background:#d2f4ea}
+#tempoToggle[aria-pressed=false] span{display:none}
+.palettes,.inkGrid,.inkTop{display:flex;gap:5px;grid-column:1/-1;align-items:center}
+#inspector .palettes button{flex:1;padding:4px;border-radius:12px;font-size:12px}
+#inspector .palettes button[aria-pressed=true]{border-color:#388f91;background:#def6f1}
+.palettes i,.inkGrid i{display:block;border-radius:8px;height:25px;margin-bottom:4px;box-shadow:inset 0 0 0 1px #31405718}
+.inkTop{justify-content:space-between}
+#inspector .inkTop button{padding:4px 10px;font-size:12px}
+.inkGrid>div{flex:1;min-width:0;text-align:center;font-size:11px}
+#inspector .inkGrid input[type=color]{display:block;appearance:none;padding:0;width:100%;height:32px;border:0;background:none;border-radius:7px;overflow:hidden;cursor:pointer;margin:0 0 5px}
+.inkGrid input::-webkit-color-swatch-wrapper{padding:0}
+.inkGrid input::-webkit-color-swatch{border:none}
+.fixedInk{outline:1px solid #54607c;outline-offset:1px}
+.inkGrid+small{grid-column:1/-1}
+
+/* The native popup must use the same light palette as the closed field. */
+:is(#inspector,#input,#pro,#library) select,
+#spectrum .bandLine select {
+ color-scheme:light;
+ color:#142840;
+ background-color:#fff;
+ border:1px solid #98abc1;
+ font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ font-weight:500;
+ text-shadow:none;
+}
+#spectrum .bandLine select{font-size:12px}
+select:is(:hover,:focus-visible):enabled{border-color:#386794}
+select:focus-visible{outline:2px solid #396db1;outline-offset:2px}
+select option,#input #options select option,select optgroup{color:#142840;background-color:white;font-weight:500}
+select option:checked,#input #options select option:checked{color:#10274d;background-color:#cee4ff;font-weight:600}
+select:disabled,select option:disabled,#input #options select option:disabled{color:#506178;background-color:#eef2f7;opacity:1}
+@media(forced-colors:active){select:focus-visible{outline-color:Highlight}}
+

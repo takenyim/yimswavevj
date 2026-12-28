@@ -755,6 +755,17 @@ document.addEventListener('keydown',e=>{
 // 90% rise and return times (ms), damping ratio and edge lag (100 Hz ticks).
 const envelopes={'微澜':[320,900,1,7],'长涌':[420,1200,.72,7.5],'脉冲':[155,380,.67,5],'翻卷':[180,650,.63,6],'裂浪':[130,420,.56,5]}
 const palettes=['素白','邻色','冷暖','全频谱']
+let customInk=Array(7).fill(null)
+let tempoOn=false,tempoScale=1,tempoTarget=1,tempoAt=-Infinity
+try{tempoOn=localStorage.getItem('resona:flowBeat')==='1'
+ const saved=JSON.parse(localStorage.getItem('resona:bandInk'))
+ if(Array.isArray(saved)&&saved.length===7)customInk=saved.map(v=>/^#[a-f0-9]{6}$/i.test(v)?v:null)
+}catch{}
+function saveBandInk(i,color){
+ if(i<0)customInk.fill(null);else customInk[i]=color
+ try{localStorage.setItem('resona:bandInk',JSON.stringify(customInk))}catch{}
+ tintUpdate()
+}
 let boundInk=true;let chroma={mode:2,hue:218,sat:88,react:72,diffuse:65}
 try{
  const saved=JSON.parse(localStorage.getItem('resona01:' + 'ortho11Color'))
@@ -770,15 +781,21 @@ function inkAt(mode,t){
  if(!mode)return [255,255,255]
  const h=chroma.hue,s=chroma.sat*.01
  if(mode===1)return inkRGB(h+83*smooth((t-.12)/.83),s)
+ if(mode===3&&customInk.some(Boolean)){
+ const pos=t*6,j=Math.min(5,Math.floor(pos))
+ return [0,1,2].map(k=>Math.round(255*(1-s)+s*(spectrumRGB[3*j+k]*(j+1-pos)+spectrumRGB[3*j+3+k]*(pos-j))))
+ }
  if(mode===3)return inkRGB(h+360*t,s)
  let m=smooth((t-.43)/.38)
  const a=inkRGB(h-40*smooth(t/.48),s),b=inkRGB(h+172,s)
  return a.map((v,i)=>Math.round(v+(b[i]-v)*m))
 }
-const bandColors=new Uint8Array(21)
+const bandColors=new Uint8Array(21),spectrumRGB=new Uint8Array(21)
 function tintUpdate(save=true){
  const offsets=[[0,0,0,0,0,0,0],[0,0,42,42,42,83,83],[0,0,-40,-40,-40,172,172],[0,48,96,144,192,240,288]]
- for(let j=0;j<7;j++)bandColors.set(inkRGB(chroma.hue+offsets[chroma.mode][j],1),3*j)
+ for(let j=0;j<7;j++)spectrumRGB.set(customInk[j]?customInk[j].slice(1).match(/../g).map(x=>parseInt(x,16)):inkRGB(chroma.hue+offsets[3][j],1),3*j)
+ if(chroma.mode===3)bandColors.set(spectrumRGB)
+ else for(let j=0;j<7;j++)bandColors.set(inkRGB(chroma.hue+offsets[chroma.mode][j],1),3*j)
  for(let i=0;i<256;i++)tintLut.set([...inkAt(chroma.mode,i/255),255],i*4)
  if(save){forced=true;try{localStorage.setItem('resona01:' + 'ortho11Color',JSON.stringify(chroma))}catch{}}
  const host=document.getElementById('ink')
@@ -984,7 +1001,7 @@ function step(q,P){
  pressure+=(impetus-pressure)/(1+5*soft)
  lightLag=.8544*lightLag+snap
  glow+=(lightLag-glow)*follow
- let speed=.5*rate*(.012+.004*q.sustain)
+ let speed=.5*rate*tempoScale*(.012+.004*q.sustain)
  flow+=speed;field.advance(q,flow,speed);colorTick(q);followColor(q.vol)
  mx+=.0646*(cl(.5+1.75*(q.center-.39))-mx)
  let x0=.2+.11*sin(flow*8),sy=.45+.22*cos(flow*13)
@@ -1410,7 +1427,7 @@ function cpuFinish(){
 const cpuPost=cpuFinish()
 function build(){$('#fxPage').hidden=tab!==4;$('#dynamicPane').hidden=tab!==1;$('#performance').hidden=tab!==3;$('#input').hidden=tab!==-1;
  $('#params').replaceChildren()
- for(let i of [[0,1,2,3,4,5],[6,7,8,9,10,11],[16,12,13,14,15]][tab]||[]){
+ for(let i of [[0,1,2,3,4,5],[6,8,9,10,11],[7,16,12,13,14,15]][tab]||[]){
  let el=document.createElement('label'),unit=i===12?' 条':i===13?' 像素':'%'
  el.innerHTML='<div class="row">'+defs[i]+'<output></output></div><input type="range" min="'+(i===12?25:i===13?.6:0)+'" max="'+(i===12?109:i===13?5:100)+'" step="'+(i===13?.05:1)+'">'
  let slider=el.querySelector('input')
@@ -1923,6 +1940,7 @@ let prevPanel=0,displayQ=null,needsPaint=false
 function loop(ms){
  requestAnimationFrame(loop)
  let dt=min(100,ms-lastMs);lastMs=ms
+ tempoScale+=((tempoOn&&ms-tempoAt<3200?tempoTarget:1)-tempoScale)*(1-Math.exp(-dt/820))
  let input=['ab','mic','line'].includes(mode.value),both=isAB(),position=((cover&&mode.value==='file'&&song.paused&&song.currentTime===0?18.35:song.currentTime)+Number($('#lead').value)/1000)*100,i=min(T.length-1,max(0,Math.floor(position))),q=silence(),qa=silence(),dirty=false,dest=settings()
  carry+=dt
  let ticks=Math.floor(carry/10);carry-=ticks*10

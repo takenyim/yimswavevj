@@ -191,7 +191,7 @@ function fillSection(group,slot){
  if(groupId<3)rows.push(...use(group))
  if(groupId===0){section('#spring,#standby');action('save');action('reset')}
  if(groupId===1)section('#switches,#dynamics,#knobs,#match,#restore,#matchState')
- if(groupId===2){rows.push(...use('色彩'));section('#binding,#keys')}
+ if(groupId===2){rows.push(...use('色彩'));section('#binding')}
  if(groupId===3){
  rows.push(...use('滤镜'))
  add('特效总量',find('#mix'))
@@ -241,9 +241,76 @@ function fillSection(group,slot){
  cap.onchange=()=>{win.stageCap=+cap.value}
  add('帧率上限',cap)
  }
- for(const row of rows)range(host,row,group)
+ for(const row of rows){
+ if(engine===0&&row[0]==='配色方案'){paletteCards(host,row[1]);continue}
+ range(host,row,group)
+ if(engine===0&&row[0]==='流速')tempoSwitch(host.lastElementChild)
+ }
+ if(engine===0&&groupId===2)inkEditor(host)
  if(lang==='en')for(const opt of drawer.querySelectorAll('option'))opt.text=translations[opt.text]||opt.text
  if(groupId===4&&!deskMode)create(host,'button',tr('打开输出窗口','Open output'),()=>$('#outBtn').click())
  if((deskMode||adv.checked)&&!extra.querySelector('button,input,select'))extra.replaceChildren();if(!deskMode&&adv.checked&&!extra.children.length)create(extra,'small',tr('本页已显示全部参数','All controls shown'))
+}
+
+
+function tempoSwitch(item){
+ const head=item.querySelector('label')
+ const b=create(item,'button','BPM',()=>{
+  const state=port().tempoState(b.getAttribute('aria-pressed')!=='true')
+  b.setAttribute('aria-pressed',state.on)
+ })
+ b.id='tempoToggle'
+ b.title=tr('跟随节拍 · 120 BPM 为基础流速','Follow tempo · base speed at 120 BPM')
+ b.setAttribute('aria-label',b.title)
+ b.setAttribute('aria-pressed',port().tempoState().on)
+ const value=create(b,'span',port().tempoState().scale.toFixed(2)+'×');value.id='tempoRatio'
+ head.after(b);item.classList.add('speedRow')
+}
+function paletteCards(host,buttons){
+ create(host,'strong',tr('配色方案','Palette'))
+ const grid=create(host,'div');grid.className='palettes'
+ const cards=buttons.map((ref,i)=>{
+ const b=create(grid,'button','',()=>{ref.click();renderStudio()})
+ create(b,'i');create(b,'span',tr(ref.textContent,['White','Analog','Duo','Spectrum'][i]))
+ return b
+ })
+ const sync=()=>{cards.forEach((b,i)=>{
+ const bg=buttons[i].firstChild.style.background
+ if(b.firstChild.style.background!==bg)b.firstChild.style.background=bg
+ b.setAttribute('aria-pressed',buttons[i].getAttribute('aria-pressed'))
+ })}
+ sync();tracks.push(sync)
+}
+function inkEditor(host){
+ const p=port().palette()
+ if(!p.mode)return
+ const full=p.mode===3
+ const top=create(host,'div');top.className='inkTop'
+ create(top,'strong',tr('频段颜色','Band colors'))
+ const reset=full&&create(top,'button',tr('还原七色','Reset colors'),()=>{port().setInk(-1,null);renderStudio()})
+ const grid=create(host,'div');grid.className='inkGrid'
+ const chips=(full?[0,1,2,3,4,5,6]:[0,3,6]).map(i=>{
+ const label=create(grid,'div')
+ const name=tr(['超低','低频','中低','中频','中高','高频','极高'][i],['Sub','Low','Lo mid','Mid','Hi mid','High','Air'][i])
+ const chip=create(label,full?'input':'i')
+ if(full){
+ chip.type='color';chip.setAttribute('aria-label',name)
+ chip.oninput=()=>{port().setInk(i,chip.value);for(const f of tracks)f()}
+ chip.onchange=()=>{if(deskMode)renderStudio()}
+ chip.ondblclick=()=>{port().setInk(i,null);renderStudio()}
+ }
+ create(label,'span',name)
+ return {chip,i}
+ })
+ function sync(){
+ const data=port().palette()
+ if(reset)reset.disabled=!data.custom.some(Boolean)
+ for(const {chip,i} of chips){
+ if(full){if(chip.value!==data.hex[i])chip.value=data.hex[i];chip.title=data.hex[i];chip.classList.toggle('fixedInk',!!data.custom[i])}
+ else chip.style.background=data.hex[i]
+ }
+ }
+ tracks.push(sync);sync()
+ if(full)create(host,'small',tr('自选颜色固定，色相仅调整其余频段。','Hue shifts only the unedited bands.'))
 }
 

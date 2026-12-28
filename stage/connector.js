@@ -26,6 +26,16 @@ let dotStrength=100,look=0,selectedFX=0
 function dotLook(i){look=i;document.getElementById('view').style.filter=dotLooks[i][1].replace(/([\w-]+)\(([.\d]+)(deg|px)?\)/g,(_,k,n,u)=>{const base=['brightness','contrast','saturate'].includes(k)?1:0;return k+'('+(base+(n-base)*dotStrength/100)+(u||'')+')'})}
 if(id===2){try{dotLook(+localStorage.getItem('resona01:dotLook')||0)}catch{dotLook(0)}}
 window.stagePort={
+ tempo(bpm){
+ if(id!==0||!tempoOn)return
+ tempoTarget=Math.max(.55,Math.min(1.75,bpm/120));tempoAt=performance.now()
+ },
+ tempoState(toggle){
+ if(typeof toggle==='boolean'){tempoOn=toggle;tempoAt=-Infinity;try{localStorage.setItem('resona:flowBeat',toggle?'1':'0')}catch{}}
+ return {on:tempoOn,scale:tempoScale}
+ },
+ palette(){return {mode:chroma.mode,hex:Array.from({length:7},(_,i)=>'#'+Array.from(bandColors.slice(i*3,i*3+3),n=>n.toString(16).padStart(2,'0')).join('')),custom:customInk.slice()}},
+ setInk(i,color){saveBandInk(i,color)},
  pitchState(){
  if(id!==1)return null
  const singing=vocalSinging()
@@ -130,7 +140,7 @@ window.stagePort={
  if(tab!==n)document.querySelector('nav').children[n+1].click()
  if(group==='滤镜')return [['艺术滤镜',find('#film select')],...(filmConfig.kind?list('#film input').map((r,i)=>[['强度',filmConfig.kind===9?'曝光时长':'尺度','音乐响应'][i],r]):[])]
  if(group==='色彩')return [['配色方案',list('#ink .inks button')],...list('#ink input').map((r,i)=>[['色相','饱和度','分频响应','色彩弥散'][i],r])]
- let names=n===0?defs.slice(0,6):n===1?defs.slice(6,12):[defs[16],...defs.slice(12,16)]
+ let names=n===0?defs.slice(0,6):n===1?[defs[6],...defs.slice(8,12)]:[defs[7],defs[16],...defs.slice(12,16)]
  let rows=list('#params > label input').map((r,i)=>[names[i]||'两侧黏滞',r])
  if(n===0&&find('#sideDrag')&&!rows.some(x=>x[1].id==='sideDrag'))rows.push(['两侧黏滞',find('#sideDrag')])
  return rows

@@ -99,6 +99,11 @@ function measure(t){
  }
  if(t-lastHit>2100)beatTimes=[]
  if(bpm&&lastBpm&&Math.abs(lastBpm-bpm)<3)bpm=lastBpm
+ if(engine===0&&port()){
+ if(bpm&&(!uncertain||(lastBpm&&Math.abs(lastBpm-bpm)<4)))port().tempo(bpm)
+ const read=$('#tempoRatio')
+ if(read)read.textContent=port().tempoState().scale.toFixed(2)+'×'
+ }
  lastBpm=bpm
  $('#bpmMark b').textContent=bpm?(uncertain?'≈ ':'')+bpm:'—'
  const ms=drawTimes.length>1&&t-drawTimes.at(-1)<600?(drawTimes.at(-1)-drawTimes[0])/(drawTimes.length-1):0
