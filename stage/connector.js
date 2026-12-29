@@ -81,7 +81,7 @@ window.stagePort={
  }else if(id===1){
  const filters=[...document.querySelectorAll('#filters button[data-filter]')]
  data.push(['滤镜',filters.map((b,i)=>[['原图','磨砂','柔梦','颗粒','暗角','波普','字符','水纹','矩阵'][i],currentFilter===b.dataset.filter,()=>b.click()])])
- data.push(['光效',['PRISM','FACET'].map((key,j)=>[['棱镜','菱镜'][j],currentPost===key,()=>document.querySelector('[data-post='+(currentPost===key?'NONE':key)+']').click()]),true])
+ data.push(['光效',['PRISM','FACET'].map((key,j)=>[['棱镜','交织'][j],currentPost===key,()=>document.querySelector('[data-post='+(currentPost===key?'NONE':key)+']').click()]),true])
  }else{
  data.push(['滤镜',dotLooks.map(([n],i)=>[n,look===i,()=>{dotLook(i);try{localStorage.setItem('resona01:dotLook',String(i))}catch{}}])])
  data.push(['频段',names.map((n,i)=>[n,sound[i].on,()=>{selected=i;document.getElementById('enable').click()}]),true])

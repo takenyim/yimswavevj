@@ -674,7 +674,7 @@
         <div class="post-fx" id="post-fx">
             <span class="post-fx-label" data-i18n="Post FX">Post FX</span>
             <button type="button" data-post="NONE" class="active" data-i18n="Off">Off</button>
-            <button type="button" data-post="PRISM" data-i18n="Prism">Prism</button><button type="button" data-post="FACET" data-i18n="Diamond">Diamond</button>
+            <button type="button" data-post="PRISM" data-i18n="Prism">Prism</button><button type="button" data-post="FACET" data-i18n="Weave">Weave</button>
             
             <span class="filter-str" id="post-str" hidden>
                 <input type="range" min="0" max="100" step="1" data-config="POST_STRENGTH" data-i18n-title="Post FX strength" title="Post FX strength">
@@ -937,7 +937,7 @@ const DEFAULTS = {
     VOLUME: 1,
     COMPRESSION: 0,
     FILTER_STRENGTH: 0,
-    POST_STRENGTH: 65,D_MODE:3,D_SHAPE:0,D_COUNT:5,D_ELASTIC:26,D_VIEW:100,D_OPEN:33,D_SPIN:3,D_ANGLE:0,D_MIN:3,D_MAX:5,D_BARS:2,D_TIME:0.8,D_RELEASE:0.5,D_GAIN:50,D_COOL:1,AUTO:0,DRIVE:0,SHAPE:0,MIN_FX:0,MAX_FX:100,UP:2.5,DOWN:4,HOLD:8,COOL:2,LIMIT:24,SENS:50,PACE:50,HIGH:70,LOW:40,LOUD:1.5,QUIET:3,CYCLE:16,BARS:4,INTRO_TIME:4,FX_TIME:2,WARP:65,TRIGGER:4,
+    POST_STRENGTH: 65,D_MODE:3,D_PATH:0,D_PUSH:35,D_SHAPE:0,D_COUNT:5,D_ELASTIC:26,D_VIEW:100,D_OPEN:33,D_SPIN:3,D_ANGLE:0,D_MIN:3,D_MAX:5,D_BARS:2,D_TIME:0.8,D_RELEASE:0.5,D_GAIN:50,D_COOL:1,AUTO:0,DRIVE:0,SHAPE:0,MIN_FX:0,MAX_FX:100,UP:2.5,DOWN:4,HOLD:8,COOL:2,LIMIT:24,SENS:50,PACE:50,HIGH:70,LOW:40,LOUD:1.5,QUIET:3,CYCLE:16,BARS:4,INTRO_TIME:4,FX_TIME:2,WARP:65,TRIGGER:4,
     P_SPEED:100,P_RANGE:100,P_X:50,P_Y:50,P_COUNT:6,P_REPEAT:100,P_RGB:100,P_ANGLE:75,P_MODE:0,
     PHOTO_ON:1,PHOTO_FIT:0,
     FLOW_SPEED: 5.25,
@@ -1556,42 +1556,30 @@ const prismShader = compileShader(gl.FRAGMENT_SHADER, `
         q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
         return texture2D(uTexture, reflectUv(vec2(q.x / uAspect, q.y) + uOrigin)).rgb;
     }
-uniform float useFacet,angle,opening;
 
-uniform float coverage,panels;
-uniform vec4 edges[32];
-
+uniform float useFacet,angle,opening,coverage;
+uniform vec2 weaveScale,weaveTravel;
 vec3 ink(vec2 q){return texture2D(uTexture,1.-abs(mod(q,2.)-1.)).rgb;}
-vec4 flute(vec2 p,float a){
- vec2 n=vec2(cos(a),sin(a));
- float span=max(uAspect,1./uAspect);
- float pos=dot(p,n)/span+.5;float x=fract(pos);
- vec4 tile=edges[0];
- for(int i=1;i<32;i++){if(x>=edges[i].x && edges[i].y>0.)tile=edges[i];}
- float d=clamp(2.*(x-tile.x)/max(tile.y,.00001)-1.,-1.,1.);
- float phase=floor(pos)*panels+tile.z+tile.w*(.5+.5*d);
- float mirrored=1.-abs(mod(phase,2.)-1.);
- return vec4(n*min(.46,span*tile.y)*d*(1.-d*d)*.42,sqrt(max(0.,1.-d*d)),mirrored);
-}
 vec3 facetColor(vec2 uv,float s){
- vec2 ar=vec2(uAspect,1.)/min(1.,uAspect);
+ vec2 ar=vec2(uAspect,1.);
  vec2 p=(uv-.5)*ar;
- vec4 l=flute(p,angle-opening),r=flute(p,angle+opening);
- float spread=smoothstep(0.,.45,opening);
- vec2 q=uv-(l.xy+r.xy)*(.5-.23*spread)/ar;
- float light=mix(.73+.31*l.z,(.79+.25*l.z)*(.79+.25*r.z),spread);
- float rim=min(l.z,r.z)-.19;
- light+=(.16+spread*.12)*exp(-36.*rim*rim);
- // Each pair of intersecting strips addresses both dimensions of the input.
- vec2 local=vec2(l.w,r.w);
- local+=.018*sin(6.283185*local);
-
- // Transform a single sample continuously from column to reflected tile.
- float aperture=smoothstep(0.,.56,opening)*coverage;
- vec2 st=mix(uv,mix(q,local,aperture),smoothstep(0.,.84,s));
+ float a=angle+opening;
+ vec2 n=vec2(cos(a),sin(a));
+ vec2 axes=vec2(dot(p,n),dot(p,vec2(-n.y,n.x)));
+ // Radius in [0,1]. Decreasing slope gives outward acceleration.
+ vec2 r=abs(axes)*(2./length(ar));
+ vec2 phase=r*(1.48-.48*r)*weaveScale-weaveTravel+vec2(.5,.32);
+ vec2 cell=1.-abs(mod(phase,2.)-1.);
+ vec2 edge=abs(2.*cell-1.);
+ float diamond=sin(2.*opening);diamond*=diamond;
+ vec2 seam=smoothstep(vec2(.74),vec2(1.),edge);
+ float ridge=max(seam.x,seam.y*diamond);
+ float light=1.04-.32*ridge+.17*exp(-120.*(ridge-.52)*(ridge-.52));
+ vec2 local=cell+.026*sin(6.283185*cell);
+ vec2 refractUv=uv+.14*(n*sin(6.283185*cell.x)+vec2(-n.y,n.x)*sin(6.283185*cell.y)*diamond)/ar;
+ vec2 st=mix(uv,mix(refractUv,local,coverage),smoothstep(0.,.78,s));
  return ink(st)*mix(1.,light,s);
- }
-
+}
     void main () {
         vec3 original = texture2D(uTexture, vUv).rgb;
         float s = clamp(uStrength, 0.0, 1.0);
@@ -1624,7 +1612,7 @@ vec3 facetColor(vec2 uv,float s){
 // through green and purple roughly every few seconds. 0.16 rad/s is a full
 // colour cycle in ~39s instead of the old static-looking ~140s.
 const PRISM_ROTATION_SPEED = 0.16;
-const lensLimits={D_MODE:[0,3],D_SHAPE:[0,2],D_COUNT:[1,32],D_ELASTIC:[0,100],D_VIEW:[0,100],D_OPEN:[0,45],D_SPIN:[-15,15],D_ANGLE:[-90,90],D_MIN:[1,32],D_MAX:[1,32],D_BARS:[1,4],D_TIME:[0.2,1.3],D_RELEASE:[0.1,1],D_GAIN:[0,100],D_COOL:[0,2],AUTO:[0,1],DRIVE:[0,2],SHAPE:[0,1],MIN_FX:[0,99],MAX_FX:[1,100],UP:[0.2,15],DOWN:[0.2,15],HOLD:[0,60],COOL:[0,12],LIMIT:[3,90],SENS:[0,100],PACE:[0,100],HIGH:[2,100],LOW:[0,98],LOUD:[0.2,10],QUIET:[0.2,10],CYCLE:[1,120],BARS:[1,32],INTRO_TIME:[0.5,15],FX_TIME:[0.2,10],WARP:[0,100],TRIGGER:[1,70],P_SPEED:[-200,200],P_RANGE:[20,200],P_X:[0,100],P_Y:[0,100],P_COUNT:[2,16],P_REPEAT:[25,300],P_RGB:[0,300],P_ANGLE:[0,360],P_MODE:[0,2],PHOTO_ON:[0,3],PHOTO_FIT:[0,1]}
+const lensLimits={D_MODE:[0,3],D_PATH:[0,1],D_PUSH:[0,100],D_SHAPE:[0,2],D_COUNT:[1,32],D_ELASTIC:[0,100],D_VIEW:[0,100],D_OPEN:[0,45],D_SPIN:[-15,15],D_ANGLE:[-90,90],D_MIN:[1,32],D_MAX:[1,32],D_BARS:[1,4],D_TIME:[0.2,1.3],D_RELEASE:[0.1,1],D_GAIN:[0,100],D_COOL:[0,2],AUTO:[0,1],DRIVE:[0,2],SHAPE:[0,1],MIN_FX:[0,99],MAX_FX:[1,100],UP:[0.2,15],DOWN:[0.2,15],HOLD:[0,60],COOL:[0,12],LIMIT:[3,90],SENS:[0,100],PACE:[0,100],HIGH:[2,100],LOW:[0,98],LOUD:[0.2,10],QUIET:[0.2,10],CYCLE:[1,120],BARS:[1,32],INTRO_TIME:[0.5,15],FX_TIME:[0.2,10],WARP:[0,100],TRIGGER:[1,70],P_SPEED:[-200,200],P_RANGE:[20,200],P_X:[0,100],P_Y:[0,100],P_COUNT:[2,16],P_REPEAT:[25,300],P_RGB:[0,300],P_ANGLE:[0,360],P_MODE:[0,2],PHOTO_ON:[0,3],PHOTO_FIT:[0,1]}
 let lensPhase=0,lensRate=1,lensBpm=120,lensBeatAt=-Infinity
 function advanceLens(dt){
  const synced=config.P_MODE===2 && performance.now()-lensBeatAt<4500
@@ -1642,6 +1630,9 @@ function resetLens(){
 function changeLens(key,value,commit){
  const [a,b]=lensLimits[key]
  config[key]=Math.max(a,Math.min(b,((a%1||a===0&&b===12)?Math.round(value*10)/10:Math.round(value))))
+ if(key==='D_COUNT')facetState.manual=config.D_COUNT
+ if(key==='D_MIN')config.D_MAX=Math.max(config.D_MIN,config.D_MAX)
+ if(key==='D_MAX')config.D_MIN=Math.min(config.D_MIN,config.D_MAX)
  tuneShow(key);if(key.startsWith('PHOTO_'))syncPhoto(key==='PHOTO_ON')
  if(commit)saveSettings()
 }
@@ -2121,34 +2112,75 @@ function bpmExposure () {
 // All transitions use one continuous simulation. Amounts are in percent, times in seconds.
 const show={phase:'off',elapsed:0,heard:0,mask:1,fx:1,level:0,curve:[],reason:"",value:0,from:0,target:0,time:0,duration:0,high:false,held:0,above:0,below:0,bars:0,waiting:false}
 const easeShow=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
-const facetState={angle:0,gate:0,start:0,goal:0,elapsed:5,count:0,next:0,split:1,clock:0,turn:1,slow:0,hit:0,hold:0,edges:new Float32Array(128)}
+const facetState={angle:0,gate:0,start:0,goal:0,elapsed:5,count:0,next:0,split:1,clock:0,turn:1,slow:0,hit:0,hold:0,travelX:0,travelY:0,velocity:0}
 const facetEase=x=>x*x*(3-2*x)
 let facetActive=false
+
+function panelDrive(f,dt,bass){
+ const raw=IS_OUT?f.rawBass:musicMeter&&audio.active?dyn.bass:null
+ const db=Number.isFinite(raw)
+ const v=db?Math.max(-80,raw):bass
+ if(!f.history||f.db!==db){
+  f.history=[];f.db=db;f.sample=0;f.envelope=v;f.score=0
+ }
+ f.envelope+=(v-f.envelope)*(1-Math.exp(-dt/.38))
+ f.sample+=dt
+ if(f.sample>=.2){
+  f.sample%=.2;f.history.push(f.envelope)
+  if(f.history.length>80)f.history.shift()
+  const h=f.history.slice().sort((a,b)=>a-b)
+  const mid=h[Math.floor(h.length*.5)]
+  const span=Math.max(db?3:.024,(h[Math.floor(h.length*.88)]-h[Math.floor(h.length*.12)])*.52)
+  const local=unit(.48+.5*(f.envelope-mid)/span)
+  const level=db?unit((f.envelope+59)/28):unit(f.envelope*1.35)
+  const body=db?unit(dyn.motion*1.65):level
+  const w=unit((h.length-5)/22)
+  f.aim=audio.gated?0:unit(level*2)*((1-w)*(.65*level+.35*body)+w*(.82*local+.18*body))
+ }
+ f.score+=((audio.gated?0:f.aim||0)-f.score)*(1-Math.exp(-dt/.37))
+}
 function advanceFacet(dt){
  const f=facetState,c=config
  if(currentPost!=='FACET')return
  const bass=audio.gated?0:Math.min(1,Math.max(0,(audio.bands[0].level+audio.bands[1].level)*.5))
  const period=240/Math.max(45,Math.min(200,performance.now()-lensBeatAt<4500?lensBpm:beat.confidence>.25?beat.bpm:120))
- f.angle=(f.angle+c.D_SPIN*dt*Math.PI/180)%(2*Math.PI)
+ panelDrive(f,dt,bass)
+ const response=.22+.78*unit(dyn.motion*1.6)
+ const speed=.62+.85*Math.sin(f.gate*Math.PI/2)**2
+ f.angle=(f.angle+c.D_SPIN*dt*Math.PI/180*speed*response)%(2*Math.PI)
  f.slow+=(bass-f.slow)*(1-Math.exp(-dt/1.1))
- f.hit+=(bass-f.hit)*(1-Math.exp(-dt/(bass>f.hit?.065:c.D_RELEASE)))
+ f.hit+=(bass-f.hit)*(1-Math.exp(-dt/(bass>f.hit?.065:period*.145)))
  f.clock+=dt/period
  const tick=f.clock>=c.D_BARS
- if(tick)f.clock%=c.D_BARS
- if(tick)f.turn=1-f.turn
- const goal=c.D_SHAPE===0?1-f.turn:c.D_SHAPE-1
- if(goal!==f.goal){f.start=f.gate;f.elapsed=0;f.goal=goal}
+
+ const deviation=f.score-.5
+ f.accent=(f.accent||0)*Math.exp(-dt/(period*2))
+ if(Math.abs(deviation)>Math.abs(f.accent))f.accent=deviation
+ if(tick){f.barDrive=unit(.5+.38*deviation+.72*f.accent);f.accent=0}
+ if(tick){f.clock%=c.D_BARS;f.turn=1-f.turn}
+ const target=c.D_SHAPE===0?1-f.turn:c.D_SHAPE-1
+ // Advance to the next matching orientation, never rewind the two axes.
+ const goal=c.D_PATH?target:f.goal+(target!==(f.goal%2)?1:0)
+ if(goal!==f.goal){
+  f.start=f.gate;f.elapsed=0;f.goal=goal
+  f.duration=Math.min(2.1,period*.46)
+ }
  f.elapsed+=dt
- f.gate=f.start+(goal-f.start)*facetEase(Math.min(1,f.elapsed/(1.6*c.D_TIME)))
+ const progress=Math.min(1,f.elapsed/(f.duration||1))
+ f.gate=f.start+(f.goal-f.start)*facetEase(progress)
+ if(progress===1&&f.gate>=4){f.start=f.goal=f.gate=0}
+
  const lo=Math.min(c.D_MIN,c.D_MAX),hi=Math.max(c.D_MIN,c.D_MAX)
- const steps=[...new Set([lo,...[1,2,3,5,8,13,21,32].filter(n=>n>lo&&n<hi),hi])]
- if(!f.count)f.count=f.next=c.D_MODE?Math.max(lo,Math.min(hi,c.D_COUNT)):c.D_COUNT
- f.split=Math.min(1,f.split+dt/c.D_TIME);f.hold-=dt
+ const steps=[...new Set([lo,...[1,2,3,4,5,8,13,21,32].filter(n=>n>lo&&n<hi),hi])]
+ if(!f.count)f.count=f.next=c.D_MODE>=2?lo:c.D_MODE?Math.max(lo,Math.min(hi,c.D_COUNT)):c.D_COUNT
+ f.split=Math.min(1,f.split+dt/Math.min(1.6,period*.39));f.hold-=dt;f.override=Math.max(0,(f.override||0)-dt)
  if(f.split===1){
   f.count=f.next
   const idx=steps.indexOf(f.count)
   let target=f.count
-  if(!c.D_MODE)target=c.D_COUNT
+  if(f.manual){target=f.manual;f.manual=0;f.override=period*c.D_BARS}
+  else if(!c.D_MODE)target=c.D_COUNT
+  else if(f.override>0)target=f.count
   else if(idx<0)target=steps.reduce((a,b)=>Math.abs(b-f.count)<Math.abs(a-f.count)?b:a)
   else if(f.hold<=0&&(tick||c.D_MODE===2)){
    if(c.D_MODE===1){
@@ -2156,32 +2188,37 @@ function advanceFacet(dt){
     if(idx===0)f.dir=1
     target=steps[idx+(f.dir||1)]||f.count
    }else{
-    const k=Math.min(1,Math.max(0,.5+(f.slow-.42)*c.D_GAIN*.034))*(steps.length-1)
+    const k=(c.D_MODE===3?f.barDrive:f.score)*(steps.length-1)
     if(Math.abs(k-idx)>.56)target=steps[idx+Math.sign(k-idx)]||f.count
    }
   }
-  if(target!==f.count){f.next=target;f.split=0;f.hold=period*c.D_COOL}
+  if(target!==f.count){f.next=target;f.split=0;f.hold=period}
  }
  const big=Math.max(f.count,f.next),small=Math.min(f.count,f.next)
  const k=facetEase(f.count<f.next?f.split:1-f.split)
- const amp=c.D_MODE>=2?f.hit*c.D_ELASTIC*.009:0
- const bend=x=>x-amp*Math.sin(2*Math.PI*x)/(2*Math.PI)
- f.edges.fill(0)
- for(let j=0;j<big;j++){
-  const a=Math.round(j*small/big),b=Math.round((j+1)*small/big)
-  const l=bend(a/small*(1-k)+j/big*k),r=bend(b/small*(1-k)+(j+1)/big*k)
-  f.edges[4*j]=l;f.edges[4*j+1]=r-l;f.edges[4*j+2]=a*(1-k)+j*k;f.edges[4*j+3]=(b-a)*(1-k)+k
- }
+
  f.panels=small*(1-k)+big*k
+ const opening=f.gate*(c.D_PATH?c.D_OPEN:45)*Math.PI/180
+ const cross=Math.sin(2*opening)**2
+ const push=c.D_PUSH*.01
+ const accent=c.D_MODE>=2?Math.max(0,f.hit-f.slow)*c.D_ELASTIC*.046:0
+ const rate=push*(.58+1.42*response+accent+.55*cross)/period
+ f.velocity+=(rate-f.velocity)*(1-Math.exp(-dt/(rate>f.velocity?.085:.38)))
+ const dx=f.velocity*dt
+ const x=.5*f.panels,y=x*(.42+.58*cross)
+ // For all radii R in [0,1], d(R*scale-travel) <= 0 even during subdivision.
+ f.travelX=(f.travelX+dx+Math.max(0,x-(f.scaleX??x)))%2
+ f.travelY=(f.travelY+dx*(.28+.72*cross)+Math.max(0,y-(f.scaleY??y)))%2
+ f.scaleX=x;f.scaleY=y;f.depth=(f.depth||0)+dx
 }
 function uploadFacet(u){
  const f=facetState
  gl.uniform1f(u.useFacet,facetActive?1:0)
  if(!facetActive)return
- gl.uniform4fv(u['edges[0]']??u.edges,f.edges)
- gl.uniform1f(u.panels,f.panels||1)
+ gl.uniform2f(u.weaveScale,f.scaleX??1,f.scaleY??1)
+ gl.uniform2f(u.weaveTravel,f.travelX,f.travelY)
  gl.uniform1f(u.angle,f.angle+config.D_ANGLE*Math.PI/180)
- gl.uniform1f(u.opening,f.gate*config.D_OPEN*Math.PI/180)
+ gl.uniform1f(u.opening,f.gate*(config.D_PATH?config.D_OPEN:45)*Math.PI/180);
  gl.uniform1f(u.coverage,config.D_VIEW*.01)
 }
 
@@ -2248,13 +2285,13 @@ function connectMusicMeter(source){
 }
 let dyn
 function resetMusic(){
- dyn={window:[],delay:0,anchor:0,low:-36,high:-12,last:-90,fast:-60,slow:-60,hits:0,gap:0,age:0,ref:-60,drop:0,trace:[],sample:0}
+ dyn={motion:0,kick:0,air:0,bass:-120,support:0,window:[],delay:0,anchor:0,low:-36,high:-12,last:-90,fast:-60,slow:-60,hits:0,gap:0,age:0,ref:-60,drop:0,trace:[],sample:0}
 }
 resetMusic()
 const unit=x=>Math.max(0,Math.min(1,x))
 function musicScore(row,dt){
  const d=dyn,x=row?row[0]:-120
- const live=x>-65
+ d.bass=row?Math.max(row[1],row[2]):-120;const live=x>-65
  const follow=(v,t)=>v+(x-v)*(1-Math.exp(-dt/t))
  d.fast=follow(d.fast,.23);d.slow=follow(d.slow,3)
  d.ref=Math.max(d.fast,d.ref-dt*1.4)
@@ -2304,11 +2341,32 @@ function dynamicStep(dt){
  if(cut)show.duration=Math.min(1,show.duration)
 }
 
+// Additional motion only; do not silence the band injectors.
+function motionGain(dt){
+ const d=dyn
+ if(IS_OUT)return
+ const fast=d.fast+Math.min(10,d.anchor)
+ const level=unit((fast+39)/22)
+ const bass=unit((d.bass+Math.min(10,d.anchor)+49)/26)
+ d.support+=(bass-d.support)*(1-Math.exp(-dt/.42))
+ const confidence=.63+.37*unit(beat.confidence||0)
+ const target=audio.gated||d.gap>.16||d.last< -55?0:
+  level*(.60*show.level+.26*d.support+.14*unit((d.fast-d.slow+6)/12))*confidence
+ d.motion+=(target-d.motion)*(1-Math.exp(-dt/(target>d.motion?.34:.19)))
+ for(const [key,lo,hi] of [['air',.14,.24],['kick',.25,.37]]){
+  if(d.motion<lo)d[key+'On']=false
+  if(d.motion>hi)d[key+'On']=true
+  const drive=d[key+'On']?facetEase(unit((d.motion-lo)/(.71-lo))):0
+  d[key]+=(drive-d[key])*(1-Math.exp(-dt/(drive>d[key]?.26:.15)))
+  if(d[key]<.001)d[key]=0
+ }
+}
+
 function trackShow(dt,bar){
  const live=!audio.gated&&audio.level>.004
  const energy=musicScore(musicMeter&&audio.active?musicMeter():null,dt)
  show.level+=(energy-show.level)*(1-Math.exp(-dt/.32))
- dyn.sample+=dt
+ motionGain(dt);dyn.sample+=dt
  if(dyn.sample>=.1){
   dyn.sample%=.1;show.curve.push(show.level);if(show.curve.length>160)show.curve.shift()
  }
@@ -2833,7 +2891,7 @@ function setMonitor (on) {
 }
 
 function disconnectSource () {
-    musicMeter=null;resetMusic()
+    musicMeter=null;facetState.history=null;resetMusic()
     if (audio.sourceNode) { try { audio.sourceNode.disconnect(); } catch (e) {} audio.sourceNode = null; }
     if (audio.micStream) { audio.micStream.getTracks().forEach(t => t.stop()); audio.micStream = null; }
     if (audio.fileEl) { audio.fileEl.pause(); URL.revokeObjectURL(audio.fileEl.src); audio.fileEl = null; }
@@ -3024,7 +3082,7 @@ function updateBpmBreath () {
             fx.breathActive = false;
             fx.breathWave = 0;
         } else {
-            fx.breathWave = config.BPM_BREATH * bpmGate() * Math.sin(u * Math.PI * 2);
+            fx.breathWave = config.BPM_BREATH * dyn.air * bpmGate() * Math.sin(u * Math.PI * 2);
         }
     } else {
         fx.breathWave = 0;
@@ -5159,7 +5217,7 @@ function frame () {
     const frameBarOnset = beat.barOnset;
     if (frameBeatOnset) {
         // Accent from actual incoming energy, not a fixed metronome flash.
-        const pulse = config.BPM_PULSE * bpmGate() * (frameBarOnset ? 1 : 0.62);
+        const pulse = config.BPM_PULSE * dyn.kick * bpmGate() * (frameBarOnset ? 1 : 0.62);
         beatGlow = Math.min(1, beatGlow + pulse);
         if (!IS_OUT) aimBpmPulse();
         bpmPulseImpulse(pulse, frameBarOnset);
@@ -5229,7 +5287,7 @@ const I18N_ZH = {
     'Pop': '波普',
     'ASCII': '字符',
     'Matrix': '矩阵',
-    'Prism': '棱镜','Diamond':'菱镜',
+    'Prism': '棱镜','Weave':'交织',
     'Ripple Glass': '水波玻璃',
     'Post FX': '后处理',
     'Post FX strength': '后处理强度',
@@ -6172,7 +6230,7 @@ function linkBroadcastAudio (beatOnset = beat.beatOnset, barOnset = beat.barOnse
         on: audio.bands.map(b => send && b.onset),
         st: audio.bands.map(b => send ? b.strength : 0),
         al: send ? audio.level : 0,
-        ga: audio.gated ? 1 : 0,
+        ga: audio.gated ? 1 : 0, extraMotion:[dyn.motion,dyn.kick,musicMeter&&audio.active?dyn.bass:null],
         vo: [vocal.note, vocalSinging() ? 1 : 0, vocal.level, vocal.onset ? 1 : 0],
         // Breath is an event rather than a pure function of beat phase, so
         // send its current wave and the chosen spatial origins to the output.
@@ -6252,7 +6310,7 @@ if (link) link.onmessage = (e) => {
         m.lv.forEach((v, i) => { if (audio.bands[i]) audio.bands[i].level = v; });
         m.on.forEach((v, i) => { if (v) { outPending.on[i] = true; outPending.st[i] = m.st[i] || 0; } });
         audio.level = m.al || 0;
-        audio.gated = !!m.ga;
+        audio.gated = !!m.ga;if(m.extraMotion)[dyn.motion,dyn.kick,facetState.rawBass]=m.extraMotion;
         if (m.bt) {
             beat.bpm = m.bt[0] || 0;
             beat.phase = m.bt[1] || 0;

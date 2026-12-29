@@ -397,7 +397,7 @@ function fluidTools(host,win,id,advanced){
   if(!card.isConnected||!card.offsetWidth)return
   const s=p.showState()
   toggle.textContent=yes[+!!state.AUTO];toggle.setAttribute('aria-pressed',String(!!state.AUTO))
-  meter.textContent=(p.facet()?text('菱镜 ','Diamond '):text('当前棱镜 ','Prism '))+Math.round(s.value*s.fx)+'% · '+(state.AUTO?(s.waiting?text('等待稳定节拍','Waiting for beat'):text('能量 ','Energy ')+Math.round(s.level*100)+'%'):text('手动','Manual'))
+  meter.textContent=(p.facet()?text('交织 ','Weave '):text('当前棱镜 ','Prism '))+Math.round(s.value*s.fx)+'% · '+(state.AUTO?(s.waiting?text('等待稳定节拍','Waiting for beat'):text('能量 ','Energy ')+Math.round(s.level*100)+'%'):text('手动','Manual'))
   if(graph&&state.AUTO){
    const g=graph.getContext('2d'),b=(state.SENS-50)*.004
    const high=Math.max(.05,Math.min(.99,state.HIGH/100-b)),low=Math.max(.01,Math.min(high-.01,state.LOW/100-b))
@@ -433,11 +433,41 @@ function fluidTools(host,win,id,advanced){
  }
 
  if(p.facet()){
- menu('D_SHAPE',text('镜面形态','Shape'),[text('自动交替','Alternate'),text('保持平行','Parallel'),text('保持菱形','Diamond')])
- menu('D_MODE',text('面数驱动','Panel drive'),[text('固定','Fixed'),'BPM',text('低频','Bass'),text('混合','Hybrid')])
- const fields=[['COUNT','固定 / 初始面数','Initial count',''],['OPEN','单侧开角','Opening','°'],['SPIN','旋转速度','Speed','°/s'],['VIEW','独立取景','Full image'],['ELASTIC','低频弹性','Bass elasticity'],['BARS','切换周期','Bars',''],['ANGLE','起始角度','Angle','°'],['MIN','最少面数','Minimum count',''],['MAX','最多面数','Maximum count',''],['TIME','分裂时间','Split',' s'],['RELEASE','弹性恢复','Recovery',' s'],['GAIN','灵敏度','Sensitivity'],['COOL','冷却小节','Cooldown bars','']]
- for(const [key,zh,en,unit] of fields.slice(0,advanced?13:6))slider('D_'+key,text(zh,en),unit??'%')
- create(block(),'button',text('重置菱镜','Reset diamond'),()=>{p.lensReset();renderStudio()})
+ menu('D_SHAPE',text('镜面形态','Shape'),[text('自动交织','Alternate'),text('平行','Parallel'),text('菱形','Diamond')])
+ menu('D_MODE',text('音乐驱动','Music drive'),[text('固定','Fixed'),'BPM',text('低频','Bass'),text('混合','Hybrid')])
+ slider('D_COUNT',text('镜面数量','Panel count'),'')
+ slider('D_SPIN',text('旋转速度','Rotation'),'°/s')
+ slider('D_PUSH',text('推进强度','Depth'))
+ slider('D_VIEW',text('独立取景','Full image'))
+ if(advanced){
+  menu('D_PATH',text('开合路径','Path'),[text('连续交织','Forward'),text('往返开合','Return')])
+  slider('D_ANGLE',text('起始角度','Orientation'),'°')
+  const dual=block(),caption=create(dual,'div')
+  const pair=create(dual,'div')
+  pair.style.cssText='display:grid;align-items:center;height:30px'
+  const bounds=['D_MIN','D_MAX'].map(k=>{
+   const input=create(pair,'input')
+   input.type='range';input.min=1;input.max=32;input.value=state[k]
+   input.className='weaveHandle'
+   input.setAttribute('aria-label',k==='D_MIN'?text('最少面数','Minimum panels'):text('最多面数','Maximum panels'))
+   input.oninput=()=>{input.value=k==='D_MIN'?Math.min(+input.value,state.D_MAX):Math.max(+input.value,state.D_MIN);p.lensSet(k,+input.value,false);label()}
+   input.onchange=()=>p.lensSet(k,+input.value,true)
+   return input
+  })
+  function label(){
+   caption.textContent=text('自动面数范围　','Panel range  ')+state.D_MIN+' – '+state.D_MAX
+   bounds[0].style.zIndex=state.D_MAX===32&&state.D_MIN===32?'2':'0'
+   pair.style.background='linear-gradient(#75aaa9,#75aaa9) center/100% 3px no-repeat'
+  }
+  label()
+  const sel=doc.createElement('select')
+  for(let i=1;i<=4;i++)sel.add(new win.Option(i+text(' 小节',i===1?' bar':' bars'),i,false,i===state.D_BARS))
+  sel.onchange=()=>p.lensSet('D_BARS',+sel.value,true)
+  range(host,[text('切换周期','Interval'),sel],'')
+  slider('D_ELASTIC',text('低频弹性','Elasticity'))
+ }
+
+ create(block(),'button',text('重置交织','Reset weave'),()=>{p.lensReset();renderStudio()})
  return
  }
  menu('P_MODE',text('旋转模式','Rotation'),[text('自动旋转','Auto'),text('手动角度','Manual'),text('BPM 同步','BPM sync')])
