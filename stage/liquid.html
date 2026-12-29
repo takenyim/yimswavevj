@@ -674,7 +674,7 @@
         <div class="post-fx" id="post-fx">
             <span class="post-fx-label" data-i18n="Post FX">Post FX</span>
             <button type="button" data-post="NONE" class="active" data-i18n="Off">Off</button>
-            <button type="button" data-post="PRISM" data-i18n="Prism">Prism</button>
+            <button type="button" data-post="PRISM" data-i18n="Prism">Prism</button><button type="button" data-post="FACET" data-i18n="Diamond">Diamond</button>
             
             <span class="filter-str" id="post-str" hidden>
                 <input type="range" min="0" max="100" step="1" data-config="POST_STRENGTH" data-i18n-title="Post FX strength" title="Post FX strength">
@@ -937,7 +937,7 @@ const DEFAULTS = {
     VOLUME: 1,
     COMPRESSION: 0,
     FILTER_STRENGTH: 0,
-    POST_STRENGTH: 65,AUTO:0,DRIVE:0,SHAPE:0,MIN_FX:0,MAX_FX:100,UP:2.5,DOWN:4,HOLD:8,COOL:2,LIMIT:24,SENS:50,PACE:50,HIGH:70,LOW:40,LOUD:1.5,QUIET:3,CYCLE:16,BARS:4,INTRO_TIME:4,FX_TIME:2,WARP:65,TRIGGER:4,
+    POST_STRENGTH: 65,D_MODE:3,D_SHAPE:0,D_COUNT:5,D_ELASTIC:26,D_VIEW:100,D_OPEN:33,D_SPIN:3,D_ANGLE:0,D_MIN:3,D_MAX:5,D_BARS:2,D_TIME:0.8,D_RELEASE:0.5,D_GAIN:50,D_COOL:1,AUTO:0,DRIVE:0,SHAPE:0,MIN_FX:0,MAX_FX:100,UP:2.5,DOWN:4,HOLD:8,COOL:2,LIMIT:24,SENS:50,PACE:50,HIGH:70,LOW:40,LOUD:1.5,QUIET:3,CYCLE:16,BARS:4,INTRO_TIME:4,FX_TIME:2,WARP:65,TRIGGER:4,
     P_SPEED:100,P_RANGE:100,P_X:50,P_Y:50,P_COUNT:6,P_REPEAT:100,P_RGB:100,P_ANGLE:75,P_MODE:0,
     PHOTO_ON:1,PHOTO_FIT:0,
     FLOW_SPEED: 5.25,
@@ -1556,6 +1556,42 @@ const prismShader = compileShader(gl.FRAGMENT_SHADER, `
         q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
         return texture2D(uTexture, reflectUv(vec2(q.x / uAspect, q.y) + uOrigin)).rgb;
     }
+uniform float useFacet,angle,opening;
+
+uniform float coverage,panels;
+uniform vec4 edges[32];
+
+vec3 ink(vec2 q){return texture2D(uTexture,1.-abs(mod(q,2.)-1.)).rgb;}
+vec4 flute(vec2 p,float a){
+ vec2 n=vec2(cos(a),sin(a));
+ float span=max(uAspect,1./uAspect);
+ float pos=dot(p,n)/span+.5;float x=fract(pos);
+ vec4 tile=edges[0];
+ for(int i=1;i<32;i++){if(x>=edges[i].x && edges[i].y>0.)tile=edges[i];}
+ float d=clamp(2.*(x-tile.x)/max(tile.y,.00001)-1.,-1.,1.);
+ float phase=floor(pos)*panels+tile.z+tile.w*(.5+.5*d);
+ float mirrored=1.-abs(mod(phase,2.)-1.);
+ return vec4(n*min(.46,span*tile.y)*d*(1.-d*d)*.42,sqrt(max(0.,1.-d*d)),mirrored);
+}
+vec3 facetColor(vec2 uv,float s){
+ vec2 ar=vec2(uAspect,1.)/min(1.,uAspect);
+ vec2 p=(uv-.5)*ar;
+ vec4 l=flute(p,angle-opening),r=flute(p,angle+opening);
+ float spread=smoothstep(0.,.45,opening);
+ vec2 q=uv-(l.xy+r.xy)*(.5-.23*spread)/ar;
+ float light=mix(.73+.31*l.z,(.79+.25*l.z)*(.79+.25*r.z),spread);
+ float rim=min(l.z,r.z)-.19;
+ light+=(.16+spread*.12)*exp(-36.*rim*rim);
+ // Each pair of intersecting strips addresses both dimensions of the input.
+ vec2 local=vec2(l.w,r.w);
+ local+=.018*sin(6.283185*local);
+
+ // Transform a single sample continuously from column to reflected tile.
+ float aperture=smoothstep(0.,.56,opening)*coverage;
+ vec2 st=mix(uv,mix(q,local,aperture),smoothstep(0.,.84,s));
+ return ink(st)*mix(1.,light,s);
+ }
+
     void main () {
         vec3 original = texture2D(uTexture, vUv).rgb;
         float s = clamp(uStrength, 0.0, 1.0);
@@ -1564,6 +1600,11 @@ const prismShader = compileShader(gl.FRAGMENT_SHADER, `
             return;
         }
         vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
+        if(useFacet>.5){
+         float power=s;
+         if(uReveal>.5)power=smoothstep(-.2,.2,1.4*s-.2-length(p)/length(vec2(.5*uAspect,.5)));
+         gl_FragColor=vec4(facetColor(vUv,power),1.);return;
+        }
         float fringe = 0.012 * s * uLens.w;
         vec3 center = scene(p);
         vec3 red = scene(p * (1.0 - fringe));
@@ -1583,7 +1624,7 @@ const prismShader = compileShader(gl.FRAGMENT_SHADER, `
 // through green and purple roughly every few seconds. 0.16 rad/s is a full
 // colour cycle in ~39s instead of the old static-looking ~140s.
 const PRISM_ROTATION_SPEED = 0.16;
-const lensLimits={AUTO:[0,1],DRIVE:[0,2],SHAPE:[0,1],MIN_FX:[0,99],MAX_FX:[1,100],UP:[0.2,15],DOWN:[0.2,15],HOLD:[0,60],COOL:[0,12],LIMIT:[3,90],SENS:[0,100],PACE:[0,100],HIGH:[2,100],LOW:[0,98],LOUD:[0.2,10],QUIET:[0.2,10],CYCLE:[1,120],BARS:[1,32],INTRO_TIME:[0.5,15],FX_TIME:[0.2,10],WARP:[0,100],TRIGGER:[1,70],P_SPEED:[-200,200],P_RANGE:[20,200],P_X:[0,100],P_Y:[0,100],P_COUNT:[2,16],P_REPEAT:[25,300],P_RGB:[0,300],P_ANGLE:[0,360],P_MODE:[0,2],PHOTO_ON:[0,3],PHOTO_FIT:[0,1]}
+const lensLimits={D_MODE:[0,3],D_SHAPE:[0,2],D_COUNT:[1,32],D_ELASTIC:[0,100],D_VIEW:[0,100],D_OPEN:[0,45],D_SPIN:[-15,15],D_ANGLE:[-90,90],D_MIN:[1,32],D_MAX:[1,32],D_BARS:[1,4],D_TIME:[0.2,1.3],D_RELEASE:[0.1,1],D_GAIN:[0,100],D_COOL:[0,2],AUTO:[0,1],DRIVE:[0,2],SHAPE:[0,1],MIN_FX:[0,99],MAX_FX:[1,100],UP:[0.2,15],DOWN:[0.2,15],HOLD:[0,60],COOL:[0,12],LIMIT:[3,90],SENS:[0,100],PACE:[0,100],HIGH:[2,100],LOW:[0,98],LOUD:[0.2,10],QUIET:[0.2,10],CYCLE:[1,120],BARS:[1,32],INTRO_TIME:[0.5,15],FX_TIME:[0.2,10],WARP:[0,100],TRIGGER:[1,70],P_SPEED:[-200,200],P_RANGE:[20,200],P_X:[0,100],P_Y:[0,100],P_COUNT:[2,16],P_REPEAT:[25,300],P_RGB:[0,300],P_ANGLE:[0,360],P_MODE:[0,2],PHOTO_ON:[0,3],PHOTO_FIT:[0,1]}
 let lensPhase=0,lensRate=1,lensBpm=120,lensBeatAt=-Infinity
 function advanceLens(dt){
  const synced=config.P_MODE===2 && performance.now()-lensBeatAt<4500
@@ -2080,7 +2121,72 @@ function bpmExposure () {
 // All transitions use one continuous simulation. Amounts are in percent, times in seconds.
 const show={phase:'off',elapsed:0,heard:0,mask:1,fx:1,level:0,curve:[],reason:"",value:0,from:0,target:0,time:0,duration:0,high:false,held:0,above:0,below:0,bars:0,waiting:false}
 const easeShow=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
-const autoLens=()=>currentPost==='PRISM'&&!!config.AUTO
+const facetState={angle:0,gate:0,start:0,goal:0,elapsed:5,count:0,next:0,split:1,clock:0,turn:1,slow:0,hit:0,hold:0,edges:new Float32Array(128)}
+const facetEase=x=>x*x*(3-2*x)
+let facetActive=false
+function advanceFacet(dt){
+ const f=facetState,c=config
+ if(currentPost!=='FACET')return
+ const bass=audio.gated?0:Math.min(1,Math.max(0,(audio.bands[0].level+audio.bands[1].level)*.5))
+ const period=240/Math.max(45,Math.min(200,performance.now()-lensBeatAt<4500?lensBpm:beat.confidence>.25?beat.bpm:120))
+ f.angle=(f.angle+c.D_SPIN*dt*Math.PI/180)%(2*Math.PI)
+ f.slow+=(bass-f.slow)*(1-Math.exp(-dt/1.1))
+ f.hit+=(bass-f.hit)*(1-Math.exp(-dt/(bass>f.hit?.065:c.D_RELEASE)))
+ f.clock+=dt/period
+ const tick=f.clock>=c.D_BARS
+ if(tick)f.clock%=c.D_BARS
+ if(tick)f.turn=1-f.turn
+ const goal=c.D_SHAPE===0?1-f.turn:c.D_SHAPE-1
+ if(goal!==f.goal){f.start=f.gate;f.elapsed=0;f.goal=goal}
+ f.elapsed+=dt
+ f.gate=f.start+(goal-f.start)*facetEase(Math.min(1,f.elapsed/(1.6*c.D_TIME)))
+ const lo=Math.min(c.D_MIN,c.D_MAX),hi=Math.max(c.D_MIN,c.D_MAX)
+ const steps=[...new Set([lo,...[1,2,3,5,8,13,21,32].filter(n=>n>lo&&n<hi),hi])]
+ if(!f.count)f.count=f.next=c.D_MODE?Math.max(lo,Math.min(hi,c.D_COUNT)):c.D_COUNT
+ f.split=Math.min(1,f.split+dt/c.D_TIME);f.hold-=dt
+ if(f.split===1){
+  f.count=f.next
+  const idx=steps.indexOf(f.count)
+  let target=f.count
+  if(!c.D_MODE)target=c.D_COUNT
+  else if(idx<0)target=steps.reduce((a,b)=>Math.abs(b-f.count)<Math.abs(a-f.count)?b:a)
+  else if(f.hold<=0&&(tick||c.D_MODE===2)){
+   if(c.D_MODE===1){
+    if(idx===steps.length-1)f.dir=-1
+    if(idx===0)f.dir=1
+    target=steps[idx+(f.dir||1)]||f.count
+   }else{
+    const k=Math.min(1,Math.max(0,.5+(f.slow-.42)*c.D_GAIN*.034))*(steps.length-1)
+    if(Math.abs(k-idx)>.56)target=steps[idx+Math.sign(k-idx)]||f.count
+   }
+  }
+  if(target!==f.count){f.next=target;f.split=0;f.hold=period*c.D_COOL}
+ }
+ const big=Math.max(f.count,f.next),small=Math.min(f.count,f.next)
+ const k=facetEase(f.count<f.next?f.split:1-f.split)
+ const amp=c.D_MODE>=2?f.hit*c.D_ELASTIC*.009:0
+ const bend=x=>x-amp*Math.sin(2*Math.PI*x)/(2*Math.PI)
+ f.edges.fill(0)
+ for(let j=0;j<big;j++){
+  const a=Math.round(j*small/big),b=Math.round((j+1)*small/big)
+  const l=bend(a/small*(1-k)+j/big*k),r=bend(b/small*(1-k)+(j+1)/big*k)
+  f.edges[4*j]=l;f.edges[4*j+1]=r-l;f.edges[4*j+2]=a*(1-k)+j*k;f.edges[4*j+3]=(b-a)*(1-k)+k
+ }
+ f.panels=small*(1-k)+big*k
+}
+function uploadFacet(u){
+ const f=facetState
+ gl.uniform1f(u.useFacet,facetActive?1:0)
+ if(!facetActive)return
+ gl.uniform4fv(u['edges[0]']??u.edges,f.edges)
+ gl.uniform1f(u.panels,f.panels||1)
+ gl.uniform1f(u.angle,f.angle+config.D_ANGLE*Math.PI/180)
+ gl.uniform1f(u.opening,f.gate*config.D_OPEN*Math.PI/180)
+ gl.uniform1f(u.coverage,config.D_VIEW*.01)
+}
+
+const optical=()=>currentPost==='PRISM'||currentPost==='FACET'
+const autoLens=()=>optical()&&!!config.AUTO
 function glide(to){
  show.from=show.value;show.target=to;show.time=0
  show.duration=to>show.value?config.UP:config.DOWN
@@ -2092,20 +2198,21 @@ function cycleStart(){
 }
 function lensAuto(enable){
  if(enable){
-  currentPost='PRISM';config.AUTO=1;cycleStart()
+  if(!optical()){currentPost='PRISM';facetActive=false}config.AUTO=1;cycleStart()
  }else{
   config.POST_STRENGTH=Math.round(show.value);config.AUTO=0;show.duration=0
  }
  refreshPanel();updatePostFxUI();saveSettings()
 }
 function selectPost(post){
- config.AUTO=0;currentPost=post
- if(post==='PRISM'&&!config.POST_STRENGTH)config.POST_STRENGTH=65
- glide(post==='PRISM'?config.POST_STRENGTH:0)
+ config.AUTO=0;currentPost=post;if(post!=='NONE')facetActive=post==='FACET'
+ if(optical()&&!config.POST_STRENGTH)config.POST_STRENGTH=65
+ glide(optical()?config.POST_STRENGTH:0)
 }
 function showReady(){
- show.value=currentPost==='PRISM'?config.POST_STRENGTH:0;show.duration=0
- if(currentPost!=='PRISM')config.AUTO=0; if(autoLens()){show.value=config.MIN_FX;cycleStart()}
+ facetActive=currentPost==='FACET'
+ show.value=optical()?config.POST_STRENGTH:0;show.duration=0
+ if(!optical())config.AUTO=0; if(autoLens()){show.value=config.MIN_FX;cycleStart()}
 }
 function resetTitle(){
  show.phase=!bgPristine?'off':config.PHOTO_ON===2?'armed':config.PHOTO_ON===3?'static':'off'
@@ -2292,8 +2399,8 @@ function composite(){
  else renderPrism(postScene)
 }
 function renderPrism (source) {
-    samplePreview(source);
-    prismProgram.bind();
+    if(!facetActive)samplePreview(source);
+    prismProgram.bind();uploadFacet(prismProgram.uniforms);
     gl.uniform1i(prismProgram.uniforms.uTexture, source.attach(0));
     gl.uniform1f(prismProgram.uniforms.uStrength, Math.min(1, Math.max(0, show.value*show.fx / 100)));
     gl.uniform1f(prismProgram.uniforms.uReveal,config.SHAPE);
@@ -5024,7 +5131,7 @@ function frame () {
     let dt = (now - lastTime) / 1000;
     lastTime = now;
     dt = Math.min(dt, 1 / 30);
-    simTime += dt;advanceLens(dt);
+    simTime += dt;advanceLens(dt);advanceFacet(dt);
 
     fpsFrames++;window.noteDraw?.();
     const fpsElapsed = now - fpsWindowStart;
@@ -5122,7 +5229,7 @@ const I18N_ZH = {
     'Pop': '波普',
     'ASCII': '字符',
     'Matrix': '矩阵',
-    'Prism': '棱镜',
+    'Prism': '棱镜','Diamond':'菱镜',
     'Ripple Glass': '水波玻璃',
     'Post FX': '后处理',
     'Post FX strength': '后处理强度',
@@ -5756,7 +5863,7 @@ function bindPanel () {
             const label = document.querySelector(`[data-value="${key}"]`);
             if (label) label.textContent = formatValue(key, config[key]);
             if (NEEDS_REINIT.includes(key)) initFramebuffers();
-            if(key==='POST_STRENGTH'){config.AUTO=0;show.duration=0;show.value=currentPost==='PRISM'?config[key]:0}
+            if(key==='POST_STRENGTH'){config.AUTO=0;show.duration=0;show.value=optical()?config[key]:0}
             if (key === 'VOLUME' && audio.master) audio.master.gain.value = config.VOLUME;
             if (key === 'COMPRESSION') applyCompressor();
             if (key === 'FILTER_STRENGTH') applyFilterStrength();
@@ -5831,7 +5938,7 @@ function applyState (s) {
         // config sliders for mode keys were saved; keep saved values
     }
     const legacyPrism = s.filter === 'PRISM';
-    currentPost = (s.post === 'PRISM' || s.post === 'RIPPLE' || s.post === 'NONE') ? s.post : (legacyPrism ? 'PRISM' : 'NONE');
+    currentPost = (s.post === 'FACET' || s.post === 'PRISM' || s.post === 'RIPPLE' || s.post === 'NONE') ? s.post : (legacyPrism ? 'PRISM' : 'NONE');
     updatePostFxUI();showReady();
     if(currentPost==='RIPPLE'){currentPost='NONE';config.FILTER_STRENGTH=config.POST_STRENGTH}
     const cssFilter = s.post==='RIPPLE'?'RIPPLE':legacyPrism ? 'NONE' : s.filter;

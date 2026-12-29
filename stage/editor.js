@@ -397,7 +397,7 @@ function fluidTools(host,win,id,advanced){
   if(!card.isConnected||!card.offsetWidth)return
   const s=p.showState()
   toggle.textContent=yes[+!!state.AUTO];toggle.setAttribute('aria-pressed',String(!!state.AUTO))
-  meter.textContent=text('当前棱镜 ','Prism ')+Math.round(s.value*s.fx)+'% · '+(state.AUTO?(s.waiting?text('等待稳定节拍','Waiting for beat'):text('能量 ','Energy ')+Math.round(s.level*100)+'%'):text('手动','Manual'))
+  meter.textContent=(p.facet()?text('菱镜 ','Diamond '):text('当前棱镜 ','Prism '))+Math.round(s.value*s.fx)+'% · '+(state.AUTO?(s.waiting?text('等待稳定节拍','Waiting for beat'):text('能量 ','Energy ')+Math.round(s.level*100)+'%'):text('手动','Manual'))
   if(graph&&state.AUTO){
    const g=graph.getContext('2d'),b=(state.SENS-50)*.004
    const high=Math.max(.05,Math.min(.99,state.HIGH/100-b)),low=Math.max(.01,Math.min(high-.01,state.LOW/100-b))
@@ -432,6 +432,14 @@ function fluidTools(host,win,id,advanced){
  }
  }
 
+ if(p.facet()){
+ menu('D_SHAPE',text('镜面形态','Shape'),[text('自动交替','Alternate'),text('保持平行','Parallel'),text('保持菱形','Diamond')])
+ menu('D_MODE',text('面数驱动','Panel drive'),[text('固定','Fixed'),'BPM',text('低频','Bass'),text('混合','Hybrid')])
+ const fields=[['COUNT','固定 / 初始面数','Initial count',''],['OPEN','单侧开角','Opening','°'],['SPIN','旋转速度','Speed','°/s'],['VIEW','独立取景','Full image'],['ELASTIC','低频弹性','Bass elasticity'],['BARS','切换周期','Bars',''],['ANGLE','起始角度','Angle','°'],['MIN','最少面数','Minimum count',''],['MAX','最多面数','Maximum count',''],['TIME','分裂时间','Split',' s'],['RELEASE','弹性恢复','Recovery',' s'],['GAIN','灵敏度','Sensitivity'],['COOL','冷却小节','Cooldown bars','']]
+ for(const [key,zh,en,unit] of fields.slice(0,advanced?13:6))slider('D_'+key,text(zh,en),unit??'%')
+ create(block(),'button',text('重置菱镜','Reset diamond'),()=>{p.lensReset();renderStudio()})
+ return
+ }
  menu('P_MODE',text('旋转模式','Rotation'),[text('自动旋转','Auto'),text('手动角度','Manual'),text('BPM 同步','BPM sync')])
  if(state.P_MODE!==1)slider('P_SPEED',text('旋转速度','Speed'))
  else slider('P_ANGLE',text('手动角度','Angle'),'°')
