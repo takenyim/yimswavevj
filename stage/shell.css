@@ -20,7 +20,7 @@ body.clean #inspector,#mix,#pro,body.clean #direct{display:none!important}
 body:not(.clean) main #direct:not(:empty){display:flex}
 #direct .direct-row{--tone:#aaf2de;--base:#10332fda;isolation:isolate;position:relative;background:transparent;backdrop-filter:none;border:none;box-shadow:none;border-radius:23px;padding:4px 7px 4px 14px}
 #direct [data-type=滤镜]{--tone:#d6c6ff;--base:#28203ddd}
-#direct [data-type=光效]{--tone:#ffcea3;--base:#442b1bda}
+#direct [data-type=空间],#direct [data-type=光效]{--tone:#ffcea3;--base:#442b1bda}
 #direct :is([data-type=形变],[data-type=频段]){--tone:#ffb5d7;--base:#431d33da}
 .direct-row:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;opacity:0;background:radial-gradient(95px 52px at var(--x,50%) var(--y,50%),#ffffff2b,transparent),var(--base);transition:opacity .24s}
 .direct-row:is(:hover,:focus-within,:active):after{opacity:1;transition-duration:.16s}
@@ -169,3 +169,5 @@ body.fluid main{transition:none}
  body.monitoring #inspector{top:calc(var(--h) + 3px);bottom:3px}
  body.monitoring .bandLine{height:27px}
 }
+
+.energy191 .stage193{margin-top:7px;gap:5px;flex-wrap:wrap}.energy191 progress{display:block;width:100%;height:6px;accent-color:#6472c8;margin-top:5px}

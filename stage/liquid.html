@@ -184,24 +184,13 @@
         position: absolute; inset: 0; pointer-events: none; z-index: 1;
         --filter-strength: 50;
         --fs: calc(var(--filter-strength) / 100);
-        transition: backdrop-filter 0.25s ease, -webkit-backdrop-filter 0.25s ease,
-                    opacity 0.25s ease, background 0.25s ease;
+        transition:none;
     }
     .filter-overlay[data-filter="NONE"] {
         backdrop-filter: none; -webkit-backdrop-filter: none;
         background: none; opacity: 0;
     }
-    .filter-overlay[data-filter="FROST"] {
-        backdrop-filter: blur(calc(22px * var(--fs)))
-            brightness(calc(1 + 0.05 * var(--fs)))
-            saturate(calc(1 - 0.18 * var(--fs)))
-            contrast(calc(1 - 0.03 * var(--fs)));
-        -webkit-backdrop-filter: blur(calc(22px * var(--fs)))
-            brightness(calc(1 + 0.05 * var(--fs)))
-            saturate(calc(1 - 0.18 * var(--fs)))
-            contrast(calc(1 - 0.03 * var(--fs)));
-        background: linear-gradient(rgba(253,252,252,calc(0.07 * var(--fs))), rgba(253,252,252,calc(0.07 * var(--fs))));
-    }
+    
     .filter-overlay[data-filter="DREAM"] {
         backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(-14deg * var(--fs)));
         -webkit-backdrop-filter: blur(calc(34px * var(--fs))) saturate(calc(1 + 0.9 * var(--fs))) brightness(calc(1 + 0.18 * var(--fs))) hue-rotate(calc(-14deg * var(--fs)));
@@ -234,14 +223,7 @@
         80%  { background-position: 26px 18px; }
         100% { background-position: 0 0; }
     }
-    .filter-overlay[data-filter="VIGNETTE"] {
-        background: radial-gradient(ellipse at center,
-            transparent 14%,
-            rgba(0,0,0,calc(0.35 * var(--fs))) 52%,
-            rgba(0,0,0,calc(0.95 * var(--fs))) 100%);
-        backdrop-filter: brightness(calc(1 + 0.05 * var(--fs))) saturate(calc(1 + 0.12 * var(--fs)));
-        -webkit-backdrop-filter: brightness(calc(1 + 0.05 * var(--fs))) saturate(calc(1 + 0.12 * var(--fs)));
-    }
+    
     /* Pop art: pushed saturation/contrast behind a halftone dot screen. */
     .filter-overlay[data-filter="POP"] {
         backdrop-filter: saturate(calc(1 + 1.6 * var(--fs)))
@@ -261,20 +243,7 @@
         background: none;
     }
     /* Matrix: green phosphor terminal with scanlines. */
-    .filter-overlay[data-filter="MATRIX"] {
-        backdrop-filter: sepia(calc(1 * var(--fs)))
-            hue-rotate(calc(85deg * var(--fs)))
-            saturate(calc(1 + 2.2 * var(--fs)))
-            contrast(calc(1 + 0.25 * var(--fs)))
-            brightness(calc(1 - 0.06 * var(--fs)));
-        -webkit-backdrop-filter: sepia(calc(1 * var(--fs)))
-            hue-rotate(calc(85deg * var(--fs)))
-            saturate(calc(1 + 2.2 * var(--fs)))
-            contrast(calc(1 + 0.25 * var(--fs)))
-            brightness(calc(1 - 0.06 * var(--fs)));
-        background: repeating-linear-gradient(0deg,
-            rgba(0,18,0,calc(0.25 * var(--fs))) 0 1px, transparent 1px 3px);
-    }
+    
     /* strength slider lives in the filter row, visible while a filter is on */
     .filter-str { display: flex; align-items: center; padding: 0 12px; flex-shrink: 0; }
     .filter-str[hidden] { display: none; }
@@ -660,13 +629,13 @@
 
         <div class="filters" id="filters">
             <button data-filter="NONE" class="active" data-i18n="None">None</button>
-            <button data-filter="FROST" data-i18n="Frost">Frost</button>
+            
             <button data-filter="DREAM" data-i18n="Dream">Dream</button>
             <button data-filter="GRAIN" data-i18n="Grain">Grain</button>
-            <button data-filter="VIGNETTE" data-i18n="Vignette">Vignette</button>
+            
             <button data-filter="POP" data-i18n="Pop">Pop</button>
         <button data-filter="ASCII" data-i18n="ASCII">ASCII</button>
-        <button data-filter="RIPPLE">水纹</button><button data-filter="MATRIX" data-i18n="Matrix">Matrix</button>
+        <button data-filter="RIPPLE">水纹</button>
             <span class="filter-str" id="filter-str" hidden>
                 <input type="range" min="0" max="100" step="1" data-config="FILTER_STRENGTH" data-i18n-title="Filter strength" title="Filter strength">
             </span>
@@ -1490,11 +1459,13 @@ const asciiShader = compileShader(gl.FRAGMENT_SHADER, `
     uniform float uContrast;
     uniform float uVocalBoost;
     uniform vec2 uResolution;
+    uniform float uGlyphBlend;
     uniform float uCell;
     uniform float uCount;
     void main () {
         vec2 frag = vUv * uResolution;
         vec2 cellCenter = (floor(frag / uCell) + 0.5) * uCell / uResolution;
+        cellCenter=mix(vUv,cellCenter,uGlyphBlend);
         vec3 col = texture2D(uTexture, cellCenter).rgb * uBandsDensity;
         col += texture2D(uVocal, cellCenter).rgb * uVocalDensity * uVocalBoost;
         col *= uDyeFade;
@@ -1511,7 +1482,7 @@ const asciiShader = compileShader(gl.FRAGMENT_SHADER, `
         float idx = floor(lum * (uCount - 1.0) + 0.5);
         vec2 inCell = fract(frag / uCell);
         float g = texture2D(uGlyphs, vec2((idx + inCell.x) / uCount, 1.0 - inCell.y)).r;
-        gl_FragColor = vec4(col * 1.5 * g, 1.0);
+        gl_FragColor = vec4(col * mix(1.,1.5*g,uGlyphBlend), 1.0);
     }
 `);
 
@@ -1547,20 +1518,23 @@ const prismShader = compileShader(gl.FRAGMENT_SHADER, `
         r = abs(mod(r * uLens.y + reach, 2.0 * reach) - reach) * uLens.z;
         return vec2(cos(a), sin(a)) * r;
     }
-    vec3 scene (vec2 p) {
+    vec2 prismUV (vec2 p) {
         vec2 q = fold(p);
         // Rotate AFTER folding: this moves the sampled source wedge itself
         // around the frame, so purple/gold/blue regions take turns feeding
         // the rosette instead of endlessly reflecting one cyan sector.
         float cr = cos(uRotation), sr = sin(uRotation);
         q = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
-        return texture2D(uTexture, reflectUv(vec2(q.x / uAspect, q.y) + uOrigin)).rgb;
+        return reflectUv(vec2(q.x / uAspect, q.y) + uOrigin);
+    }
+    vec3 scene(vec2 p){
+        return texture2D(uTexture,prismUV(p)).rgb;
     }
 
-uniform float useFacet,angle,opening,coverage;
+uniform float weavePulse,manualOpen,useFacet,angle,opening,coverage;
 uniform vec2 weaveScale,weaveTravel;
 vec3 ink(vec2 q){return texture2D(uTexture,1.-abs(mod(q,2.)-1.)).rgb;}
-vec3 facetColor(vec2 uv,float s){
+vec3 facetMap(vec2 uv,float s){
  vec2 ar=vec2(uAspect,1.);
  vec2 p=(uv-.5)*ar;
  float a=angle+opening;
@@ -1570,15 +1544,21 @@ vec3 facetColor(vec2 uv,float s){
  vec2 r=abs(axes)*(2./length(ar));
  vec2 phase=r*(1.48-.48*r)*weaveScale-weaveTravel+vec2(.5,.32);
  vec2 cell=1.-abs(mod(phase,2.)-1.);
- vec2 edge=abs(2.*cell-1.);
  float diamond=sin(2.*opening);diamond*=diamond;
+ // Smooth paired mirror cusps near a crossing, keeping straight strips intact.
+ vec2 u=2.*cell-1.;
+ vec2 corner=smoothstep(vec2(.38),vec2(1.),abs(u.yx));
+ vec2 e=diamond*corner*(.28+.09*clamp(weavePulse,0.,1.));
+ u*=1.-e*smoothstep(vec2(.48),vec2(1.),abs(u));
+ cell=.5+.5*u;
+ vec2 edge=abs(u);
  vec2 seam=smoothstep(vec2(.74),vec2(1.),edge);
  float ridge=max(seam.x,seam.y*diamond);
  float light=1.04-.32*ridge+.17*exp(-120.*(ridge-.52)*(ridge-.52));
  vec2 local=cell+.026*sin(6.283185*cell);
  vec2 refractUv=uv+.14*(n*sin(6.283185*cell.x)+vec2(-n.y,n.x)*sin(6.283185*cell.y)*diamond)/ar;
  vec2 st=mix(uv,mix(refractUv,local,coverage),smoothstep(0.,.78,s));
- return ink(st)*mix(1.,light,s);
+ return vec3(st,mix(1.,light,s));
 }
     void main () {
         vec3 original = texture2D(uTexture, vUv).rgb;
@@ -1588,10 +1568,34 @@ vec3 facetColor(vec2 uv,float s){
             return;
         }
         vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y - 0.5);
-        if(useFacet>.5){
-         float power=s;
-         if(uReveal>.5)power=smoothstep(-.2,.2,1.4*s-.2-length(p)/length(vec2(.5*uAspect,.5)));
-         gl_FragColor=vec4(facetColor(vUv,power),1.);return;
+
+        if(useFacet>0. || manualOpen<1.){
+            float dist=length(p)/length(vec2(.5*uAspect,.5));
+            float power=uReveal>.5?smoothstep(-.2,.2,1.4*s-.2-dist):s;
+            if(useFacet>=1.){
+                vec3 m=facetMap(vUv,power);
+                gl_FragColor=vec4(ink(m.xy)*m.z,1.);return;
+            }
+            // One evolving lookup per channel. Unfold the weave into mirrored spokes.
+            float t=1.-useFacet;
+            float k=smoothstep(.24*dist,.76+.24*dist,t);
+            float turn=4.*k*(1.-k);
+            float entry=smoothstep(.15*dist,.85+.15*dist,manualOpen);
+            float theta=.48*turn*(1.-dist);
+            vec2 sweep=mat2(cos(theta),sin(theta),-sin(theta),cos(theta))*p;
+            vec2 axis=fold(sweep);
+            vec2 fan=mix(sweep,axis,.55*turn);
+            vec3 m=facetMap(.5+fan/vec2(uAspect,1.),power);
+            vec2 base=mix(m.xy,vUv,k);
+            float fringe=.012*s*uLens.w;
+            vec2 center=prismUV(sweep);
+            vec2 st=base+k*entry*(center-vUv);
+            vec3 rgb=vec3(ink(st+k*entry*(prismUV(sweep*(1.-fringe))-center)).r,
+                          ink(st).g,ink(st+k*entry*(prismUV(sweep*(1.+fringe))-center)).b);
+            float gain=mix(m.z,.82,k*entry);
+            float opacity=uReveal>.5?power:smoothstep(0.,1.,s);
+            gl_FragColor=vec4(mix(original,rgb*gain,1.-k*entry*(1.-opacity)),1.);
+            return;
         }
         float fringe = 0.012 * s * uLens.w;
         vec3 center = scene(p);
@@ -1612,13 +1616,17 @@ vec3 facetColor(vec2 uv,float s){
 // through green and purple roughly every few seconds. 0.16 rad/s is a full
 // colour cycle in ~39s instead of the old static-looking ~140s.
 const PRISM_ROTATION_SPEED = 0.16;
-const lensLimits={D_MODE:[0,3],D_PATH:[0,1],D_PUSH:[0,100],D_SHAPE:[0,2],D_COUNT:[1,32],D_ELASTIC:[0,100],D_VIEW:[0,100],D_OPEN:[0,45],D_SPIN:[-15,15],D_ANGLE:[-90,90],D_MIN:[1,32],D_MAX:[1,32],D_BARS:[1,4],D_TIME:[0.2,1.3],D_RELEASE:[0.1,1],D_GAIN:[0,100],D_COOL:[0,2],AUTO:[0,1],DRIVE:[0,2],SHAPE:[0,1],MIN_FX:[0,99],MAX_FX:[1,100],UP:[0.2,15],DOWN:[0.2,15],HOLD:[0,60],COOL:[0,12],LIMIT:[3,90],SENS:[0,100],PACE:[0,100],HIGH:[2,100],LOW:[0,98],LOUD:[0.2,10],QUIET:[0.2,10],CYCLE:[1,120],BARS:[1,32],INTRO_TIME:[0.5,15],FX_TIME:[0.2,10],WARP:[0,100],TRIGGER:[1,70],P_SPEED:[-200,200],P_RANGE:[20,200],P_X:[0,100],P_Y:[0,100],P_COUNT:[2,16],P_REPEAT:[25,300],P_RGB:[0,300],P_ANGLE:[0,360],P_MODE:[0,2],PHOTO_ON:[0,3],PHOTO_FIT:[0,1]}
+const lensLimits={D_MODE:[0,3],D_PATH:[0,1],D_PUSH:[0,100],D_SHAPE:[0,2],D_COUNT:[1,32],D_ELASTIC:[0,100],D_VIEW:[0,100],D_OPEN:[0,45],D_SPIN:[-15,15],D_ANGLE:[-90,90],D_MIN:[1,32],D_MAX:[1,32],D_BARS:[1,4],D_TIME:[0.2,1.3],D_RELEASE:[0.1,1],D_GAIN:[0,100],D_COOL:[0,2],AUTO:[0,1],DRIVE:[0,3],SHAPE:[0,1],MIN_FX:[0,99],MAX_FX:[1,100],UP:[0.2,15],DOWN:[0.2,15],HOLD:[0,60],COOL:[0,12],LIMIT:[3,90],SENS:[0,100],PACE:[0,100],HIGH:[2,100],LOW:[0,98],LOUD:[0.2,10],QUIET:[0.2,10],CYCLE:[1,120],BARS:[1,32],INTRO_TIME:[0.5,15],FX_TIME:[0.2,10],WARP:[0,100],TRIGGER:[1,70],P_SPEED:[-200,200],P_RANGE:[20,200],P_X:[0,100],P_Y:[0,100],P_COUNT:[2,16],P_REPEAT:[25,300],P_RGB:[0,300],P_ANGLE:[0,360],P_MODE:[0,2],PHOTO_ON:[0,3],PHOTO_FIT:[0,1]}
 let lensPhase=0,lensRate=1,lensBpm=120,lensBeatAt=-Infinity
+function exitMotion(delay){
+ if(!threeActs()||show.reason!=='fade')return 1
+ return 1-easeShow((bridge.elapsed/Math.max(.01,bridge.duration)-delay)/.65)
+}
 function advanceLens(dt){
  const synced=config.P_MODE===2 && performance.now()-lensBeatAt<4500
  const target=config.P_SPEED*.01*(synced?Math.max(.5,Math.min(2,lensBpm/120)):1)
  lensRate+=(target-lensRate)*(1-Math.exp(-dt/.32))
- if(config.P_MODE!==1)lensPhase+=dt*PRISM_ROTATION_SPEED*lensRate
+ if(config.P_MODE!==1)lensPhase+=dt*PRISM_ROTATION_SPEED*lensRate*exitMotion(.18)
 }
 function lensAngle(){return config.P_ANGLE*Math.PI/180+(config.P_MODE===1?0:lensPhase)}
 function resetLens(){
@@ -1881,7 +1889,7 @@ function step (dt) {
     gl.uniform2f(vorticityProgram.uniforms.texelSize, velocity.texelSizeX, velocity.texelSizeY);
     gl.uniform1i(vorticityProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(vorticityProgram.uniforms.uCurl, curl.attach(1));
-    gl.uniform1f(vorticityProgram.uniforms.curl, config.CURL);
+    gl.uniform1f(vorticityProgram.uniforms.curl, Math.min(50,config.CURL+motor.curl));
     gl.uniform1f(vorticityProgram.uniforms.uBreathCurlDepth,
                 bpmBreathWave() * BPM_BREATH_CURL_DEPTH);
     gl.uniform2f(vorticityProgram.uniforms.uBreathCenter, bpmFx.breathX, bpmFx.breathY);
@@ -1935,7 +1943,7 @@ function step (dt) {
         gl.uniform2f(advectionProgram.uniforms.dyeTexelSize, dye.texelSizeX, dye.texelSizeY);
     gl.uniform1i(advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(advectionProgram.uniforms.uSource, dye.read.attach(1));
-    gl.uniform1f(advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION);
+    gl.uniform1f(advectionProgram.uniforms.dissipation, Math.min(2,config.DENSITY_DISSIPATION*motor.fadeRate));
     blit(dye.write);
     dye.swap();
 
@@ -1999,7 +2007,7 @@ function advectBackground (dt) {
 }
 
 function bgColorRGB () {
-    return hexToRgb(config.BG_COLOR) || { r: 0, g: 0, b: 0 };
+    return applyArt(hexToRgb(config.BG_COLOR)||{r:0,g:0,b:0},true);
 }
 
 /* With a background image installed, silence fades the dye out entirely
@@ -2113,8 +2121,139 @@ function bpmExposure () {
 const show={phase:'off',elapsed:0,heard:0,mask:1,fx:1,level:0,curve:[],reason:"",value:0,from:0,target:0,time:0,duration:0,high:false,held:0,above:0,below:0,bars:0,waiting:false}
 const easeShow=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 const facetState={angle:0,gate:0,start:0,goal:0,elapsed:5,count:0,next:0,split:1,clock:0,turn:1,slow:0,hit:0,hold:0,travelX:0,travelY:0,velocity:0}
+// Transient modulation is kept separate from the saved fluid parameters.
+function makeMotor(){
+ const defaults={voice:0,curl:true,fadeRate:true,breath:true,pulse:true,on:false,optics:true,hue:true,flow:true,ink:true,filter:false,bands:false,mode:0,bars:4,mask:Array(7).fill(true),ranges:{hue:[0,360],flow:[65,150],ink:[55,145],filter:[20,100]},preset:1}
+ let opts=defaults
+ try{const o=JSON.parse(localStorage.getItem('resona:fluid-auto:1'));if(o&&o.ranges&&o.mask)opts={...defaults,...o}}catch{}
+ opts.ranges={curl:[0,18],fadeRate:[65,145],breath:[45,150],pulse:[40,155],...opts.ranges}
+ const m={opts,curl:0,fadeRate:1,breath:1,pulse:1,contrast:null,view:'NONE',amount:0,trace:[],quiet:0,resetHue:false,hue:0,flow:1,ink:1,filter:1,beat:0,lock:{},trail:[],time:0,alt:[],last:-1,phase:0,energy:0,density:0,probeTime:0}
+ const probe=document.createElement('canvas');probe.width=24;probe.height=14
+ const ctx=probe.getContext('2d',{willReadFrequently:true})
+ m.save=()=>{try{localStorage.setItem('resona:fluid-auto:1',JSON.stringify(opts))}catch{}}
+ m.toggle=(key,value)=>{
+  opts[key]=value
+  if(key==='on'||key==='optics'){
+   const want=opts.on&&opts.optics
+   if(want!==!!config.AUTO)lensAuto(want)
+  }
+  if(!value)delete m.lock[key];if(key==='on'&&!value)m.lock={}
+  m.save()
+ }
+ m.touch={}
+ m.sync=()=>{
+  if(config.AUTO&&!opts.on){opts.on=true;opts.optics=true;opts.flow=opts.hue=opts.ink=false;m.save()}
+  if(opts.on&&opts.optics&&!config.AUTO){opts.optics=false;m.save()}
+ }
+ m.names=()=>assignments.map((n,i)=>m.alt[i]?.name||n)
+ m.active=()=>currentMode==='BANDS'
+ m.tick=dt=>{
+  const o=opts,enabled=o.on
+  const bpm=performance.now()-lensBeatAt<4500?lensBpm:beat.confidence>.25?beat.bpm:120
+  const power=unit(.58*show.level+.42*unit(dyn.motion*1.75))
+  const live=audio.active&&!audio.gated&&audio.level>.004
+  const follow=(x,y,t)=>x+(y-x)*(1-Math.exp(-dt/t))
+  const map=(key,v)=>{const [a,b]=o.ranges[key];return (a+(b-a)*unit(v))/100}
+  m.energy=follow(m.energy,live?power:0,.42)
+  m.time+=dt
+  const now=performance.now()
+  const pool=['DREAM','GRAIN','POP','ASCII','RIPPLE']
+  const nextFilter=enabled&&o.filter&&o.cycle&&!(now<m.touch.filter)&&live?pool[Math.floor(m.beat/(8*o.bars))%pool.length]:currentFilter
+  
+  const outgoing=m.view!==nextFilter
+  m.amount=unit(m.amount+(outgoing?-1:1)*dt/(outgoing?.38:.55))
+  if(outgoing&&(m.amount===0||m.view==='NONE')){
+   m.amount=0;m.view=nextFilter
+   document.getElementById('filter-overlay').dataset.filter=nextFilter
+  }
+  m.fade=easeShow(m.amount)
+  m.quiet=live?0:m.quiet+dt
+  if(!m.resetHue&&(m.quiet>=config.SLEEP_DELAY||silenceTime>=config.SLEEP_DELAY)){
+   m.resetHue=true;m.phase=0;m.beat=0;m.hue-=Math.round(m.hue)
+  }else if(live&&silenceTime===0)m.resetHue=false
+  if(m.time>.25){
+   m.trace.push([show.level,m.resetHue?0:threeActs()?show.drive||0:config.AUTO&&config.DRIVE===3?show.level:m.energy,dyn.support,performance.now()-lensBeatAt<4500?lensBpm:beat.confidence>.25?beat.bpm:0])
+   if(m.trace.length>360)m.trace.shift()
+  }
+  if(m.time>.25){m.time%=.25;m.trail.push(!config.AUTO?(currentPost==='FACET'?1:currentPost==='PRISM'?2:0):threeActs()?show.act:show.high?+(currentPost==='PRISM')+1:0);if(m.trail.length>360)m.trail.shift()}
+  const advance=enabled&&live?dt*Math.max(45,Math.min(200,bpm))/60:0
+  const before=Math.floor(m.beat/(4*o.bars))
+  m.beat+=advance
+  const phrase=Math.floor(m.beat/(4*o.bars)),change=phrase!==before
+  if(m.resetHue){m.hue=follow(m.hue,0,.32);if(Math.abs(m.hue)<.0005)m.hue=0}
+  else if(enabled&&o.hue&&!m.lock.hue&&!(now<m.touch.hue)){
+   m.phase+=advance/(o.bars*16)
+   const full=o.ranges.hue[1]-o.ranges.hue[0]===360
+   const v=[full?m.phase%1:1-Math.abs(m.phase%2-1),.5-.5*Math.cos(2*Math.PI*m.phase),(phrase%5)/4,m.energy][o.mode]
+   let target=map('hue',v)*100/360
+   if(o.mode===0&&o.ranges.hue[1]-o.ranges.hue[0]===360)target+=Math.round(m.hue-target)
+   m.hue=follow(m.hue,target,o.mode===2?1.3:.58)
+  }else if(!enabled||!o.hue||!m.lock.hue)m.hue=follow(m.hue-Math.round(m.hue),0,.46)
+  if(((enabled&&(o.ink||o.fadeRate))||o.voice===2)&&(m.probeTime+=dt)>.55){
+   m.probeTime=0
+   try{
+    ctx.drawImage(gl.canvas,0,0,24,14)
+    const px=ctx.getImageData(0,0,24,14).data
+    let n=0
+    for(let i=0;i<px.length;i+=4)n+=Math.max(px[i],px[i+1],px[i+2])/255
+    m.density=follow(m.density,n/336,1.2)
+    if(o.voice===2){
+     let r=0,g=0,b=0
+     for(let i=0;i<px.length;i+=4){r+=px[i];g+=px[i+1];b+=px[i+2]}
+     const c=rgbToHsv(r/85680,g/85680,b/85680)
+     if(c.s>.09&&c.v>.035){
+      const next=HSVtoRGB((c.h+.5)%1,.8,1)
+      if(!m.contrast)m.contrast=next
+      else for(const k of ['r','g','b'])m.contrast[k]+=.32*(next[k]-m.contrast[k])
+     }
+    }
+   }catch{}
+  }
+  for(const [k,v,t] of [['flow',.62*m.energy+.38*unit((bpm-60)/110),.75],['ink',m.energy+.32*(.38-m.density)+.12*dyn.kick,.35],['curl',live?.64*m.energy+.36*dyn.support:0,.65],['fadeRate',.52*m.energy+.48*m.density,1.1],['breath',.55*m.energy+.45*dyn.air,.8],['pulse',.48*m.energy+.52*dyn.kick,.18],['filter',m.energy,1.2]]){
+   if(enabled&&o[k]&&m.lock[k])continue
+   m[k]=follow(m[k],enabled&&o[k]&&!(now<m.touch[k])?map(k,v)*(k==="curl"?100:1):(k==="curl"?0:1),t)
+  }
+  for(let i=0;i<7;i++)if(!enabled||!o.bands||!o.mask[i]||!m.active()||m.alt[i]?.base!==assignments[i])m.alt[i]=null
+  if(change&&o.bands&&m.active()){
+   for(let j=1;j<=7;j++){
+    const i=(m.last+j)%7
+    if(!o.mask[i]||!bandCfg[i].on||audio.bands[i].level<.12)continue
+    const name=BAND_EFFECTS[i].find(n=>n!==assignments[i])
+    if(!name)continue
+    const params=defaultBandParams(i,name)
+    m.alt[i]=m.alt[i]?null:{name,base:assignments[i],voice:EFFECTS[name].create(i,k=>params[k]??1)}
+    m.last=i;break
+   }
+  }
+ }
+ return m
+}
+const motor=makeMotor()
+window.fluidMotor=motor
+
+
 const facetEase=x=>x*x*(3-2*x)
 let facetActive=false
+// Keep the live coordinates when the operator changes direction mid-cue.
+const bridge={weave:0,open:1,elapsed:0,duration:0}
+function routeLens(post,snap=false){
+ const b=bridge,visible=show.value>.001
+ const w=post==='NONE'&&!snap?b.weave:Number(post==='FACET')
+ b.fromW=visible&&!snap?b.weave:w
+ b.fromOpen=visible&&!snap?b.open:0
+ b.toW=w;b.toOpen=Number(post!=='NONE')
+ b.elapsed=0
+ b.duration=snap?0:(post==='NONE'||w>b.fromW&&visible?config.DOWN:config.UP)
+ if(b.fromW===w&&b.fromOpen===b.toOpen)b.duration=0
+ advanceBridge(0)
+}
+function advanceBridge(dt){
+ const b=bridge
+ b.elapsed+=dt
+ const t=b.duration?easeShow(b.elapsed/b.duration):1
+ b.weave=t===1?b.toW:b.fromW+(b.toW-b.fromW)*t
+ b.open=t===1?b.toOpen:b.fromOpen+(b.toOpen-b.fromOpen)*t
+}
 
 function panelDrive(f,dt,bass){
  const raw=IS_OUT?f.rawBass:musicMeter&&audio.active?dyn.bass:null
@@ -2141,7 +2280,9 @@ function panelDrive(f,dt,bass){
 }
 function advanceFacet(dt){
  const f=facetState,c=config
- if(currentPost!=='FACET')return
+ if(threeActs()&&show.reason==='fade')dt*=exitMotion(.18)
+ if(bridge.weave<=0&&bridge.toW===0&&!(threeActs()&&!musicMeter))return
+ if(currentPost==='NONE'&&!show.value)return
  const bass=audio.gated?0:Math.min(1,Math.max(0,(audio.bands[0].level+audio.bands[1].level)*.5))
  const period=240/Math.max(45,Math.min(200,performance.now()-lensBeatAt<4500?lensBpm:beat.confidence>.25?beat.bpm:120))
  panelDrive(f,dt,bass)
@@ -2204,7 +2345,7 @@ function advanceFacet(dt){
  const accent=c.D_MODE>=2?Math.max(0,f.hit-f.slow)*c.D_ELASTIC*.046:0
  const rate=push*(.58+1.42*response+accent+.55*cross)/period
  f.velocity+=(rate-f.velocity)*(1-Math.exp(-dt/(rate>f.velocity?.085:.38)))
- const dx=f.velocity*dt
+ const dx=f.velocity*dt*exitMotion(0)
  const x=.5*f.panels,y=x*(.42+.58*cross)
  // For all radii R in [0,1], d(R*scale-travel) <= 0 even during subdivision.
  f.travelX=(f.travelX+dx+Math.max(0,x-(f.scaleX??x)))%2
@@ -2213,8 +2354,9 @@ function advanceFacet(dt){
 }
 function uploadFacet(u){
  const f=facetState
- gl.uniform1f(u.useFacet,facetActive?1:0)
- if(!facetActive)return
+ gl.uniform1f(u.weavePulse,unit(f.hit-f.slow)*2.);gl.uniform1f(u.useFacet,bridge.weave)
+ gl.uniform1f(u.manualOpen,bridge.open)
+ if(!bridge.weave)return
  gl.uniform2f(u.weaveScale,f.scaleX??1,f.scaleY??1)
  gl.uniform2f(u.weaveTravel,f.travelX,f.travelY)
  gl.uniform1f(u.angle,f.angle+config.D_ANGLE*Math.PI/180)
@@ -2229,24 +2371,115 @@ function glide(to){
  show.duration=to>show.value?config.UP:config.DOWN
  if(to===show.value)show.duration=0
 }
+function threeActs(){return !!config.AUTO&&config.DRIVE===0}
+const actNames=['NONE','FACET','PRISM']
+function cueAct(act,reason){
+ const h=show,prev=show.act||0
+ show.act=act;show.high=act===2;show.reason=reason
+ show.above=show.below=show.held=show.build=show.relax=0
+ 
+
+ const cut=reason==='break'
+ const target=act?actNames[act]:config.MIN_FX?'FACET':'NONE'
+ routeLens(target)
+ const duration=cut?Math.min(.55,config.DOWN):act>prev?config.UP:config.DOWN
+ bridge.duration=duration
+ glide(act?config.MAX_FX:config.MIN_FX)
+ show.duration=duration
+}
+function actStep(dt,bar){
+ const h=show,c=config,d=dyn,a=h.act
+ const fallback=!musicMeter&&audio.active&&!audio.gated
+ const base=fallback?unit(.6*audio.level+.4*facetState.slow):.66*h.level+.34*unit(d.motion*1.67)
+ const drive=motor.resetHue?0:unit(base+(fallback?0:.08*unit((d.bass-d.fast+22)/14)*unit((.36-d.motion)/.18)))
+ const rate=2**((50-c.PACE)/50),bias=(c.SENS-50)*.004
+ const high=Math.max(.05,Math.min(.99,c.HIGH/100-bias))
+ const low=Math.max(.01,Math.min(high-.01,c.LOW/100-bias))
+ const mid=low+.32*(high-low)
+ const follow=(v,t,s)=>v+(t-v)*(1-Math.exp(-dt/s))
+ const grow=(v,ok)=>ok?Math.min(Math.max(4,c.LOUD*rate,c.QUIET*rate),v+dt):Math.max(0,v-dt)
+ const b=h.balance??={time:0,total:[0,0,0],recent:[0,0,0],prev:-1,age:0,mean:drive,long:drive,bass:0,peak:0,drop:0,quiet:0,cool:[0,0,0]}
+ h.drive=drive
+ b.age+=dt;b.mean=follow(b.mean,drive,1.1);b.long=follow(b.long,drive,6)
+ b.bass=follow(b.bass,fallback?facetState.slow:unit((d.bass-d.fast+28)/16),8)
+ b.peak=follow(b.peak,drive>high?1:0,24)
+ b.drop=grow(b.drop,b.long-b.mean>.1&&drive<mid)
+ b.quiet=grow(b.quiet,drive<low)
+ if(drive>.12){
+  b.time+=dt;b.total[a]+=dt
+  for(let i=0;i<3;i++)b.recent[i]=follow(b.recent[i],+(a===i),45)
+ }
+ for(let i=0;i<3;i++)b.cool[i]=Math.max(0,b.cool[i]-dt)
+ const fade=b.drop>.55&&b.mean<mid
+ const abrupt=fallback?audio.level<.005:d.gap>=.42&&d.fast<d.slow-10
+ const force=b.age+1e-6>=c.LIMIT
+ const go=(n,r)=>{
+  if(!n&&r!=='break'&&b.long-b.mean>.085&&drive<low)r='fade'
+  b.cool[a]=c.COOL;b.prev=a;b.age=0
+  cueAct(n,r)
+  if(r==='fade')bridge.duration=h.duration=Math.min(8,Math.max(4,c.DOWN*1.45))
+ }
+ if(a&&abrupt&&!fade)return go(0,'break')
+ if(a&&fade&&drive<low)return go(0,'fade')
+ h.above=grow(h.above,drive>=high)
+ h.build=grow(h.build,drive>=mid)
+ if(!force&&(h.duration||b.age<c.HOLD))return
+ if(a&&b.quiet>=c.QUIET*rate)return go(0,'quiet')
+ if(!a&&(!fallback&&d.fast<d.slow-3||h.build<Math.max(2.5,c.LOUD)*rate&&b.bass<.42&&drive<high||b.mean<mid+.04&&b.bass<.50||d.gap>.08&&!fallback||h.build<c.LOUD*rate&&b.bass<.57||b.mean+.12*b.bass<mid-.02||drive+.08*b.bass<low||fade||(!fallback&&d.age<3)))return
+ const momentum=b.mean-b.long
+ const active=unit((b.long-.3)/.34)
+ const target=[.64-.31*active-.09*b.bass,.18+.22*b.bass,0]
+ target[2]=1-target[0]-target[1]
+ const weight=i=>target[i]-.55*b.total[i]/Math.max(30,b.time)-.45*b.recent[i]
+ const score=[
+  .68-.92*(b.mean-mid)-momentum,
+  .62-.9*Math.abs(b.mean-mid-.07)+.22*b.bass,
+  .60+1.6*(b.mean-high)+momentum+.1*b.peak
+ ]
+ for(let i=0;i<3;i++)score[i]+=weight(i)*.76-(i===b.prev?.13:0)-(b.cool[i]>0?1:0)
+ if(b.long-b.mean>.065&&drive<mid&&a&&!force&&!fade)return
+ if(b.mean<high-.105||drive<low)score[2]=-5
+ if(b.mean<mid-.10)score[1]=-4
+ if(a===0&&h.above>=c.LOUD*rate)score[2]+=.28
+ if(a&&b.time>45&&b.total[0]<.38*b.time&&drive<high)score[0]+=.13
+ const n=score[(a+1)%3]>score[(a+2)%3]?(a+1)%3:(a+2)%3
+ const beatEdge=bar&&beat.confidence>.25
+ if(!a&&h.above>=c.LOUD*rate&&b.age>=c.COOL&&score[2]>.5)return go(2,'crest')
+ if(force||a&&beatEdge&&b.age>=c.LIMIT-Math.min(4,c.LIMIT*.17))return go(n,'limit')
+ if(b.cool[n]>0)return
+ if(n===2&&h.above<c.LOUD*rate||n===1&&!a&&h.build<c.LOUD*rate)return
+ if(score[n]>score[a]+(beatEdge?.05:.16)*rate)return go(n,'trend')
+}
+
 function cycleStart(){
+ show.balance=null
  Object.assign(show,{above:0,below:0,held:0,bars:0,waiting:false,high:false})
- glide(config.MIN_FX)
+ Object.assign(show,{act:0,build:0,relax:0,rearm:0,locked:false,drive:0,reason:'start'})
+ if(threeActs()){
+  const starting=show.value>config.MIN_FX+.01?bridge.weave>=.5?1:2:0
+  show.crestMean=show.crestPeak=0;show.plateau=0;show.act=starting;show.high=starting===2
+  routeLens(starting?actNames[starting]:config.MIN_FX?'FACET':'NONE')
+  glide(starting?config.MAX_FX:config.MIN_FX)
+ }else{routeLens(currentPost);glide(config.MIN_FX)}
 }
 function lensAuto(enable){
  if(enable){
-  if(!optical()){currentPost='PRISM';facetActive=false}config.AUTO=1;cycleStart()
+  if(!optical()){currentPost='PRISM';facetActive=false;routeLens(currentPost)}config.AUTO=1;cycleStart()
  }else{
-  config.POST_STRENGTH=Math.round(show.value);config.AUTO=0;show.duration=0
+  if(threeActs()){
+   currentPost=actNames[show.act];facetActive=currentPost==='FACET'
+   config.AUTO=0;routeLens(currentPost);glide(optical()?config.POST_STRENGTH:0)
+  }else{config.POST_STRENGTH=Math.round(show.value);config.AUTO=0;show.duration=0}
  }
  refreshPanel();updatePostFxUI();saveSettings()
 }
 function selectPost(post){
- config.AUTO=0;currentPost=post;if(post!=='NONE')facetActive=post==='FACET'
+ routeLens(post);config.AUTO=0;currentPost=post;if(post!=='NONE')facetActive=post==='FACET'
  if(optical()&&!config.POST_STRENGTH)config.POST_STRENGTH=65
  glide(optical()?config.POST_STRENGTH:0)
 }
 function showReady(){
+ routeLens(currentPost,true)
  facetActive=currentPost==='FACET'
  show.value=optical()?config.POST_STRENGTH:0;show.duration=0
  if(!optical())config.AUTO=0; if(autoLens()){show.value=config.MIN_FX;cycleStart()}
@@ -2285,6 +2518,7 @@ function connectMusicMeter(source){
 }
 let dyn
 function resetMusic(){
+ show.balance=null
  dyn={motion:0,kick:0,air:0,bass:-120,support:0,window:[],delay:0,anchor:0,low:-36,high:-12,last:-90,fast:-60,slow:-60,hits:0,gap:0,age:0,ref:-60,drop:0,trace:[],sample:0}
 }
 resetMusic()
@@ -2363,12 +2597,14 @@ function motionGain(dt){
 }
 
 function trackShow(dt,bar){
+ advanceBridge(dt)
+ motor.tick(dt)
  const live=!audio.gated&&audio.level>.004
  const energy=musicScore(musicMeter&&audio.active?musicMeter():null,dt)
  show.level+=(energy-show.level)*(1-Math.exp(-dt/.32))
  motionGain(dt);dyn.sample+=dt
  if(dyn.sample>=.1){
-  dyn.sample%=.1;show.curve.push(show.level);if(show.curve.length>160)show.curve.shift()
+  dyn.sample%=.1;show.curve.push(threeActs()?show.drive:show.level);if(show.curve.length>160)show.curve.shift()
  }
  show.cooling=autoLens()&&!show.high&&!show.duration&&config.DRIVE===0?Math.max(0,config.COOL-show.held):0
   if(show.phase==='armed'){
@@ -2384,7 +2620,8 @@ function trackShow(dt,bar){
  }
  if(autoLens()&&show.phase!=='armed'){
   if(!show.duration)show.held+=dt
-  if(config.DRIVE===0){show.waiting=false;dynamicStep(dt)}
+  if(config.DRIVE===0){show.waiting=false;actStep(dt,bar)}
+  else if(config.DRIVE===3){show.waiting=false;dynamicStep(dt)}
   else{
   if(!show.duration&&bar&&beat.confidence>.25&&beat.bpm>0)show.bars++
   show.waiting=config.DRIVE===1&&(!beat.bpm||beat.confidence<=.25)
@@ -2402,20 +2639,24 @@ function trackShow(dt,bar){
   if(show.time>=show.duration){show.value=show.target;show.duration=0}
  }
  const overlay=document.getElementById('filter-overlay')
- const fs=config.FILTER_STRENGTH*show.fx
+ const fs=Math.min(100,(config.FILTER_STRENGTH||((motor.opts.on&&motor.opts.filter&&motor.opts.cycle)?55:0))*motor.filter)*show.fx*(motor.fade||0)
  if(show.lastFilter!==fs){show.lastFilter=fs;overlay.style.setProperty('--filter-strength',fs)}
  if(show.lastHidden!==(show.fx===0)){show.lastHidden=show.fx===0;overlay.style.visibility=show.lastHidden?'hidden':''}
 }
 function tuneShow(k){
  if(k==='LIMIT')config.HOLD=Math.min(config.HOLD,config.LIMIT)
- if(k==='HOLD'&&config.DRIVE===0)config.LIMIT=Math.max(config.HOLD,config.LIMIT)
- if(k==='DRIVE'&&config.DRIVE===0)config.HOLD=Math.min(config.HOLD,config.LIMIT)
+ if(k==='HOLD'&&(config.DRIVE===0||config.DRIVE===3))config.LIMIT=Math.max(config.HOLD,config.LIMIT)
+ if(k==='DRIVE'&&(config.DRIVE===0||config.DRIVE===3))config.HOLD=Math.min(config.HOLD,config.LIMIT)
+ if(k==='DRIVE'&&autoLens())cycleStart()
  if(k==='DRIVE'||k==='BARS'||k==='CYCLE'){show.bars=show.held=0;show.above=show.below=0}
  if(k==='MIN_FX')config.MAX_FX=Math.max(config.MIN_FX,config.MAX_FX)
  if(k==='MAX_FX')config.MIN_FX=Math.min(config.MIN_FX,config.MAX_FX)
  if(k==='LOW')config.HIGH=Math.max(config.HIGH,config.LOW+1)
  if(k==='HIGH')config.LOW=Math.min(config.LOW,config.HIGH-1)
- if(autoLens()&&['MIN_FX','MAX_FX'].includes(k))glide(show.high?config.MAX_FX:config.MIN_FX)
+ if(autoLens()&&['MIN_FX','MAX_FX'].includes(k)){
+  if(threeActs())cueAct(show.act,'adjust')
+  else glide(show.high?config.MAX_FX:config.MIN_FX)
+ }
 }
 const introProgram=new Program(baseVertexShader,compileShader(gl.FRAGMENT_SHADER,`
  precision highp float;
@@ -2446,7 +2687,7 @@ function titlePass(){
  blit(null);gl.disable(gl.BLEND)
 }
 
-function wet(){return currentFilter==='RIPPLE' && config.FILTER_STRENGTH>0}
+function wet(){return (motor.view||currentFilter)==='RIPPLE' && (config.FILTER_STRENGTH>0||motor.opts.on&&motor.opts.filter&&motor.opts.cycle)}
 function prismOn(){return show.value*show.fx>.001||(currentPost==='PRISM'&&lensPreview?.isConnected)}
 function postActive(){return (wet()||prismOn()) && !!postScene}
 function composite(){
@@ -2457,7 +2698,7 @@ function composite(){
  else renderPrism(postScene)
 }
 function renderPrism (source) {
-    if(!facetActive)samplePreview(source);
+    if(currentPost==='PRISM')samplePreview(source);
     prismProgram.bind();uploadFacet(prismProgram.uniforms);
     gl.uniform1i(prismProgram.uniforms.uTexture, source.attach(0));
     gl.uniform1f(prismProgram.uniforms.uStrength, Math.min(1, Math.max(0, show.value*show.fx / 100)));
@@ -2471,14 +2712,14 @@ function renderPrism (source) {
 function renderRippleGlass (target) {
     rippleProgram.bind();
     gl.uniform1i(rippleProgram.uniforms.uTexture, postScene.attach(0));
-    gl.uniform1f(rippleProgram.uniforms.uStrength, Math.min(1, Math.max(0, config.FILTER_STRENGTH * show.fx / 100)));
+    gl.uniform1f(rippleProgram.uniforms.uStrength, Math.min(1, Math.max(0, Math.min(100,(config.FILTER_STRENGTH||((motor.opts.on&&motor.opts.filter&&motor.opts.cycle)?55:0))*motor.filter)*show.fx*(motor.fade||0) / 100)));
     gl.uniform1f(rippleProgram.uniforms.uTime, simTime);
     gl.uniform1f(rippleProgram.uniforms.uAspect, gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight));
     blit(target);
 }
 
 function render () {
-    if (currentFilter === 'ASCII') { renderAscii(); updateOverlayInk(); return; }
+    if ((motor.view||currentFilter) === 'ASCII') { renderAscii(); updateOverlayInk(); return; }
     displayProgram.bind();
     gl.uniform2f(displayProgram.uniforms.texelSize, dye.texelSizeX, dye.texelSizeY);
     gl.uniform1i(displayProgram.uniforms.uTexture, dye.read.attach(0));
@@ -2615,9 +2856,10 @@ function renderAscii () {
     gl.uniform1f(asciiProgram.uniforms.uExposure, bpmExposure());
     gl.uniform1f(asciiProgram.uniforms.uContrast, config.CONTRAST);
     gl.uniform2f(asciiProgram.uniforms.uResolution, canvas.width, canvas.height);
-    const fs = config.FILTER_STRENGTH * show.fx / 100;
+    const fs = Math.min(100,(config.FILTER_STRENGTH||((motor.opts.on&&motor.opts.filter&&motor.opts.cycle)?55:0))*motor.filter)*show.fx*(motor.fade||0) / 100;
     const dpr = Math.min(window.devicePixelRatio, 2);
-    gl.uniform1f(asciiProgram.uniforms.uCell, Math.max(5, Math.round((22 - 15 * fs) * dpr)));
+    gl.uniform1f(asciiProgram.uniforms.uGlyphBlend,(motor.fade||0)*easeShow(fs*8));
+    gl.uniform1f(asciiProgram.uniforms.uCell, Math.max(5, Math.round((22 - 15 * Math.min(1,(config.FILTER_STRENGTH||55)*motor.filter/100)) * dpr)));
     gl.uniform1f(asciiProgram.uniforms.uCount, ASCII_GLYPHS.length);
     if(postActive()){blit(postScene);composite()}else blit(null);
 }
@@ -2664,9 +2906,9 @@ const RAIN_HIGH_GAIN_ROLLOFF = 0.90;
 let splatGain = 1;
 let splatVelocityGain = 1;
 function splat (x, y, dx, dy, color, radiusScale = 1, laneTag = 1.0, layer = null) {
-    if (splatGain !== 1) color = scaleColor(color, splatGain);
+    color=scaleColor(color,splatGain*(layer==='vocal'?1:motor.ink));
     if (splatVelocityGain !== 1) { dx *= splatVelocityGain; dy *= splatVelocityGain; }
-    const ac = applyArt(color);
+    const ac = applyArt(color,false,layer==='vocal');
     const hasVelocity = dx !== 0 || dy !== 0;
     const hasDye = Number.isFinite(ac.r) && Number.isFinite(ac.g) && Number.isFinite(ac.b) &&
                    (ac.r !== 0 || ac.g !== 0 || ac.b !== 0);
@@ -2749,12 +2991,13 @@ function rgbToHex (c) {
 /* Global art pipeline applied to every dye color at splat time:
    hue rotation (SVG feColorMatrix approximation), then saturation,
    then intensity. */
-function applyArt (c) {
-    const a = config.HUE_SHIFT * Math.PI * 2;
+function applyArt (c,bg=false,voice=false) {
+    const a = (voice&&motor.opts.voice!==1?0:config.HUE_SHIFT+motor.hue) * Math.PI * 2;
     const cos = Math.cos(a), sin = Math.sin(a);
     let r = (0.213 + cos * 0.787 - sin * 0.213) * c.r + (0.715 - cos * 0.715 - sin * 0.715) * c.g + (0.072 - cos * 0.072 + sin * 0.928) * c.b;
     let g = (0.213 - cos * 0.213 + sin * 0.143) * c.r + (0.715 + cos * 0.285 + sin * 0.140) * c.g + (0.072 - cos * 0.072 - sin * 0.283) * c.b;
     let b = (0.213 - cos * 0.213 - sin * 0.787) * c.r + (0.715 - cos * 0.715 + sin * 0.715) * c.g + (0.072 + cos * 0.928 + sin * 0.072) * c.b;
+    if(bg)return {r:unit(r),g:unit(g),b:unit(b)};
     const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const s = config.SATURATION;
     r = lum + (r - lum) * s;
@@ -3082,7 +3325,7 @@ function updateBpmBreath () {
             fx.breathActive = false;
             fx.breathWave = 0;
         } else {
-            fx.breathWave = config.BPM_BREATH * dyn.air * bpmGate() * Math.sin(u * Math.PI * 2);
+            fx.breathWave = unit(config.BPM_BREATH*motor.breath) * dyn.air * bpmGate() * Math.sin(u * Math.PI * 2);
         }
     } else {
         fx.breathWave = 0;
@@ -3556,7 +3799,7 @@ function updateVocal (dt) {
 /* Base color of the voice layer; hueShift lets an effect fan out
    sibling hues (rainbow ribbon, nebula arms). */
 function vocalColor (brightness, hueShift = 0) {
-    const base = hexToRgb(config.VOCAL_COLOR) || { r: 1, g: 1, b: 1 };
+    const base = (motor.opts.voice===2&&motor.contrast)||hexToRgb(config.VOCAL_COLOR) || { r: 1, g: 1, b: 1 };
     if (hueShift !== 0) {
         const hsv = rgbToHsv(base.r, base.g, base.b);
         return scaleColor(HSVtoRGB(hsv.h + hueShift, Math.min(1, hsv.s + 0.35), 1), brightness);
@@ -4699,7 +4942,7 @@ RIGS.BANDS = {
     config: { CURL: 0, DENSITY_DISSIPATION: 1.3, VELOCITY_DISSIPATION: 0.7, SPLAT_RADIUS: 0.34 },
     update (dt, t) {
         for (let i = 0; i < NUM_BANDS; i++) {
-            const band = audio.bands[i], v = voices[i];
+            const band = audio.bands[i], v = motor.alt[i]?.voice || voices[i];
             if (!v) continue;
             if (band.onset) {
                 splatGain = SPLAT_TUNING.bandTriggerColor;
@@ -4870,6 +5113,7 @@ function buildVocalSection () {
             fxParams.appendChild(makeSlider(d.label, d.min, d.max, d.step,
                 () => vocalFx.params[d.key],
                 v => { vocalFx.params[d.key] = v; }));
+            fxParams.lastElementChild.querySelector('input').dataset.initial=vocalFxDefaults(vocalFx.name)[d.key]??d.def;
         });
     };
     sel.addEventListener('change', () => {
@@ -4892,8 +5136,8 @@ function buildBpmSection () {
     if (!host) return;
     host.innerHTML = '';
     host.appendChild(makeToggle('BPM follow', () => !!config.BPM_FOLLOW, v => { config.BPM_FOLLOW = v ? 1 : 0; }));
-    host.appendChild(makeSlider('BPM breath', 0, 1, 0.05, () => config.BPM_BREATH, v => { config.BPM_BREATH = v; }));
-    host.appendChild(makeSlider('BPM pulse', 0, 1, 0.05, () => config.BPM_PULSE, v => { config.BPM_PULSE = v; }));
+    host.appendChild(makeSlider('BPM breath', 0, 1, 0.05, () => config.BPM_BREATH, v => { config.BPM_BREATH = v;if(motor.opts.on)motor.touch.breath=performance.now()+6000; }));
+    host.appendChild(makeSlider('BPM pulse', 0, 1, 0.05, () => config.BPM_PULSE, v => { config.BPM_PULSE = v;if(motor.opts.on)motor.touch.pulse=performance.now()+6000; }));
     host.appendChild(makeSlider('BPM every', 1, 8, 1, () => config.BPM_EVERY, v => { config.BPM_EVERY = Math.round(v); }, true));
     host.appendChild(makeSlider('BPM gate', 0.02, 0.5, 0.01, () => config.BPM_GATE, v => { config.BPM_GATE = v; }));
 }
@@ -4915,6 +5159,8 @@ function makeSlider (labelKey, min, max, step, get, set, intFmt) {
     input.setAttribute('data-tip', labelKey);
     input.min = min; input.max = max; input.step = step;
     input.value = get();
+    const cfgKey=get.toString().match(/config\.(\w+)/)?.[1]
+    input.dataset.initial=DEFAULTS[cfgKey]??get();
     const show = () => { val.textContent = intFmt ? String(Math.round(get())) : Number(get()).toFixed(2); };
     input.addEventListener('input', () => {
         set(parseFloat(input.value));
@@ -4996,7 +5242,11 @@ function buildBandDetail (i) {
             () => liveParams[i][d.key],
             v => { liveParams[i][d.key] = v; },
             d.step >= 1));
+        detail.lastElementChild.querySelector('input').dataset.initial=defaultBandParams(i)[d.key]??d.def;
     });
+    const base=DEFAULT_BAND_CFG[i]
+    const keys=['gain','sens','attack','release']
+    for(const [j,el] of [...detail.querySelectorAll('input[type=range]')].slice(0,4).entries())el.dataset.initial=base[keys[j]]
     return detail;
 }
 
@@ -5217,7 +5467,7 @@ function frame () {
     const frameBarOnset = beat.barOnset;
     if (frameBeatOnset) {
         // Accent from actual incoming energy, not a fixed metronome flash.
-        const pulse = config.BPM_PULSE * dyn.kick * bpmGate() * (frameBarOnset ? 1 : 0.62);
+        const pulse = unit(config.BPM_PULSE*motor.pulse) * dyn.kick * bpmGate() * (frameBarOnset ? 1 : 0.62);
         beatGlow = Math.min(1, beatGlow + pulse);
         if (!IS_OUT) aimBpmPulse();
         bpmPulseImpulse(pulse, frameBarOnset);
@@ -5257,7 +5507,7 @@ function frame () {
     vocalDraw(dt);
 
     bpmBreathForce(dt);
-    step(dt * Math.max(0.1, config.FLOW_SPEED));
+    step(dt * Math.max(0.1, Math.min(6,config.FLOW_SPEED*motor.flow)));
     render();titlePass();
     drawLanes();
     if (IS_OUT) outTick(); else updateBandMeters();
@@ -5703,9 +5953,9 @@ document.querySelectorAll('#filters button').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('#filters button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        currentFilter = btn.dataset.filter;
+        currentFilter = btn.dataset.filter;motor.touch.filter=performance.now()+6000;
         if(currentFilter!=='NONE' && config.FILTER_STRENGTH===0){config.FILTER_STRENGTH=55;refreshPanel();applyFilterStrength()}
-        document.getElementById('filter-overlay').dataset.filter = currentFilter;
+
         updateFilterStrVisibility();
         saveSettings();
     });
@@ -5729,7 +5979,7 @@ function updatePostFxUI () {
 
 /* filter strength slider (top-right, next to the filter buttons) */
 function applyFilterStrength () {
-    document.getElementById('filter-overlay').style.setProperty('--filter-strength', config.FILTER_STRENGTH);
+    show.lastFilter=-1;
 }
 function updateFilterStrVisibility () {
     document.getElementById('filter-str').hidden = currentFilter === 'NONE';
@@ -5917,11 +6167,13 @@ function bindPanel () {
     document.querySelectorAll('[data-config]').forEach(el => {
         const key = el.dataset.config;
         el.addEventListener('input', () => {
+            const touchKey=({CURL:'curl',DENSITY_DISSIPATION:'fadeRate',FLOW_SPEED:'flow',HUE_SHIFT:'hue',INTENSITY:'ink',FILTER_STRENGTH:'filter'})[key]
+            if(touchKey&&motor.opts.on)motor.touch[touchKey]=performance.now()+6000
             config[key] = el.type === 'color' ? el.value : parseFloat(el.value);
             const label = document.querySelector(`[data-value="${key}"]`);
             if (label) label.textContent = formatValue(key, config[key]);
             if (NEEDS_REINIT.includes(key)) initFramebuffers();
-            if(key==='POST_STRENGTH'){config.AUTO=0;show.duration=0;show.value=optical()?config[key]:0}
+            if(key==='POST_STRENGTH'){if(threeActs()){currentPost=actNames[show.act]||'NONE';facetActive=currentPost==='FACET';routeLens(currentPost)}config.AUTO=0;show.duration=0;show.value=optical()?config[key]:0}
             if (key === 'VOLUME' && audio.master) audio.master.gain.value = config.VOLUME;
             if (key === 'COMPRESSION') applyCompressor();
             if (key === 'FILTER_STRENGTH') applyFilterStrength();
@@ -6000,9 +6252,10 @@ function applyState (s) {
     updatePostFxUI();showReady();
     if(currentPost==='RIPPLE'){currentPost='NONE';config.FILTER_STRENGTH=config.POST_STRENGTH}
     const cssFilter = s.post==='RIPPLE'?'RIPPLE':legacyPrism ? 'NONE' : s.filter;
+    if(['FROST','VIGNETTE','MATRIX'].includes(cssFilter))currentFilter='NONE';
     if (cssFilter && document.querySelector(`#filters button[data-filter="${cssFilter}"]`)) {
         currentFilter = cssFilter;
-        document.getElementById('filter-overlay').dataset.filter = cssFilter;
+
         document.querySelectorAll('#filters button').forEach(b =>
             b.classList.toggle('active', b.dataset.filter === cssFilter));
     }
@@ -6381,7 +6634,7 @@ document.getElementById('open-output').addEventListener('click', () => {
 /* ================================================================
    Boot
    ================================================================ */
-loadSettings();showReady();
+window.fluidDefaults=DEFAULTS;window.fluidTips=TIPS;loadSettings();showReady();motor.sync();
 rebuildVocalVoice();   // initialise vocalFx.params before buildVocalSection reads it
 buildBandsSection();
 buildVocalSection();

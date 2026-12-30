@@ -40,25 +40,34 @@ function directRows(){
  if(b){const c=b.parentElement,r=b.getBoundingClientRect(),box=c.getBoundingClientRect(),end=b.nextElementSibling?.matches('.micro')?b.nextElementSibling.getBoundingClientRect().right:r.right;if(end>box.right)c.scrollLeft+=end-box.right;else if(r.left<box.left)c.scrollLeft+=r.left-box.left}
  })
  btn.setAttribute('aria-pressed',String(on))
- if(on&&((title==='滤镜'&&j>0)||title==='光效')){
+ if(on&&((title==='滤镜'&&j>0)||((title==='光效'||title==='空间')&&(engine!==1||j>0)))){
  const wrap=create(buttons,'div');wrap.className='micro'
  const r=create(wrap,'input'),v=create(wrap,'small')
  r.type='range';r.setAttribute('aria-label',name+' '+tr('强度','Strength'))
  function set(n){r.value=n;v.textContent=n+'%';r.style.setProperty('--v',n+'%')}
- if(engine===1&&title==='光效')wrap.dataset.live='prism'
- set(port().strength(i,j))
+ if(engine===1&&(title==='光效'||title==='空间'))wrap.dataset.live='prism'
+ set(port().strength(i,j));if(engine===1)r.dataset.initial=i===1?55:65
  r.oninput=()=>{set(port().strength(i,j,+r.value));for(let f of tracks)f()}
- r.onchange=()=>{if(editing)renderEditor()}
+ r.onchange=()=>{if(editing&&engine!==1)renderEditor()}
  }
  })
- if(engine===1&&title==='光效'){
- const auto=create(buttons,'button',tr('自动','Auto'),()=>{port().changeAuto(!port().lens().AUTO);group='特效';renderStudio()})
- auto.id='autoPrism';auto.setAttribute('aria-pressed',String(!!port().lens().AUTO))
+ if(engine===1&&(title==='光效'||title==='空间')){
+ const auto=create(buttons,'button',tr('自动','Auto'),()=>{const m=frames[1].contentWindow.fluidMotor;m.toggle('on',!m.opts.on);renderStudio()})
+ auto.dataset.act=port().lens().AUTO&&port().lens().DRIVE===0?port().showState().act:-1;auto.id='autoPrism';auto.setAttribute('aria-pressed',String(frames[1].contentWindow.fluidMotor.opts.on))
  }
  buttons.scrollLeft=scroll[i]||0;if(!scroll[i])requestAnimationFrame(revealActive)
  })
 }
+
+$('#motionHub').onclick=()=>{
+ if(engine!==1)return
+ if(deskMode){const card=$('#autoCenter')?.closest('.settingsCard');if(card?.classList.contains('folded'))card.querySelector('.cardHead').click();card?.scrollIntoView({block:'start'});return}
+ group='自动化';drawer.scrollTop=0;openEditor(true);renderStudio()
+}
 function renderStudio(){
+ if(engine!==1&&group==='自动化')group='运动'
+ $('#motionHub').textContent=tr('自动化','Automation')
+
  if(engine!==3&&!port())return
  port()?.locale(lang);body.classList.toggle('fluid',engine===1)
  const presets=scenes();selection=engine===3?scene:port().current()
@@ -70,8 +79,15 @@ function renderStudio(){
  if(i<[5,10,5,0][engine]){const pic=create(b,'img');pic.alt='';pic.src='thumbs/'+engine+'-'+i+'.jpg'}else create(b,'small',titles[engine])
  create(b,'span',n)
  })
+
  $('#panelTabs').replaceChildren()
- groups.forEach(name=>create($('#panelTabs'),'button',name,()=>{group=name;drawer.scrollTop=0;renderStudio()}).classList.toggle('on',name===group))
+ const tabs=engine===1?[...groups,'自动化']:groups
+ for(const name of tabs){
+  const b=create($('#panelTabs'),'button',name==='自动化'?tr('自动化','Auto'):name,()=>{group=name;drawer.scrollTop=0;renderStudio()})
+  b.classList.toggle('on',name===group)
+  b.setAttribute('aria-pressed',String(name===group))
+  if(name==='自动化')b.title=tr('设置流体自动化，切换标签不会暂停运行。','Edit automation. It remains active across tabs.')
+ }
  openEditor(editing);tracks=[];if(editing)renderEditor();directRows();fitOutput()
 }
 
@@ -90,9 +106,16 @@ addEventListener('resize',()=>requestAnimationFrame(revealActive))
 setInterval(()=>{
  if(engine!==1||!port()?.showState)return
  const win=frames[1].contentWindow,s=port().showState(),c=port().lens(),value=Math.round(s.value*s.fx)
- win.introControls?.();win.showControls?.()
+ const motor=win.fluidMotor
+ if(editing)for(const el of all('#inspector [data-follow]')){
+  const k=el.dataset.follow,o=motor.opts,sec=Math.ceil((motor.touch[k]-win.performance.now())/1000)
+  const label=!o.on||!o[k]?'':motor.lock[k]?tr('已锁定','Locked'):sec>0?tr('手动 ','Touch ')+sec+'s':tr('自动 ','Auto ')+(k==='hue'?Math.round((motor.hue%1+1)%1*360)+'°':k==='curl'?'+'+motor.curl.toFixed(1):motor[k].toFixed(2)+'×')
+  if(el.dataset.statusText!==label)el.dataset.statusText=label
+ }
+ win.fluidMotor.sync();win.autoReadout?.();$('#motionHub').setAttribute('aria-pressed',String(win.fluidMotor.opts.on));win.introControls?.();win.showControls?.()
  const btn=$('#autoPrism')
- if(btn&&btn.getAttribute('aria-pressed')!==String(!!c.AUTO))btn.setAttribute('aria-pressed',String(!!c.AUTO))
+ if(btn&&+btn.dataset.act!==(c.AUTO&&c.DRIVE===0?s.act:-1)&&!$('#direct input:active'))directRows()
+ if(btn&&btn.getAttribute('aria-pressed')!==String(win.fluidMotor.opts.on))btn.setAttribute('aria-pressed',String(win.fluidMotor.opts.on))
  for(const el of all('[data-live=prism],[data-master=prism]')){
   const r=el.querySelector('input[type=range]')
   if(!r||r.matches(':active')||el.querySelector('input[type=number]'))continue

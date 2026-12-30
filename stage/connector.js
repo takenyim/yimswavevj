@@ -80,8 +80,8 @@ window.stagePort={
  data.push(['形变',[0,1,2,8,9,10,11,12].map(fx),true],['光效',[3,4,5,6,7].map(fx),true])
  }else if(id===1){
  const filters=[...document.querySelectorAll('#filters button[data-filter]')]
- data.push(['滤镜',filters.map((b,i)=>[['原图','磨砂','柔梦','颗粒','暗角','波普','字符','水纹','矩阵'][i],currentFilter===b.dataset.filter,()=>b.click()])])
- data.push(['光效',['PRISM','FACET'].map((key,j)=>[['棱镜','交织'][j],currentPost===key,()=>document.querySelector('[data-post='+(currentPost===key?'NONE':key)+']').click()]),true])
+ data.push(['滤镜',filters.map((b,i)=>[['原图','柔梦','颗粒','波普','字符','水纹'][i],currentFilter===b.dataset.filter,()=>b.click()])])
+ data.push(['空间',['NONE','FACET','PRISM'].map((key,j)=>[['原画','交织','棱镜'][j],(threeActs()?actNames[show.act]:currentPost)===key,()=>document.querySelector('[data-post='+(!threeActs()&&currentPost===key?'NONE':key)+']').click()]),true])
  }else{
  data.push(['滤镜',dotLooks.map(([n],i)=>[n,look===i,()=>{dotLook(i);try{localStorage.setItem('resona01:dotLook',String(i))}catch{}}])])
  data.push(['频段',names.map((n,i)=>[n,sound[i].on,()=>{selected=i;document.getElementById('enable').click()}]),true])
@@ -155,9 +155,9 @@ window.stagePort={
  }
  if(id===1){
  let keys={运动:'FLOW_SPEED CURL SPLAT_RADIUS DENSITY_DISSIPATION VELOCITY_DISSIPATION',声音:'BEAT_SENS SLEEP_DELAY COMPRESSION',色彩:'HUE_SHIFT SATURATION INTENSITY EXPOSURE CONTRAST',滤镜:'FILTER_STRENGTH'}[group]
- let labels={运动:['流速','旋度','注入半径','染料消散','流速衰减'],声音:['节拍灵敏度','静音等待','压缩'],色彩:['色相偏移','饱和度','强度','曝光','对比度'],滤镜:['滤镜强度']}[group]
+ let labels={运动:['流速','涡流','注入半径','染料消散','流速衰减'],声音:['节拍灵敏度','静音等待','压缩'],色彩:['色相偏移','饱和度','强度','曝光','对比度'],滤镜:['滤镜强度']}[group]
  let rows=keys.split(' ').map((k,i)=>[labels[i],find('input[data-config='+k+']')])
- if(group==='滤镜'){rows.push(['光效强度',find('input[data-config=POST_STRENGTH]')]);rows.unshift(['艺术滤镜',list('button[data-filter]')],['后期处理',list('button[data-post]')])}
+ if(group==='滤镜'){rows.push(['空间强度',find('input[data-config=POST_STRENGTH]')]);rows.unshift(['艺术滤镜',list('button[data-filter]')],['后期处理',list('button[data-post]')])}
  return rows
  }
  const rows=list('#controls input').map((r,i)=>[defaults[i][1],r])

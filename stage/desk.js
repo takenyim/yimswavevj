@@ -27,6 +27,7 @@ function renderDesk(){
  deskCount=layoutCount()
  columns.replaceChildren();columns.dataset.count=deskCount
  const structure={2:[[0,2,4],[1,3]],3:engine===0?[[0,2],[1],[4,3]]:[[0],[1],[2,3,4]],4:engine===0?[[0],[1],[2,4],[3]]:[[0],[1],[2],[3,4]],5:[[0],[1],[2],[3],[4]]}[deskCount]
+ if(engine===1)structure[0].unshift(5)
  const slots=[]
  for(const [index,items] of structure.entries()){
   const col=create(columns,'div');col.className='stack'
@@ -41,7 +42,15 @@ function renderDesk(){
   for(const id of items){
    const card=create(scroll,'div');card.className='settingsCard';card.dataset.kind=id
    const heading=create(card,'div');heading.className='cardHead'
-   create(heading,'span',groups[id]);create(heading,'small',['MOTION','AUDIO','IMAGE','FX','OUTPUT'][id])
+   create(heading,'span',id===5?tr('自动化','Automation'):groups[id]);create(heading,'small',['MOTION','AUDIO','IMAGE','FX','OUTPUT','AUTO'][id])
+   if(engine===1){
+    const key='fluid:fold:'+id
+    const fold=v=>{card.classList.toggle('folded',v);heading.setAttribute('aria-expanded',String(!v))}
+    fold(sessionStorage.getItem(key)==='1')
+    heading.tabIndex=0;heading.setAttribute('role','button')
+    heading.onclick=()=>{fold(!card.classList.contains('folded'));sessionStorage.setItem(key,card.classList.contains('folded')?'1':'0')}
+    heading.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();heading.click()}}
+   }
    if(id===1)card.append(spectrumNode)
    const knobs=create(card,'div');knobs.className='deskKnobs'
    const extra=create(card,'div');extra.className='deskExtra'
@@ -49,6 +58,7 @@ function renderDesk(){
   }
  }
  // Build in engine order: ORTHO's color and film controls share its native image page.
+ if(engine===1)autoCenter(slots[5].knobs,frames[1].contentWindow)
  for(const [i,name] of groups.entries())fillSection(name,slots[i])
  if(engine!==3){
   const detail=spectrumNode.querySelector('.bandDetail')
