@@ -976,7 +976,7 @@ function engine(){
 const field=makeField();const nx=118,ny=36,sz=nx*ny
 let liveTime=0,lastLive=0,sub=0,previousSub=0,dryState=false;let impetus=0,low=0,levelLag=0,hitLag=0,lightLag=0,stamp=0,prior=-1,ys,ls;let asleep=false,quietTime=0;let pulses=[];let Z=new Float32Array(sz),U=Z.slice(),tmp=Z.slice(),time=0,flow=0,vol=0,vel=0,pressure=0,glow=0,mx=.5,trigger=0,hitS=0,hitK=0
 function clearField(sleep=false){field.clear(sleep);dye.reset();followColor(0);bandsRGB.fill(0);memory.fill(0);cursor=0;edgeStamp=-1;drag=tension;edgeLevel=nearLevel=0;history.fill(0);head=height=velocity=0;blend=+springOn;impetus=low=levelLag=hitLag=lightLag=stamp=0;prior=-1;asleep=false;quietTime=0;time=0;pulses=[];Z.fill(0);U.fill(0);tmp.fill(0);vol=vel=pressure=glow=hitS=hitK=trigger=0;mx=.5;flow=0}
-function step(q,P){
+function step(q,P){if(window.braid?.state.on)return braid.excite(q);if(window.traverse?.state.on)return traverse.excite(q);if(window.billow?.state.on)return billow.excite(q)
  const fast=P[17]??.65,soft=P[18]??.6;stamp++
  let [rate,evo,elastic,depth,inertia,diff,sens,open,bass,snare,mel,air,lines,width,contrast,brightness]=P
  quietTime=q.vol<.008?quietTime+.01:0
@@ -1652,7 +1652,7 @@ function startGL(surface){
   gl.bindVertexArray(null);gl.useProgram(prog)
  }
 
- let finishPass;return {grains,finish(w,h,f){finishPass??=makeFinishGL(gl,shader,prog,tex);finishPass(w,h,f)},begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo,rgb){
+ let braidDraw,ringDraw,clothDraw,finishPass;return {braid(...args){braidDraw??=braid.setup(gl,prog,shader);braidDraw(...args)},tunnel(...args){ringDraw??=traverse.setup(gl,prog,shader);ringDraw(...args)},cloth(...args){clothDraw??=billow.setup(gl,prog,shader);clothDraw(...args)},grains,finish(w,h,f){finishPass??=makeFinishGL(gl,shader,prog,tex);finishPass(w,h,f)},begin(){gl.clear(gl.COLOR_BUFFER_BIT)},raster(Y,L,cols,rows,P,W,H,offset,halo,rgb){
  if(!data||data.length!==Y.length*4){
  data=new Float32Array(Y.length*4)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,cols,rows,0,gl.RGBA,gl.FLOAT,null)
@@ -1738,9 +1738,784 @@ function monitor(ms){
  $('#summary').textContent=label+' · '+measured.toFixed(0)+' 帧/秒'
  $('#perf').textContent=label+'\n实绘 '+measured.toFixed(1)+' / '+$('#fps').value+' 帧/秒 · 提交 '+drawCost.toFixed(1)+' 毫秒\n音频 10 毫秒 · 输入队列 '+queue.length+' 帧'
 }
+// Independent material coordinates u (along the cloth), v (across it).
+const billow=(()=>{
+ const key='resona:billow:1', defaults=[45,80,60,75,65,50], names=['风速','轻盈度','翻卷程度','柔软度','自由度','镜头距离']
+ let saved={}
+ try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ if(saved?.version!==2)saved={on:saved?.on}
+ const state={version:2,on:saved.on===true,values:defaults.map((d,i)=>Number.isFinite(saved.values?.[i])?Math.max(0,Math.min(100,saved.values[i])):d)}
+ const save=()=>localStorage.setItem(key,JSON.stringify(state))
+ state.follow=saved?.follow!==false
+ let tempo=1,clock=0,lastPull=-1,lastRing=-1,serial=0,demoBeat=-1
+ const onset=new Float32Array(7),pulses=[]
+ function tempoState(toggle){
+  if(typeof toggle==='boolean'){state.follow=toggle;save()}
+  return {on:state.follow,scale:tempo}
+ }
+ const controls=names.map((name,i)=>{
+  const s=document.createElement('input');s.type='range';s.min=0;s.max=100;s.value=state.values[i];s.dataset.initial=defaults[i]
+  s.oninput=()=>{state.values[i]=+s.value;save();forced=true}
+  return [name,s]
+ })
+ const {sin,cos,exp,abs,min,max,PI}=Math
+ const bands=new Float64Array(7),params=state.values.map(x=>x/100)
+ let t=0,last=-1,hits=[],attack=0,swell=0
+ // Silent audition: a syncopated phrase, never a global displacement.
+ function preview(q,ms){
+  const time=ms*.001
+  for(let k=0;k<7;k++){
+   const p=time*(.91+k*.159)+k
+   q.bands[k]=.39+.21*sin(p+.49*sin(.48*time+k))+.11*cos(1.64*p+.31*k)
+   q.events[k]=0
+  }
+  const section=time%14
+  if(section>4&&section<8){
+   const k=min(1,(section-4)*3,(8-section)*3)
+   q.bands=q.bands.map((v,i)=>v+k*([.04,.14,.35,.81,.47,.11,.03][i]-v))
+   q.sustain=.71;q.mel=.79;q.vol=.57;return
+  }
+  if(section>=8&&section<11){
+   const note=Math.floor((section-8)*6),lane=[2,3,4,3][note%4]
+   q.bands=[.03,.06,.2,.26,.22,.09,.04];q.bands[lane]=.8
+   q.vol=.52;q.mel=.73;q.sustain=.43
+   if(demoBeat!==100+note){q.events[lane]=.83;excite(q)}
+   demoBeat=100+note;return
+  }
+  const n=Math.floor(time*3.6),k=[1,-1,4,6,5,-1,-1,2,0,4,-1,-1,5,-1,3,-1][n%16]
+  q.vol=.55;q.bpm=108;q.confidence=.86;q.beat=n%2?0:.85
+  if(n!==demoBeat&&k>=0){q.events[k]=.9;excite(q)}
+  demoBeat=n
+ }
+ // Same adaptive edge test as LiquidWave, evaluated at the 10 ms audio hop.
+ const avg=new Float32Array(7),prev=new Float32Array(7),small=[]
+ let edgeStrength=0,lastNote=-2,notes=0,quietFor=0,press=0,travel=0,rough=0
+ function excite(q){
+  if(!state.on)return
+  for(let i=0;i<7;i++){
+   onset[i]=max(onset[i],q.events[i])
+   const a=q.bands[i],d=a-avg[i]
+   if(i>=2&&i<=4&&a>.08&&d>.03&&((a>avg[i]*1.48&&a-prev[i]>.014)||a-prev[i]>.04))
+    edgeStrength=max(edgeStrength,min(1,d*3))
+   avg[i]+=.055*d;prev[i]=a
+  }
+  if(q.snare)onset[5]=max(onset[5],q.snare)
+  attack=max(attack,q.events[1],q.events[0]*.75)
+ }
+ // Transport a single pull across the material. On a change of grip the
+ // upstream neighbours change, but the existing displacement is retained.
+ const nx=18,ny=12,stride=nx+1,drag=new Float32Array(stride*(ny+1)*2)
+ let grip=null
+ function carryPull(dt,soft){
+  if(!grip)return
+  const {x,y,start,power,rate}=grip
+  const age=clock-start
+  if(age>4){drag.fill(0);grip=null;return}
+  const n=Math.max(1,Math.ceil(dt/.009)),h=dt/n
+  const pass=1-exp(-h*rate/(.016+.012*soft))
+  const take=1-exp(-h*rate/.052)
+  const ix=x>0?-1:1,iy=y>0?-stride:stride
+  const origin=(x>0?nx:0)+(y>0?ny*stride:0)
+  for(let step=1;step<=n;step++){
+   const seconds=max(0,age-dt+h*step)*rate
+   const strength=power*exp(-max(0,seconds-.19)*3.4)
+   // Sweep from tail towards the grip so each cell uses the prior time step.
+   for(let j=ny;j>=0;j--)for(let i=nx;i>=0;i--){
+    const k=2*(origin+i*ix+j*iy)
+    if(i+j===0){
+     drag[k]+=take*(x*.235*strength-drag[k])
+     drag[k+1]+=take*(y*.18*strength-drag[k+1])
+    }else{
+     const a=i?k-2*ix:k,b=j?k-2*iy:k,w=i/(i+j)
+     for(let c=0;c<2;c++)drag[k+c]+=pass*(.975*(drag[a+c]*w+drag[b+c]*(1-w))-drag[k+c])
+    }
+   }
+  }
+ }
+ function step(q){
+  const now=performance.now(),dt=last<0?.016:min(.08,max(0,(now-last)/1000));last=now
+  params.forEach((v,i)=>params[i]+=(state.values[i]/100-v)*(1-exp(-dt*6)))
+  let [speed,lift,fold,soft,free,distance]=params
+  const gate=stand==='live'?1:0
+  bands.forEach((a,i)=>{
+   const gain=P[[8,8,10,10,10,9,11][i]]*1.42
+   const b=min(1,q.bands[i]*gain*gate*(.4+P[6]))
+   bands[i]+=(b-a)*(1-exp(-dt/(b>a?.038+.03*(1-lift):.13+.12*soft)))
+  })
+  const [deep,bass,body,mid,lead,high,air]=bands
+  const energy=min(1,Math.hypot(deep,bass,body,mid,lead*.53,high*.25,air*.14)*.96)
+  const confidence=state.follow&&q.bpm?min(1,max(0,((q.confidence||0)-.18)*1.8)):0
+  tempo+=(1+confidence*(min(1.55,max(.58,(q.bpm||120)/120))-1)-tempo)*(1-exp(-dt*2.6))
+  clock+=dt
+  const speedK=(.065+.36*energy)*(.25+speed*1.65)*(.78+.62*lift)*(.66+.34*tempo)
+  t+=speedK*dt
+  swell+=(energy-swell)*(1-exp(-dt*5))
+  if((notes<3||clock-lastNote>.34)&&attack>.09&&gate&&P[8]>0&&(!hits.length||hits.at(-1).age>.21))
+   hits.push({age:0,x:free*.72*sin(3.79*t+1),v:attack*P[8],dir:sin(t*1.37)>0?1:-1})
+  attack=0
+  const beat=state.follow?(q.beat||0):0
+  const pull=max(onset[2]*P[10]*.73,onset[3]*P[10],onset[4]*P[10],onset[5]*P[9])
+  const melodic=max(onset[2],onset[3],onset[4],edgeStrength)*Math.sqrt(P[10])
+  edgeStrength=0
+  const drum=max(onset[0]*P[8],onset[1]*P[8],onset[5]*P[9],q.snare||0,q.kick||0)
+  const note=gate&&melodic>.16&&clock-lastNote>.102&&(drum<max(.32,melodic*.83)||(melodic>.35&&high+air<.82&&max(body,mid,lead)>.26))
+  if(note){
+   notes=clock-lastNote<min(.42,.31/tempo)?notes+1:1
+   lastNote=clock
+   if(notes>=3){
+    const pos=(onset[4]-onset[2])*.48+.24*sin(notes*1.8)
+    small.push({start:clock,x:pos,y:.58*sin(notes*2.42+clock*.67),power:min(1,melodic*1.72)})
+   }
+  }
+  const run=notes>=3&&clock-lastNote<.34
+  while(small.length&&clock-small[0].start>.72)small.shift()
+  const sustain=max(q.sustain||0,.65*mid+.35*lead,.56*body)
+  const restless=max(drum,melodic,(q.attack||0)*.7)
+  rough+=(restless-rough)*(1-exp(-dt*(restless>rough?44:8)))
+  const held=gate&&sustain>.105&&rough<.16&&!run&&high+air<.42+1.15*sustain
+  quietFor=held?quietFor+dt:0
+  const ironing=min(1,max(0,(quietFor-.19)*1.85))*(.84+.16*(q.mel||0))
+  press+=(ironing-press)*(1-exp(-dt*(ironing>press?3.9:6.5)))
+  // Move the crest through material coordinates independently of camera drift.
+  travel+=dt*(1.32+1.22*speed+.78*body+.45*mid+.6*rough)*(.8+.2*tempo)
+  const ring=max(onset[0]*P[8],onset[1]*P[8],onset[4]*P[10]*.7,onset[5]*P[9],onset[6]*P[11])
+  if(gate&&(!run||onset[5]>.7&&high+air>.87)&&pull>.27-.09*beat&&clock-lastPull>max(.135,(pull>.57?.18:.32)/tempo)){
+   const corner=[0,3,1,2,3,0,2,1][serial++%8]
+   grip={x:corner&1?1:-1,y:corner&2?1:-1,start:clock,power:min(1,pull*(1+.38*beat)),rate:.55+.45*tempo}
+   lastPull=clock
+  }
+  carryPull(dt,soft)
+  if(gate&&(!run||high+air>.87&&drum>.45)&&ring>.18&&clock-lastRing>.19/tempo){
+   pulses.push({x:.62*sin(clock*3.1),y:onset[6]>.3?.81*cos(clock*4):.38*sin(clock*2.2),start:clock,power:min(1,ring)*(clock-lastPull<.14?.23:1),rate:tempo})
+   lastRing=clock
+  }
+  onset.fill(0)
+  while(pulses.length&&clock-pulses[0].start>1.1)pulses.shift()
+  hits=hits.filter(a=>(a.age+=dt)<1.45)
+  return {dt,deep,bass,body,mid,lead,high,air,soft,fold,lift,free,distance}
+ }
+ const N=156,M=52,mesh=new Float32Array((N+1)*(M+1)*7)
+ let cx=0,cy=0,zoom=0,view=0
+ function surfaceData(q,W,H){
+  const {dt,deep,bass,body,mid,lead,high,air,soft,fold,lift,free,distance}=step(q)
+  const portrait=W<H,ratio=portrait?H/W:W/H
+  const breeze=.32+.36*swell,flutter=(.18+.82*lift)*breeze
+  const roll=.21+.51*free*sin(.61*t)+.17*sin(1.09*t)+.13*mid*cos(.83*t)
+  const tilt=.31+.33*free*sin(t*.47+1)+.18*sin(.94*t)
+  const cr=cos(roll),sr=sin(roll),ct=cos(tilt),st=sin(tilt)
+  const driftX=free*(.29*sin(.71*t)+.08*sin(1.83*t))
+  const driftY=free*.27*cos(.94*t)
+  const sat=chroma.mode?min(1,swell*2)*chroma.sat*.01:0
+  const loose=1-.96*press
+  const twist=.12+loose*(.13*sin(.63*t)+fold*(.51*sin(.73*travel-.73)+.45*(mid-body)))
+  let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity
+  // Integrate the centre tangent, then bend each transverse arc around it.
+  let X=-.7,Y=0,Z=0
+  for(let i=0;i<=N;i++){
+   const u=2*i/N-1,edgeX=u*u*u*u
+   const phase=3.45*u-travel+.44*free*sin(t*.47)
+   const pitch=loose*((breeze*(.22+.34*soft)+.51*body)*sin(phase)+.09*sin(u*6.4+.78*travel))
+   const yaw=loose*(.33*sin(2.51*u+.65*travel)+.19*mid*cos(4*u-.79*t))
+   const cp=cos(pitch),sp=sin(pitch),ch=cos(yaw),sh=sin(yaw)
+   X+=1.4/N*cp*ch;Y+=1.4/N*sp;Z+=1.4/N*cp*sh
+   const crest=sin(phase+.57*sin(.69*travel))
+   const theta=twist+loose*fold*((.42+.78*breeze)*crest+.27*sin(1.57*phase+.85)+.26*mid*u)
+   const curl=loose*soft*(.92*cos(phase)+.46*sin(5*u+.82*travel)+.55*body*crest)
+   const liftEdge=flutter*edgeX*.069*sin(5*t+u*2)
+   for(let j=0;j<=M;j++){
+    const v=2*j/M-1,edge=v*v*v*v,corner=edgeX*edge
+    const a=theta+.5*curl*v,arc=.5*v*(1-curl*curl*v*v/24)
+    let kick=0
+    for(const h of hits){
+     const d=v*h.dir+1.38-h.age*2.35
+     kick+=h.v*exp(-2.8*d*d-1.8*(u-h.x)**2-1.4*h.age)*(1-exp(-18*h.age))
+    }
+    const ripples=.036*lead*sin(8*u-4*t+3*v)+.022*high*(edgeX+edge)*sin(12*u+6*v-6.7*t)+.03*air*corner*sin(10*t+8*v-4*u)
+    // Short waves travel across the cloth, with oblique fronts per attack.
+    let fine=0
+    for(const p of small){
+     const age=clock-p.start,du=u-p.x,dv=v-p.y
+     const r=Math.sqrt(.64*du*du+dv*dv+.003)-age*1.84
+     fine+=.026*p.power*exp(-r*r*16-4*age)*(1-exp(-35*age))*sin(33*r)
+    }
+    const gx=i*nx/N,gy=j*ny/M,ix=min(nx-1,Math.floor(gx)),iy=min(ny-1,Math.floor(gy))
+    const f=gx-ix,g=gy-iy,base=2*(ix+iy*stride),next=base+2*stride
+    const gx0=(1-f)*(1-g),gx1=f*(1-g),gx2=(1-f)*g,gx3=f*g
+    const tugX=drag[base]*gx0+drag[base+2]*gx1+drag[next]*gx2+drag[next+2]*gx3
+    const tugY=drag[base+1]*gx0+drag[base+3]*gx1+drag[next+1]*gx2+drag[next+3]*gx3
+    let shock=0
+    for(const p of pulses){
+     const du=u-p.x,dv=v-p.y,d2=du*du+dv*dv
+     if(d2>2.6)continue
+     const dist=Math.sqrt(d2+.005),age=(clock-p.start)*p.rate-(dist-.07)*.21
+     if(age<=0||age>.91)continue
+     const envelope=p.power*exp(-age*5.3-d2*1.23)*(1-exp(-age*43))
+     shock+=.118*envelope*sin(age*32)
+    }
+    const loft=(.16*deep+.085*bass)*(1-v*v)*(1-u*u)+.2*kick
+    const h=loose*(liftEdge+flutter*(.054*edge*sin(5*u+3.4*t+2*v)+.071*corner*cos(4.2*t+u-v)+ripples)+loft)
+    const side=arc*cos(a)-h*sin(theta)+fine*.72,depth=arc*sin(a)+(h+fine)*cos(theta)
+    const x=X-sp*ch*side-sh*depth,y=Y+cp*side,z=Z-sp*sh*side+ch*depth
+    const x2=x*ct-z*st,z2=x*st+z*ct,persp=4.8/(4.8-z2)
+    const xx=(x2*cr-y*sr)*persp+driftX,yy=(x2*sr+y*cr)*persp+driftY
+    left=min(left,xx);right=max(right,xx);top=max(top,yy);bottom=min(bottom,yy)
+    const k=(j*(N+1)+i)*7
+    // Follow the undisturbed cloth; only pull back if a tip would clip.
+    mesh[k]=xx+(tugX*cr-tugY*sr-.44*shock)*persp
+    mesh[k+1]=yy+(tugX*sr+tugY*cr+.82*shock)*persp
+    mesh[k+2]=-z2*.4;mesh[k+3]=j/M
+    const light=P[15]*min(1.2,max(.42,.93+P[14]*(z2*.36+.15*cos(a)+.12*kick)))
+    const index=min(5.999,max(0,3+v*2.35+.5*sin(a+v)+chroma.react*.008*(lead-deep))),lo=Math.floor(index),mix=index-lo
+    for(let c=0;c<3;c++){
+     const at=lo*3+c
+     mesh[k+4+c]=light*(1-sat+sat*((1-mix)*bandColors[at]+mix*bandColors[at+3])/255)
+    }
+   }
+  }
+  // Track the frame centre directly. Lag only the slow free flight,
+  // so a local ripple cannot pull the camera along with a rising edge.
+  const follow=view!==W/H?1:1-exp(-dt*6.8)
+  cx+=(driftX-cx)*follow;cy+=(driftY-cy)*follow
+  const tx=(left+right)*.5-(driftX-cx),ty=(top+bottom)*.5-(driftY-cy)
+  const fit=min(ratio/(right-left),1/(top-bottom))
+  const target=(1.77-.56*distance)*fit
+  zoom+=(target-zoom)*(view!==W/H?1:1-exp(-dt*2.1))
+  view=W/H
+  const scale=min(zoom,.91*ratio/max(right-tx,tx-left),.91/max(top-ty,ty-bottom))
+  const guard=v=>abs(v)<.81?v:Math.sign(v)*(.81+.14*Math.tanh((abs(v)-.81)/.14))
+  for(let k=0;k<mesh.length;k+=7){
+   const x=guard((mesh[k]-tx)*scale/ratio),y=guard((mesh[k+1]-ty)*scale)
+   mesh[k]=portrait?-y:x;mesh[k+1]=portrait?x:y
+  }
+ }
+ function setup(gl,program,shader){
+  const obj=gl.createProgram()
+  shader(gl.VERTEX_SHADER,`#version 300 es
+  layout(location=0) in vec4 pos;
+  layout(location=1) in vec3 col;
+  out float across;out vec3 ink;
+  void main(){gl_Position=vec4(pos.xyz,1.);across=pos.w;ink=col;}`,obj)
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  in float across;in vec3 ink;uniform vec2 style;out vec4 outColor;
+  void main(){
+   float a=across*style.x;
+   float footprint=max(.00001,length(vec2(dFdx(a),dFdy(a))));
+   float d=abs(fract(a+.5)-.5)/footprint;
+   float core=1.-smoothstep(style.y-.55,style.y+.55,d);
+   float cover=mix(core,min(.93,style.y*2.*footprint),smoothstep(.34,.8,footprint));
+   outColor=vec4(ink*cover*(gl_FrontFacing?1.:.83),1.);
+  }`,obj)
+  gl.linkProgram(obj);if(!gl.getProgramParameter(obj,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(obj))
+  const vao=gl.createVertexArray(),buf=gl.createBuffer(),indices=[]
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf)
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,28,0)
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,28,16)
+  for(let j=0;j<M;j++)for(let i=0;i<N;i++){const k=j*(N+1)+i;indices.push(k,k+1,k+N+1,k+1,k+N+2,k+N+1)}
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW)
+  const loc=gl.getUniformLocation(obj,'style')
+  return (W,H,rows,r)=>{
+   gl.viewport(0,0,W,H);gl.useProgram(obj);gl.bindVertexArray(vao)
+   gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR)
+   gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.DYNAMIC_DRAW)
+   gl.uniform2f(loc,rows,r);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
+   gl.blendEquation(gl.MAX);gl.blendFunc(gl.ONE,gl.ONE);gl.bindVertexArray(null);gl.useProgram(program)
+  }
+ }
+ function draw(q,W,H){
+  surfaceData(q,W,H)
+  const rows=Math.max(3,Math.round(P[12])-1),r=Math.max(.43,P[13]*.38*min(W,H)/1080)
+  if(gpu){gpu.begin();gpu.cloth(W,H,rows,r);return}
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.lineWidth=r*2;ctx.save();ctx.globalCompositeOperation="screen"
+  for(let j=0;j<=rows;j++){
+   const a=j*M/rows,b=min(M-1,Math.floor(a)),f=a-b
+   ctx.beginPath()
+   for(let i=0;i<=N;i++){
+    const k=(b*(N+1)+i)*7
+    const value=c=>mesh[k+c]*(1-f)+mesh[k+c+(N+1)*7]*f
+    if(i===N/2)ctx.strokeStyle='rgb('+[4,5,6].map(c=>Math.round(255*value(c))).join(',')+')'
+    ctx.lineTo((value(0)+1)*W*.5,(1-value(1))*H*.5)
+   }
+   ctx.stroke()
+  }
+  ctx.restore()
+ }
+ return {state,controls,preview,tempoState,setup,draw,excite,select(on){state.on=on;save();last=-1;hits=[];attack=0;grip=null;drag.fill(0);avg.fill(0);prev.fill(0);small.length=0;lastNote=-2;notes=quietFor=press=rough=edgeStrength=0;onset.fill(0);pulses.length=0;frame=simIndex=-1;forced=true;resetFilm()}}
+})()
+window.billow=billow
+
+function createLineScene(braided=false){
+ const {sin,cos,exp,max,min,PI,hypot}=Math,key=braided?'resona:braid:1':'resona:traverse:1'
+ let saved={}
+ try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ const defaults=braided?[46,28,68,62,57,52,0]:[50,40,65,20,75,45]
+ const lower=i=>braided&&i===6?-120:0
+ const upper=i=>braided&&i===6?120:100
+ let orbitAngle=0
+ const state={on:saved.on===true,follow:saved.follow!==false,values:defaults.map((d,i)=>Math.min(upper(i),Math.max(lower(i),+saved.values?.[i]|| (saved.values?.[i]===0?0:d)))),shape:saved.shape||'椭圆'}
+ function save(){localStorage.setItem(key,JSON.stringify(state));forced=true}
+ const controls=(braided?['缠绕速度','缠绕密度','起伏幅度','线束宽度','翻转幅度','自由度','公转速度']:['推进速度','路径弯曲','隧道半径','旋转速度','纵深','自由度']).map((name,i)=>{
+  const s=document.createElement('input');s.type='range';s.min=lower(i);s.max=upper(i);if(i===6)s.dataset.suffix="°/s";s.value=state.values[i];s.dataset.initial=defaults[i]
+  s.oninput=()=>{state.values[i]=+s.value;save()}
+  return [name,s]
+ })
+ const shape=document.createElement('select')
+ for(const name of ['圆形','椭圆','圆角多边形','有机'])shape.add(new Option(name,name))
+ shape.value=state.shape;shape.onchange=()=>{state.shape=shape.value;save()}
+ if(braided)controls.splice(1,0,controls.pop())
+ if(!braided)controls.push(['截面形态',shape])
+ let last=-1,time=0,travel=0,phase=0,roll=0,tempo=1,energy=0,peak=0,demo=-1
+ let snap=0,serial=0
+ const waves=[],levels=new Float32Array(7),params=state.values.map(x=>x*.01),weights=[0,1,0,0]
+ function preview(q,ms){
+  let t=ms*.001,b=Math.floor(t*112/60)
+  q.vol=(.53+.24*sin(.61*t))*(1-.69*exp(-((((t%4.286)-3.96)/.19)**2)));q.bpm=112;q.confidence=1;q.sustain=.45
+  for(let i=0;i<7;i++)q.bands[i]=.42+.26*sin(t*(.6+.21*i)+i)
+  q.bass=q.bands[1];q.high=q.bands[5];q.attack=0;q.mel=q.bands[3]
+  if(b!==demo){q.attack=1;q.events[b%2?5:0]=1;q.beat=1;q[b%2?'snare':'kick']=1;demo=b;if(b%2)snap=.62;else peak=.96}
+ }
+ // Keep attacks that land between two display frames. Consume each peak
+ // once on the field's 100 Hz clock, never once per catch-up step.
+ const hits={kick:0,snare:0,attack:0,beat:0,events:Array(7).fill(0)}
+ const impulses=['kick','snare','attack','beat']
+ function clearHits(){
+  for(const key of impulses)hits[key]=0
+  hits.events.fill(0)
+ }
+ function capture(q){
+  for(const key of impulses)hits[key]=max(hits[key],q[key]||0)
+  for(let i=0;i<7;i++)hits.events[i]=max(hits.events[i],q.events?.[i]||0)
+ }
+ function excite(q){
+  capture(q)
+  peak=max(peak,q.kick||0,q.events?.[0]||0,q.events?.[1]||0)
+  snap=max(snap,q.snare||0,q.events?.[5]||0)
+ }
+ const N=braided?321:192,points=new Float32Array(2*N),vertices=new Float32Array((N+1)*18),style=new Float32Array(N*6)
+ const fx=makeField()
+ let steering=0,fxTime=0,base=[],ink,surface
+ // A source stays on the wall in material coordinates. At a fixed view
+ // depth, d(phase)/dt = k * (cameraSpeed * axial/distance - waveSpeed).
+ // The shift changes sign continuously on passing the source.
+ function emit(strength,bright,range){
+  const n=++serial
+  const theta=n*2.39996323+.69*sin(travel*1.9+n*.7)
+  const side=new Float32Array(N)
+  for(let i=0;i<N;i++){
+   const chord=1.85*sin(PI*i/N-theta*.5)
+   side[i]=chord*chord
+  }
+  waves.push({t:time,origin:travel+range*(.54+.088*sin(n*4.31+time)),
+   side,strength,velocity:bright?1.05:.89,k:2*PI/(bright?.49:.68),bright})
+ }
+ function prepare(w){
+  const age=time-w.t
+  w.front=age*w.velocity
+  w.gain=w.strength*(w.bright?.088:.135)*(1-exp(-age*19))*exp(-.63*age)*min(1,(2.65-age)*3)
+ }
+ function ripple(w,d2){
+  // The chord metric wraps seamlessly across the angular seam.
+  const distance=Math.sqrt(d2+.0036)
+  const delta=distance-w.front
+  if(delta>.46)return 0
+  return w.gain*cos(w.k*delta)*exp(-(delta>0?39:1.8)*delta*delta-1.35*d2)
+ }
+ function advanceEffects(q,dt,flow,speed){
+  fxTime+=dt
+  capture(q)
+  const stepSpeed=.001+.007*speed*tempo
+  if(fxTime>=.01){
+   fx.advance({...q,...hits},flow,stepSpeed)
+   clearHits();fxTime-=.01
+   const rest={...q,...hits}
+   while(fxTime>=.01){fx.advance(rest,flow,stepSpeed);fxTime-=.01}
+  }
+ }
+ // Four phase-offset ribbons. Each column stores a cross section in
+ // transverse and depth coordinates, then resolves the over/under order.
+ // Independent angular displacements on four damped strings.
+ // The longitudinal coordinate stays fixed; only local loads propagate.
+ const M=41, nodes=braided?new Float64Array(M*4):null
+ const velocity=braided?new Float64Array(M*4):null
+ const force=braided?new Float64Array(M*4):null
+ const clocks=[0,1.8,3.7,5.2]
+ function deform(dt,turns,freedom,speed){
+  const [sub,bass,low,mid,lead]=levels
+  const stepCount=Math.ceil(dt*120)||1,h=dt/stepCount
+  const loosen=freedom*(1-.66*steering)
+  for(let l=0;l<4;l++){
+   clocks[l]+=dt*speed*(.11+.13*l+(.85+.14*l)*energy+.63*levels[l+1])
+   const c=clocks[l],dir=l%2?-1:1
+   for(let j=0;j<M;j++){
+    const x=j/(M-1),k=l*M+j
+    const a=PI*2*x,breath=.11+energy*.89
+    // Different travelling bends and a standing mode form movable knots.
+    force[k]=breath*((.28+.63*loosen)*sin(a*(.71+.09*l)+dir*c)
+      +(.14+.50*loosen)*cos(a*1.6-dir*.68*c+l)
+      +(.35+mid*.41)*sin(c*1.47)*cos(a*.55+l)
+      +(.24*bass+.32*low)*sin(a*.81+roll*.47+l*1.57))
+   }
+  }
+  const stiffness=320+480*speed*tempo,damp=6+steering*3
+  for(let pass=0;pass<stepCount;pass++){
+   for(let k=0;k<nodes.length;k++){
+    const j=k%M,v=nodes[k],l=Math.floor(k/M)
+    let load=0
+    for(const w of waves){
+     if(w.lane!==l)continue
+     const age=time-w.t,dist=j/(M-1)-w.x
+     load+=w.sign*w.a*(w.fine?48:113)*exp(-dist*dist*(w.fine?260:125)-age*12)
+    }
+    const lap=(j?nodes[k-1]:v)+(j<M-1?nodes[k+1]:v)-2*v
+    velocity[k]+=h*(stiffness*lap+(force[k]-v)*(10+speed*13)-damp*velocity[k]+load)
+   }
+   // Nearby strands pull one another at the crossings and resist compression.
+   for(let j=0;j<M;j++)for(let l=0;l<4;l++){
+    const k=l*M+j,b=(l+1)%4*M+j
+    const gap=PI/2+nodes[b]-nodes[k]
+    const a=(j/(M-1)-.5)*(.64+turns*2.28)*PI*2+l*PI/2+nodes[k]+orbitAngle
+    const separation=sin(a+gap)-sin(a)
+    const link=exp(-separation*separation*12)*(.6+lead*2.8)
+    const impulse=h*(link*(velocity[b]-velocity[k])-45*max(0,.67-gap))
+    velocity[k]+=impulse;velocity[b]-=impulse
+   }
+   for(let k=0;k<nodes.length;k++)nodes[k]+=h*velocity[k]
+  }
+ }
+ function bendAt(lane,x){
+  const t=x*(M-1),i=min(M-2,Math.floor(t)),f=t-i,k=lane*M+i
+  const a=nodes[k],b=nodes[k+1],s=(b-nodes[i?k-1:k])*.5,e=(nodes[i<M-2?k+2:k+1]-a)*.5
+  return a+f*(s+f*(3*(b-a)-2*s-e+f*(2*(a-b)+s+e)))
+ }
+ function drawBraid(q,W,H,dt,gate){
+  const [speed,turns,span,width,twist,freedom]=params
+  const [sub,bass,low,mid,lead,high,air]=levels
+  const vertical=H>W,long=max(W,H),short=min(W,H)
+  const count=max(3,Math.round(P[12]/4)),rows=count*4,size=N*rows
+  if(base.length!==size){
+   base=new Float32Array(size);surface=new Float32Array(size*2)
+   ink=new Uint8ClampedArray(size*4);fx.clear()
+  }
+  travel+=dt*speed*(.16+energy*.94)*(.72+.28*tempo)
+  roll+=dt*speed*(.15+energy*.54)
+  steering+=((q.sustain||0)*gate-steering)*(1-exp(-dt*3))
+  const melodic=max(hits.events[2],hits.events[3],hits.events[4])*P[10]
+  const drive=gate*max(peak*P[8],snap*P[9],melodic)
+  if(drive>.16&&(!waves.length||time-waves.at(-1).t>.18/tempo)){
+   const n=++serial
+   waves.push({t:time,x:.5+.36*sin(n*2.4),lane:(n+Math.floor(3*mid+2*high))%4,sign:sin(n*5.3+roll)>0?1:-1,a:min(1,drive),fine:snap>peak})
+  }
+  peak=snap=0
+  while(waves.length&&time-waves[0].t>2)waves.shift()
+  orbitAngle+=dt*params[6]*100*PI/180
+  deform(dt,turns,freedom,speed)
+  const flow=travel*.31
+  advanceEffects(q,dt,flow,speed)
+  const Y=new Float32Array(size),B=new Float32Array(size)
+  const depth=new Float32Array(N*4),edges=new Float32Array(N*8)
+  const sat=chroma.mode?min(1,energy*2)*chroma.sat*.01:0
+  const power=levels.map(v=>.04+(1-chroma.react*.01)*.6+chroma.react*.024*v*v)
+  const pigment=new Float32Array(7)
+  for(let lane=0;lane<4;lane++){
+   const shift=lane*PI/2
+   for(let i=0;i<N;i++){
+    const x=i/(N-1),t=(x-.5)*(.64+turns*2.28)*PI*2
+    const freedomNow=freedom*(1-.58*steering)
+    const bend=bendAt(lane,x),c=clocks[lane]
+    const local=t+shift+bend,p=local+orbitAngle
+    const z=cos(p),index=lane*N+i
+    let pulse=0,ripple=0
+    for(const w of waves){
+     if(w.lane!==lane)continue
+     const age=time-w.t,d=hypot(x-w.x,.012)-age*(.4+.12*tempo)
+     const a=w.a*(1-exp(-age*24))*exp(-age*1.8-d*d*(w.fine?160:55))*min(1,(2-age)*4)
+     if(w.fine)ripple+=a*sin(d*92)
+     else pulse+=a*cos(d*28)
+    }
+    const axis=.5+.045*freedom*sin(.79*t+roll)+.045*low*cos(.58*t-roll)
+    const orbit=(.105+.237*span+.042*bass+.022*sub)*(.83+.17*cos(shift+roll))
+    const center=axis+orbit*sin(p)+.056*pulse+.024*ripple+.032*mid*sin(2*p+roll)
+    const bank=twist*(1.12*sin(local*.94+shift+c)+.51*lead*cos(t*2-c)+.7*bend+1.12*pulse+.59*ripple)
+    const half=(.052+.113*width)*(.88+.14*z)*(.84+.16*cos(p+shift))*(1+.32*pulse)
+    depth[index]=z+.085*sin(t+shift+roll)
+    let total=0
+    if(sat&&boundInk)for(let m=0;m<7;m++){
+     const d=cos(.82*t+shift*.72-m*2*PI/7+.4*sin(roll+m))
+     total+=pigment[m]=power[m]*exp((d-1)*(10-.07*chroma.diffuse))
+    }
+    const grad=sat&&!boundInk?inkAt(chroma.mode,x):null
+    for(let j=0;j<count;j++){
+     const k=(lane*count+j)*N+i,v=2*j/(count-1)-1
+     const detail=freedomNow*(.018*lead*sin(t*3+roll+v)+.008*high*sin(9*t+v*2)+.004*air*cos(19*t+v*4))
+     const y=center+half*v*cos(bank)+detail
+     base[k]=Y[k]=y
+     B[k]=.77+.21*z+.10*cos(v*2+bank)+.12*pulse
+     for(let c=0;c<3;c++){
+      let color=255
+      if(sat&&boundInk){
+       let sum=0
+       for(let m=0;m<7;m++)sum+=pigment[m]*bandColors[m*3+c]
+       color+=sat*(sum/total-255)
+      }else if(grad)color+=(grad[c]-255)*min(1,energy*2)
+      ink[4*k+c]=color
+     }
+    }
+   }
+  }
+  const halo=fx.apply(Y,B,N,rows,Math.sqrt(energy),flow,null,sat)
+  const dust=fx.grains(Y,B,halo,N,rows,long,short,flow,P[15],ink,sat)
+  for(let k=0;k<size;k++){
+   Y[k]=base[k]+.132*Math.tanh((Y[k]-base[k])*8)
+  }
+  const layers=fx.echoes(Y,B,halo)
+  layers.push([Y,B])
+  if(gpu)gpu.begin()
+  else{ctx.fillStyle='#000';ctx.fillRect(0,0,W,H)}
+  for(const [y,b] of layers){
+   for(let lane=0;lane<4;lane++)for(let i=0;i<N;i++){
+    const k=lane*count*N+i,e=(lane*N+i)*2
+    edges[e]=min(y[k],y[k+(count-1)*N])
+    edges[e+1]=max(y[k],y[k+(count-1)*N])
+   }
+   for(let j=0;j<rows;j++){
+    const lane=Math.floor(j/count)
+    for(let i=0;i<N;i++){
+     const k=j*N+i,h=k*3,z=depth[lane*N+i]
+     let visibility=1
+     for(let l=0;l<4;l++){
+      if(l===lane)continue
+      const e=l*N+i,margin=min(y[k]-edges[e*2],edges[e*2+1]-y[k])
+      visibility*=1-min(1,max(0,.55+margin*short*.32))*min(1,max(0,(depth[e]-z)*7))
+     }
+     const along=long*i/(N-1),across=short*y[k]
+     points[i*2]=vertical?across:along;points[i*2+1]=vertical?along:across
+     const lum=P[15]*visibility*max(0,.16+.84*b[k])*(1+(z*.24)*P[14])/255
+     for(let c=0;c<3;c++)style[i*6+c]=lum*ink[4*k+c]
+     const packed=halo&&y===Y?halo[h+1]:0
+     style[i*6+3]=halo&&y===Y?halo[h]:0
+     style[i*6+4]=Math.floor(packed/1024)/1023
+     style[i*6+5]=(packed%1024)/1023
+    }
+    const stroke=max(.43,P[13]*short/2050)
+    if(gpu)gpu.braid(W,H,stroke)
+    else{
+     ctx.lineWidth=2*stroke
+     for(let i=1;i<N;i++){
+      ctx.strokeStyle='rgb('+[0,1,2].map(c=>Math.round(255*style[i*6+c])).join(',')+')'
+      ctx.beginPath();ctx.moveTo(points[i*2-2],points[i*2-1]);ctx.lineTo(points[i*2],points[i*2+1]);ctx.stroke()
+     }
+    }
+   }
+  }
+  if(dust){
+   if(vertical)for(let i=0;i<dust.length;i+=6){const u=dust[i];dust[i]=dust[i+1];dust[i+1]=u}
+   if(gpu)gpu.grains(dust)
+   else for(let i=0;i<dust.length;i+=6){ctx.fillStyle='white';ctx.fillRect(dust[i]*W,dust[i+1]*H,dust[i+2],dust[i+2])}
+  }
+ }
+ function draw(q,W,H){
+  const now=performance.now(),dt=last<0?.016:min(.08,(now-last)*.001);last=now
+  const follow=(a,b,k)=>a+(b-a)*(1-exp(-dt*k))
+  params.forEach((v,i)=>params[i]=follow(v,state.values[i]/100,5))
+  weights.forEach((v,i)=>weights[i]=follow(v,+(shape.selectedIndex===i),5))
+  const [speed,bend,radius,spin,depth,free]=params
+  const gate=stand==='live'?1:0
+  tempo=follow(tempo,state.follow&&q.confidence>.25&&q.bpm?min(1.65,max(.55,q.bpm/110)):1,2)
+  levels.forEach((v,i)=>{
+   const target=min(1,(q.bands[i]||0)*gate*P[[8,8,10,10,10,9,11][i]]*(.4+P[6])*1.55)
+   levels[i]=follow(v,target,target>v?7:3)
+  })
+  const [sub,bass,low,mid,lead,high,air]=levels
+  energy=follow(energy,gate*min(1,(q.vol||0)*1.6+.22*(q.sustain||0)),1.7)
+  time+=dt
+  if(braided)return drawBraid(q,W,H,dt,gate)
+
+  // Uniform travel in log depth gives constant fractional expansion at the lens.
+  const advance=dt*speed*tempo*(.055+energy*.78+.08*steering)
+  travel+=advance;roll+=advance*spin*(1.15+lead)
+  const L=min(W,H),range=2.65+depth*1.85,count=max(5,Math.round(P[12])),gap=range/count
+  const hit=peak*P[8],tap=snap*P[9],strength=min(1,max(hit,tap)*(.4+P[6]))*gate
+  if(strength>.18&&(!waves.length||time-waves.at(-1).t>(hit>=tap?.28:.38)))emit(strength,tap>hit,range)
+  peak=snap=0
+  while(waves.length&&time-waves[0].t>=2.65)waves.shift()
+  for(const w of waves)prepare(w)
+  const active=[]
+  phase=(phase+advance/gap)%1
+  const stroke=max(.42,P[13]*L/2160)
+  const rows=count+1,size=rows*N
+  if(base.length!==size){
+   base=new Float32Array(size);ink=new Uint8ClampedArray(size*4)
+   surface=new Float32Array(size*2);fx.clear()
+  }
+  const Y=new Float32Array(size),B=new Float32Array(size),rings=[]
+  const sat=chroma.mode?min(1,energy*2)*chroma.sat*.01:0
+  const react=chroma.react*.01,diffuse=chroma.diffuse*.01
+  const power=levels.map(v=>.035+(1-react)*.6+react*2.3*v*v)
+  // Only slow melodic changes steer the camera. Bass travels on the wall.
+  steering=follow(steering,low*.45+mid*.55,1.12)
+  const yaw=.08+travel*.66+free*.63*sin(travel*.81)
+  const arc=bend*(.63+.44*steering)
+  const axis=travel+2.2
+  const aimX=arc*(cos(yaw+.61)+.34*sin(1.54*axis))
+  const aimY=-arc*(sin(yaw+.61)+.27*cos(1.81*axis))
+  const limit=max(.085,.42-1.38*(1.12+radius*1.38)*exp(-range))
+  const endX=limit*Math.tanh(aimX/limit),endY=limit*Math.tanh(aimY/limit)
+  const flow=travel*.77+time*.09
+  advanceEffects(q,dt,flow,speed)
+  for(let j=0;j<=count;j++){
+   const z=max(0,(j-phase)*gap),f=z/range,path=travel+z
+   const u=f*(2-f),wall=sin(PI*f)**2
+   active.length=0
+   let cavity=bass*.12
+   for(const w of waves){
+    const dz=path-w.origin
+    w.axial2=dz*dz
+    if(w.axial2<min(3,(w.front+.46)**2))active.push(w)
+    if(!w.bright){
+     const age=time-w.t
+     cavity+=w.strength*.39*exp(-3.8*w.axial2-1.25*age)*(1-exp(-9*age))*min(1,(2.65-age)*3)
+    }
+   }
+   const turn=wall*bend*(.12+.12*free)
+   const dx=endX*(u-1)+turn*sin(1.63*path+.54*sin(travel))
+   const dy=endY*(u-1)+turn*cos(1.31*path+.75)
+   const r=L*(1.12+radius*1.38)*exp(-z)*(1+wall*.42*Math.tanh(cavity/.42))
+   const angle=roll+.29*z+.31*free*sin(path),ca=cos(angle),sa=sin(angle)
+   const flatten=weights[1]*(.25+.13*lead*wall)
+   const light=P[15]*min(1.3,(1+.15*high)*(1-P[14]*.42*f))*min(1,(range-z)*2.4,z*4)
+   // Keep a clear line of sight through each ellipse, including portrait bends.
+   const clear=max(.0001,(1.12+radius*1.38)*(exp(-z)-exp(-range))*(1-flatten)*.68)
+   const n=hypot(dx,dy)/clear,soft=1/Math.sqrt(Math.sqrt(1+n**4))
+   const cx=W/2+L*(endX+dx*soft),cy=H/2+L*(endY+dy*soft)
+   rings.push({cx,cy,r,ca,sa,flatten,light,wall})
+   const gradient=!boundInk&&sat?inkAt(chroma.mode,f):null
+   const angles=power.map((_,m)=>-m*2*PI/7+.68*path+.42*sin(path*1.7+m*2.3))
+   for(let i=0;i<N;i++){
+    const k=j*N+i,a=i*2*PI/N
+    let offset=0
+    for(const w of active)offset+=ripple(w,w.axial2+w.side[i])
+    const bulge=.16*Math.tanh(offset*(.75+free)/.16)
+    base[k]=.14+.72*j/count
+    Y[k]=base[k]+.33*wall*(bulge+free*(lead*.13*sin(3*a+path)+high*.055*sin(7*a+path*2)+air*.026*cos(13*a+path*4)))
+    B[k]=.76+.16*cos(2*a+path)+offset
+    const c=k*4
+    if(!sat){ink[c]=ink[c+1]=ink[c+2]=255;continue}
+    if(gradient){for(let m=0;m<3;m++)ink[c+m]=255+(gradient[m]-255)*min(1,energy*2);continue}
+    // Overlapping periodic lobes: each band can colour every depth.
+    let red=0,green=0,blue=0,total=0
+    for(let m=0;m<7;m++){
+     const x=cos(a+angles[m])
+     const v=power[m]*exp((x-1)*(12-8*diffuse))
+     total+=v;red+=v*bandColors[m*3];green+=v*bandColors[m*3+1];blue+=v*bandColors[m*3+2]
+    }
+    ink[c]=255*(1-sat)+sat*red/total;ink[c+1]=255*(1-sat)+sat*green/total;ink[c+2]=255*(1-sat)+sat*blue/total
+   }
+  }
+  const before=Y.slice(),halo=fx.apply(Y,B,N,rows,Math.sqrt(energy),flow,null,sat)
+  const particles=fx.grains(Y,B,halo,N,rows,W,H,flow,P[15],ink,sat)
+  // Fade Cartesian field boundaries into the periodic seam.
+  for(let k=0;k<size;k++){
+   const i=k%N,join=min(1,i/10,(N-1-i)/10),wall=rings[Math.floor(k/N)].wall
+   // Give faint displacements room on the visible wall. Limit inward
+   // movement more tightly than outward movement to keep the exit clear.
+   const delta=Y[k]-before[k],cap=delta<0?.069:.103
+   const mask=Math.min(1,wall*1.38)*join
+   Y[k]=before[k]+cap*Math.tanh(delta*1.06/cap)*mask
+   B[k]+=(.76-B[k])*(1-join)*.6
+  }
+  const layers=fx.echoes(Y,B,halo)
+  layers.push([Y,B])
+  if(gpu)gpu.begin()
+  else{ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.lineWidth=2*stroke}
+  for(const [y,b] of layers)for(let j=count;j>=0;j--){
+   const {cx,cy,r,ca,sa,flatten,light}=rings[j]
+   for(let i=0;i<N;i++){
+    const a=i*2*PI/N,k=j*N+i,h=k*3
+    const d=r*(1+(y[k]-base[k])/.33+weights[2]*.058*cos(5*a)+weights[3]*(.13*sin(3*a+travel+j*gap)+.07*cos(2*a-travel-j*gap)))
+    const x=d*cos(a),v=d*sin(a)*(1-flatten)
+    points[i*2]=cx+ca*x-sa*v;points[i*2+1]=cy+sa*x+ca*v
+    if(y===Y){surface[k*2]=points[i*2]/W;surface[k*2+1]=points[i*2+1]/H}
+    const lum=light*max(0,.16+.84*b[k])*1.12/255
+    for(let m=0;m<3;m++)style[i*6+m]=lum*ink[k*4+m]
+    const packed=halo&&y===Y?halo[h+1]:0
+    style[i*6+3]=halo&&y===Y?halo[h]:0
+    style[i*6+4]=Math.floor(packed/1024)/1023
+    style[i*6+5]=(packed%1024)/1023
+   }
+   if(gpu)gpu.tunnel(W,H,stroke)
+   else for(let i=0;i<N;i++){
+    const a=i*6,t=(i+1)%N
+    ctx.strokeStyle='rgb('+[0,1,2].map(c=>Math.round(255*style[a+c])).join(',')+')'
+    ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=style[a+3]*7+style[a+4]*4
+    ctx.beginPath();ctx.moveTo(points[i*2],points[i*2+1]);ctx.lineTo(points[t*2],points[t*2+1]);ctx.stroke()
+   }
+  }
+  if(particles){
+   for(let n=0;n<particles.length;n+=6){
+    const u=((particles[n]%1+1)%1)*N,v=min(count,max(0,(particles[n+1]-.14)*count/.72))
+    const i=Math.floor(u),j=min(count-1,Math.floor(v)),p=(j*N+i)*2,t=(j*N+(i+1)%N)*2
+    for(let m=0;m<2;m++){
+     const interp=o=>surface[o+m]+(u-i)*(surface[o+m+t-p]-surface[o+m])
+     particles[n+m]=interp(p)*(1-v+j)+interp(p+2*N)*(v-j)
+    }
+   }
+   if(gpu)gpu.grains(particles)
+   else{ctx.shadowBlur=0;for(let n=0;n<particles.length;n+=6){
+    ctx.fillStyle='rgb('+[3,4,5].map(c=>Math.round(255*particles[n+c])).join(',')+')'
+    ctx.fillRect(particles[n]*W,particles[n+1]*H,particles[n+2],particles[n+2])
+   }}
+  }
+ }
+ function setup(gl,program,shader){
+  const obj=gl.createProgram()
+  shader(gl.VERTEX_SHADER,`#version 300 es
+  layout(location=0) in vec3 p;
+  layout(location=1) in vec3 rgb;layout(location=2) in vec3 fx;
+  out float edge;out vec3 tint,light;
+  void main(){gl_Position=vec4(p.xy,0.,1.);edge=p.z;tint=rgb;light=fx;}`,obj)
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+  precision highp float;
+  in float edge;in vec3 tint,light;uniform float width;out vec4 color;
+  void main(){
+   float blur=light.y*2.7,split=light.z*2.6;
+   vec3 d=abs(edge+vec3(split,0.,-split));
+   vec3 core=(1.-smoothstep(vec3(width-.65-blur*.35),vec3(width+.65+blur),d))/(1.+blur*.32);
+   color=vec4(tint*(core+.56*light.x*exp(-d*d/24.)),1.);
+  }`,obj)
+  gl.linkProgram(obj)
+  if(!gl.getProgramParameter(obj,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(obj))
+  const vao=gl.createVertexArray(),buf=gl.createBuffer(),loc=gl.getUniformLocation(obj,'width')
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf)
+  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,12*i)}
+  return (W,H,r)=>{
+   let k=0
+   for(let i=0;i<(braided?N:N+1);i++){
+    const p=i%N*2,a=braided?max(0,i-1)*2:(i+N-1)%N*2,b=braided?min(N-1,i+1)*2:(i+1)%N*2
+    const dx=points[b]-points[a],dy=points[b+1]-points[a+1],len=max(.001,hypot(dx,dy))
+    for(let side=-1;side<=1;side+=2){
+     const v=side*(r+1+Math.min(10,style[p*3+3]*80+style[p*3+4]*3+style[p*3+5]*3))
+     vertices[k++]=(points[p]+v*dy/len)*2/W-1
+     vertices[k++]=1-(points[p+1]-v*dx/len)*2/H
+     vertices[k++]=v
+     for(let m=0;m<6;m++)vertices[k++]=style[p*3+m]
+    }
+   }
+   gl.viewport(0,0,W,H);gl.useProgram(obj);gl.bindVertexArray(vao)
+   gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW)
+   gl.uniform1f(loc,r);gl.drawArrays(gl.TRIANGLE_STRIP,0,k/9)
+   gl.bindVertexArray(null);gl.useProgram(program)
+  }
+ }
+ return {fx,state,controls,draw,setup,preview,excite,
+  reset(){controls.slice(0,defaults.length).forEach(([,s])=>{s.value=s.dataset.initial;s.oninput()});shape.value='椭圆';shape.onchange();state.follow=true;save()},
+  tempoState(toggle){if(typeof toggle==='boolean'){state.follow=toggle;save()}return {on:state.follow,scale:tempo}},
+  select(on){if(braided){nodes.fill(0);velocity.fill(0)}clearHits();fx.clear();state.on=on;steering=energy=0;last=-1;peak=snap=serial=0;demo=-1;waves.length=0;levels.fill(0);save()}}
+}
+const traverse=window.traverse=createLineScene(),braid=window.braid=createLineScene(true)
+
 function paint(input,both,q,qa){
  let start=performance.now(),W=canvas.width,H=canvas.height
- if(gpu){
+ if(braid.state.on){braid.draw(q,W,H)}else if(traverse.state.on){traverse.draw(q,W,H)}else if(billow.state.on){billow.draw(q,W,H)}else if(gpu){
  gpu.begin()
  if(both){
  let h=Math.floor(H/2)
@@ -1949,13 +2724,13 @@ function loop(ms){
  qa=T[i]
  if(frame!==i){
  if(frame<0||i<frame||i-frame>36){A.clearField();frame=max(-1,i-250);P=dest;A.shift(frame*.003)}
- while(frame<i){frame++;advance();A.step(stand==='live'?T[frame]:silence(),P);if(effects[11].on&&i-frame>=4&&i-frame<=116&&(i-frame)%5===0)A.render(T[frame],P,canvas,{historyOnly:true})}
+ while(frame<i){frame++;advance();A.step(stand==='live'?T[frame]:silence(),P);if(!braid.state.on&&!traverse.state.on&&!billow.state.on&&effects[11].on&&i-frame>=4&&i-frame<=116&&(i-frame)%5===0)A.render(T[frame],P,canvas,{historyOnly:true})}
  dirty=true
  }
  q=qa
  if(mode.value==='sim'){
  if(simIndex<0||i<simIndex||i-simIndex>36){B.clearField();simIndex=max(-1,i-250);B.shift(simIndex*.003);dirty=true}
- while(simIndex<i){simIndex++;B.step(stand==='live'?sim[simIndex]:silence(),P);if(effects[11].on&&i-simIndex>=4&&i-simIndex<=116&&(i-simIndex)%5===0)B.render(sim[simIndex],P,canvas,{historyOnly:true})}
+ while(simIndex<i){simIndex++;B.step(stand==='live'?sim[simIndex]:silence(),P);if(!braid.state.on&&!traverse.state.on&&!billow.state.on&&effects[11].on&&i-simIndex>=4&&i-simIndex<=116&&(i-simIndex)%5===0)B.render(sim[simIndex],P,canvas,{historyOnly:true})}
  q=sim[i]
  }
  }
@@ -1975,8 +2750,12 @@ function loop(ms){
  qa=q=silence()
  if(song.paused)for(let j=0;j<ticks;j++){A.step(q,P);if(!input)B.step(q,P);dirty=true}
  }
- A.clock(position);B.clock(input?ms/10:position,input)
- needsPaint||=dirty
+ if(braid.state.on&&parent.previewMode?.()&&stand==='live'){q=silence();braid.preview(q,ms)}else if(traverse.state.on&&parent.previewMode?.()&&stand==='live'){q=silence();traverse.preview(q,ms)}else if(billow.state.on&&parent.previewMode?.()&&stand==='live'){
+  q=silence();billow.preview(q,ms)
+ }
+ A.clock(position)
+ B.clock(input?ms/10:position,input)
+ needsPaint||=dirty||braid.state.on||traverse.state.on||billow.state.on
  if(forced||(needsPaint&&ms>=deadline-1)){
  let interval=1000/Number($('#fps').value)
  deadline=forced||ms>deadline+interval?ms+interval:deadline+interval
@@ -1989,7 +2768,7 @@ function loop(ms){
  let b=q.bands.concat(q.attack,q.sustain,q.mel)
  bars.forEach((el,j)=>el.style.transform='scaleX('+b[j]+')')
  let sourceEngine=input||both?B:A
- let meters=sourceEngine.fx.meters()
+ let meters=braid.state.on?braid.fx.meters():traverse.state.on?traverse.fx.meters():sourceEngine.fx.meters()
  if(tab===4)fxMeters.forEach((item,i)=>item.style.transform='scaleX('+(fxDry?0:meters[i]*fxMaster/100)+')')
  let [k,s]=sourceEngine.hits()
  lamps.forEach((el,j)=>el.style.opacity=.13+.87*cl([k,s,q.beat][j]))

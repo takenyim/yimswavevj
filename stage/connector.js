@@ -35,7 +35,7 @@ window.stagePort={
  if(id!==0||!tempoOn)return
  tempoTarget=Math.max(.55,Math.min(1.75,bpm/120));tempoAt=performance.now()
  },
- tempoState(toggle){
+ tempoState(toggle){if(id===0&&braid.state.on)return braid.tempoState(toggle);if(id===0&&traverse.state.on)return traverse.tempoState(toggle);if(id===0&&billow.state.on)return billow.tempoState(toggle);
  if(typeof toggle==='boolean'){tempoOn=toggle;tempoAt=-Infinity;try{localStorage.setItem('resona:flowBeat',toggle?'1':'0')}catch{}}
  return {on:tempoOn,scale:tempoScale}
  },
@@ -76,7 +76,7 @@ window.stagePort={
  data.push(['滤镜',finishes.map((n,i)=>[n,filmConfig.kind===i,()=>{
  filmConfig.kind=i;resetFilm();finishChange();if(tab===2)build()
  }])])
- const fx=i=>[fxNames[i],effects[i].on,()=>{selectedFX=i;document.getElementById('quick'+i).click()}]
+ if(billow.state.on)return data;const fx=i=>[fxNames[i],effects[i].on,()=>{selectedFX=i;document.getElementById('quick'+i).click()}]
  data.push(['形变',[0,1,2,8,9,10,11,12].map(fx),true],['光效',[3,4,5,6,7].map(fx),true])
  }else if(id===1){
  const filters=[...document.querySelectorAll('#filters button[data-filter]')]
@@ -126,21 +126,21 @@ window.stagePort={
  if(id===2)document.getElementById('panel').hidden=!on
  window.dispatchEvent(new Event('resize'))
  },
- current(){return id===0?bank.value:id===1?currentMode:automatic?'auto':mode},
+ current(){return id===0?(braid.state.on?'braid':traverse.state.on?'traverse':billow.state.on?'silk':'wave'):id===1?currentMode:automatic?'auto':mode},
  presets(){
- if(id===0)return [...bank.options].map(o=>[o.value,o.text])
+ if(id===0)return [['wave','行波'],['silk','轻纱'],['traverse','穿行'],['braid','缠绕']]
  if(id===1)return [...document.querySelectorAll('button[data-mode]')].map((b,i)=>[b.dataset.mode,['分频','烟雾','水墨','彩虹','漩涡','脉冲','星云','潮汐','混合','随机'][i]])
  return [['ORBIT','轨道'],['OP','挤压'],['SILK','绸带'],['VINYL','黑胶'],['auto','自动']]
  },
  choose(k){
- if(id===0){bank.value=k;bank.onchange()}
+ if(id===0){if(k==='silk'&&!localStorage.getItem('resona01:ortho11Color')){this.sliders('色彩')[0][1][0].click()}braid.select(k==='braid');traverse.select(k==='traverse');billow.select(k==='silk')}
  if(id===1)document.querySelector('button[data-mode='+k+']').click()
  if(id===2){if(automatic&&k!=='auto')setAutomatic(false);if(k!=='auto'||!automatic)document.getElementById(k).click()}
  },
  sliders(group){
  const find=s=>document.querySelector(s),list=s=>Array.from(document.querySelectorAll(s))
  if(id===0){
- if(group==='特效'){
+ if(group==='运动'&&braid.state.on)return braid.controls;if(group==='运动'&&traverse.state.on)return traverse.controls;if(group==='运动'&&billow.state.on)return billow.controls;if(group==='特效'){
  const detail=find('#switch'+selectedFX).closest('.row').nextElementSibling
  return [['特效总量',find('#mix')],...Array.from(detail.querySelectorAll('input[type=range]')).map(r=>[r.parentElement.firstChild.textContent.trim(),r])]
  }
@@ -151,7 +151,7 @@ window.stagePort={
  let names=n===0?defs.slice(0,6):n===1?[defs[6],...defs.slice(8,12)]:[defs[7],defs[16],...defs.slice(12,16)]
  let rows=list('#params > label input').map((r,i)=>[names[i]||'两侧黏滞',r])
  if(n===0&&find('#sideDrag')&&!rows.some(x=>x[1].id==='sideDrag'))rows.push(['两侧黏滞',find('#sideDrag')])
- return rows
+ return (braid.state.on||traverse.state.on||billow.state.on)&&group==='画面'?rows.filter((_,i)=>[0,2,3,4,5].includes(i)):rows
  }
  if(id===1){
  let keys={运动:'FLOW_SPEED CURL SPLAT_RADIUS DENSITY_DISSIPATION VELOCITY_DISSIPATION',声音:'BEAT_SENS SLEEP_DELAY COMPRESSION',色彩:'HUE_SHIFT SATURATION INTENSITY EXPOSURE CONTRAST',滤镜:'FILTER_STRENGTH'}[group]

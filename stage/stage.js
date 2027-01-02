@@ -90,3 +90,5 @@ let animationRunning=false
 function startPainting(){if(!animationRunning){animationRunning=true;requestAnimationFrame(animate)}}
 window.addEventListener('pagehide',()=>stop())
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>setInfo('离线缓存不可用'))
+
+window.previewMode=()=>kind==="demo"

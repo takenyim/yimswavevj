@@ -1534,7 +1534,7 @@ const prismShader = compileShader(gl.FRAGMENT_SHADER, `
 uniform float weavePulse,manualOpen,useFacet,angle,opening,coverage;
 uniform vec2 weaveScale,weaveTravel;
 vec3 ink(vec2 q){return texture2D(uTexture,1.-abs(mod(q,2.)-1.)).rgb;}
-vec3 facetMap(vec2 uv,float s){
+vec2 facetMap(vec2 uv,float s){
  vec2 ar=vec2(uAspect,1.);
  vec2 p=(uv-.5)*ar;
  float a=angle+opening;
@@ -1551,14 +1551,11 @@ vec3 facetMap(vec2 uv,float s){
  vec2 e=diamond*corner*(.28+.09*clamp(weavePulse,0.,1.));
  u*=1.-e*smoothstep(vec2(.48),vec2(1.),abs(u));
  cell=.5+.5*u;
- vec2 edge=abs(u);
- vec2 seam=smoothstep(vec2(.74),vec2(1.),edge);
- float ridge=max(seam.x,seam.y*diamond);
- float light=1.04-.32*ridge+.17*exp(-120.*(ridge-.52)*(ridge-.52));
+ // Fold coordinates only. A uniform source must stay uniform at mirror seams.
  vec2 local=cell+.026*sin(6.283185*cell);
  vec2 refractUv=uv+.14*(n*sin(6.283185*cell.x)+vec2(-n.y,n.x)*sin(6.283185*cell.y)*diamond)/ar;
  vec2 st=mix(uv,mix(refractUv,local,coverage),smoothstep(0.,.78,s));
- return vec3(st,mix(1.,light,s));
+ return st;
 }
     void main () {
         vec3 original = texture2D(uTexture, vUv).rgb;
@@ -1573,8 +1570,7 @@ vec3 facetMap(vec2 uv,float s){
             float dist=length(p)/length(vec2(.5*uAspect,.5));
             float power=uReveal>.5?smoothstep(-.2,.2,1.4*s-.2-dist):s;
             if(useFacet>=1.){
-                vec3 m=facetMap(vUv,power);
-                gl_FragColor=vec4(ink(m.xy)*m.z,1.);return;
+                gl_FragColor=vec4(ink(facetMap(vUv,power)),1.);return;
             }
             // One evolving lookup per channel. Unfold the weave into mirrored spokes.
             float t=1.-useFacet;
@@ -1585,14 +1581,14 @@ vec3 facetMap(vec2 uv,float s){
             vec2 sweep=mat2(cos(theta),sin(theta),-sin(theta),cos(theta))*p;
             vec2 axis=fold(sweep);
             vec2 fan=mix(sweep,axis,.55*turn);
-            vec3 m=facetMap(.5+fan/vec2(uAspect,1.),power);
-            vec2 base=mix(m.xy,vUv,k);
+            vec2 m=facetMap(.5+fan/vec2(uAspect,1.),power);
+            vec2 base=mix(m,vUv,k);
             float fringe=.012*s*uLens.w;
             vec2 center=prismUV(sweep);
             vec2 st=base+k*entry*(center-vUv);
             vec3 rgb=vec3(ink(st+k*entry*(prismUV(sweep*(1.-fringe))-center)).r,
                           ink(st).g,ink(st+k*entry*(prismUV(sweep*(1.+fringe))-center)).b);
-            float gain=mix(m.z,.82,k*entry);
+            float gain=mix(1.,.82,k*entry);
             float opacity=uReveal>.5?power:smoothstep(0.,1.,s);
             gl_FragColor=vec4(mix(original,rgb*gain,1.-k*entry*(1.-opacity)),1.);
             return;

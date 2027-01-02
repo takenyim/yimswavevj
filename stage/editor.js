@@ -15,7 +15,7 @@ function range(host,[name,ref],group){
  const l=create(item,'label',name),o=create(l,'output'),r=create(item,'input')
  r.type='range';r.setAttribute('aria-label',name)
  for(let k of ['min','max','step'])if(ref[k])r[k]=ref[k]
- r.disabled=ref.disabled
+ r.disabled=ref.disabled;if(ref.dataset.initial)r.dataset.initial=ref.dataset.initial
  if(engine===1){
   const win=frames[1].contentWindow
   r.dataset.initial=ref.dataset.initial??win.fluidDefaults?.[ref.dataset.config]??ref.value
@@ -88,7 +88,7 @@ function makeBandBoard(host,doc,win){
   button.title=name+' · '+freq+' Hz'
   create(button,'span',i===active?'−':'+')
   const label=create(button,'div')
-  create(label,'b',name);create(label,'small',freq+' Hz')
+  create(label,'b',engine===0&&win.braid.state.on?name+' · '+tr(['震波','舒展','摆动','牵引','翻转','细波','微纹'][i],['Shock','Spread','Sway','Pull','Twist','Ripple','Detail'][i]):engine===0&&win.traverse.state.on?name+' · '+tr(['冲击','空腔','偏航','转弯','扭转','细波','微纹'][i],['Shock','Cavity','Yaw','Turn','Twist','Ripple','Detail'][i]):engine===0&&win.billow.state.on?name+' · '+tr(['隆起','冲击','折弯','牵引','褶皱','颤动','飘边'][i],['Lift','Hit','Bend','Pull','Fold','Ripple','Edge'][i]):name);create(label,'small',freq+' Hz')
   const bar=create(button,'div');bar.className='bandTrack'
   const fill=create(bar,'i')
   if(color){fill.style.background=color;row.style.setProperty('--ink',color)}
@@ -205,12 +205,16 @@ function fillSection(group,slot){
  if(!deskMode||groupId===0){action('reset',null,extra);action('keep',null,extra)}
  }else if(engine===0){
  if(groupId<3)rows.push(...use(group))
- if(groupId===0){section('#spring,#standby');action('save');action('reset')}
+ if(groupId===0){
+ if(win.braid.state.on){create(host,'button',tr('恢复缠绕默认值','Reset braid'),()=>{win.braid.reset();renderStudio()})}else if(win.traverse.state.on){create(host,'button',tr('恢复穿行默认值','Reset traverse'),()=>{win.traverse.reset();renderStudio()})}else if(win.billow.state.on){
+ create(host,'button',tr('恢复轻纱默认值','Reset billow'),()=>{for(let [,r] of rows){r.value=r.dataset.initial;r.oninput()}renderStudio()})
+ }else{rows.unshift(['运动预设',find('#bank')]);section('#spring,#standby');action('save');action('reset')}
+ }
  if(groupId===1)section('#switches,#dynamics')
  if(groupId===2){rows.push(...use('色彩'));section('#binding')}
  if(groupId===3){
  rows.push(...use('滤镜'))
- add('特效总量',find('#mix'))
+ if(!win.billow.state.on){add('特效总量',find('#mix'))
  if((deskMode||adv.checked)){
  const compare=create(extra,'button',tr('按住看原图','Hold to compare'))
  const dry=on=>win.dispatchEvent(new win.KeyboardEvent(on?'keydown':'keyup',{code:'KeyV'}))
@@ -219,7 +223,7 @@ function fillSection(group,slot){
  section('#linkFX,#fxReset,#lanes')
  }else{
  create(host,'strong',port().effectName()+' · '+tr('参数','Parameters'))
- rows.unshift(...use('特效').slice(1))
+ rows.unshift(...use('特效').slice(1))}
  }
  }
  if(groupId===4){for(let [n,k] of [['绘制方式','backend'],['渲染长边','res'],['帧率上限','fps']])add(n,find('#'+k));action('safe');section('#timing')}
@@ -262,7 +266,7 @@ function fillSection(group,slot){
  for(const row of rows){
  if(engine===0&&row[0]==='配色方案'){paletteCards(host,row[1]);continue}
  range(host,row,group)
- if(engine===0&&row[0]==='流速')tempoSwitch(host.lastElementChild)
+ if(engine===0&&['流速','风速','缠绕速度','推进速度'].includes(row[0]))tempoSwitch(host.lastElementChild)
  }
 
  if(engine===1&&(groupId===2||groupId===3))fluidTools(host,win,groupId,adv.checked||deskMode)
@@ -280,7 +284,7 @@ function tempoSwitch(item){
   b.setAttribute('aria-pressed',state.on)
  })
  b.id='tempoToggle'
- b.title=tr('跟随节拍 · 120 BPM 为基础流速','Follow tempo · base speed at 120 BPM')
+ b.title=port().current()==='silk'?tr('跟随节拍调整拉扯间隔和回弹速度','Sync pull spacing and rebound to tempo'):tr('跟随节拍 · 120 BPM 为基础流速','Follow tempo · base speed at 120 BPM')
  b.setAttribute('aria-label',b.title)
  b.setAttribute('aria-pressed',port().tempoState().on)
  const value=create(b,'span',port().tempoState().scale.toFixed(2)+'×');value.id='tempoRatio'

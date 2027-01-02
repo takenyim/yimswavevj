@@ -4,17 +4,7 @@ const marks=[
 '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M12 4v16M17 4v16M7 5v7m10-7v7" />',
 '<path d="M10 17V5l11-2v12M10 9l11-2"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="3"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="3"/>']
 function drawEntry(){
- const sky=$('.sky')
- let a=''
- for(let j=0;j<32;j++){
- let u=j/32,d=''
- for(let i=0;i<=120;i++){
- const x=i*12,y=330+165*Math.sin(i*.081+u*1.9)+110*Math.sin(i*.043-u*.9)+u*255+56*Math.cos(i*.175+u*3)
- d+=(i?'L':'M')+x+' '+Math.round(y)
- }
- a+='<path opacity="'+(.22+.48*Math.pow(Math.sin(u*5.3),2))+'" d="'+d+'"/>'
- }
- sky.innerHTML='<svg viewBox="0 0 1440 900" preserveAspectRatio="none"><defs><linearGradient id="r"><stop stop-color="#0da8a2"/><stop offset=".31" stop-color="#6188e3"/><stop offset=".55" stop-color="#9f95fb"/><stop offset=".87" stop-color="#f5789c"/><stop offset="1" stop-color="#f89954"/></linearGradient></defs><g stroke="url(#r)" fill="none" stroke-width="1">'+a+'</g></svg>'
+ return
 }
 const translations={'空间':'Space','空间强度':'Space amount','涡流':'Vortex','原画':'Original','交织':'Weave','高级输入设置':'Advanced input','增益匹配 · 5 秒':'Match gain · 5s','还原输入':'Reset input','恢复音频':'Resume audio','开门':'Attack','控制台':'Console','单屏':'Single','输出中':'Live','监看':'Preview','周期性':'Periodicity','人声音高':'Vocal pitch',
  '艺术滤镜':'Filter','滤镜强度':'Filter amount','光效强度':'FX amount','输入增益':'Input gain','节拍灵敏度':'Beat sensitivity','静音等待':'Silence delay','压缩':'Compression','色相偏移':'Hue shift','饱和度':'Saturation','曝光':'Exposure','对比度':'Contrast','亮度':'Brightness','色相':'Hue','配色方案':'Palette','色彩弥散':'Color spread','分频响应':'Band response','光栅数量':'Lines','线宽':'Line width','边缘圆润度':'Edge softness','画面响应强度':'Response','上下展开':'Expansion','低频':'Bass','高频':'Treble','中频':'Mids','背景亮度':'Background','背景响应':'BG response','起音':'Attack','释放':'Release','特效总量':'FX mix','音乐响应':'Reactivity','尺度':'Scale','影响范围':'Range','音频响应':'Audio response','余韵':'Decay','冲击':'Impact','全频':'Full range','极光':'Aurora','银白':'Silver','琥珀':'Amber','蓝紫':'Violet','恢复全部默认':'Reset all','保存':'Save','重置':'Reset','跟随屏幕':'Display rate','噪声门':'Noise gate','低切':'Low cut','七段响应':'Seven bands','动态与节拍':'Dynamics & rhythm','着色 · 跟随波纹':'Follow ripples','着色 · 原版渐变':'Original gradient','视觉动态压缩':'Compression','静音收束':'Release to silence','文件音量':'Playback level','按住看原图':'Hold to compare','驱动来源':'Source','触发方式':'Trigger','叠加方式':'Blend','瞬态响应':'Transient response','波形平滑':'Smoothing','文件画面提前':'Playback lead','现场画面延时':'Live delay','还原此段':'Reset band','还原七段':'Reset bands','实时':'Live','收束':'Collapse','自动 · 优先图形加速':'Auto · GPU first','处理器绘制':'CPU','展开 · 柔顺':'Smooth expansion','展开 · 原版':'Original expansion',
@@ -30,7 +20,7 @@ function localize(root){
 }
 function language(v){
  lang=v;remember14('language',v);document.documentElement.lang=tr('zh-CN','en');$('#lang').textContent=tr('EN','中文')
- $('.intro h1').innerHTML=tr('让声音流动<span>．</span>','Sound in motion<span>.</span>')
+ $('.intro h1').innerHTML=tr('让音乐被看见','See the music')
  $('#subtitle').textContent=tr('选择输入，随时切换画面','Choose a source. Switch visuals anytime.')
  const host=$('.sources');host.replaceChildren()
  names14().forEach((label,i)=>{
@@ -119,3 +109,5 @@ const remembered=recall14('last');if(remembered)$('[data-type='+remembered+']')?
 navigator.mediaDevices?.addEventListener?.('devicechange',()=>list().catch(()=>{}))
 new MutationObserver(list=>{if(lang==='en')for(const m of list)for(let node of m.addedNodes){if(node.nodeType===1)localize(node);else if(node.nodeType===3&&translations[node.nodeValue])node.nodeValue=translations[node.nodeValue]}}).observe(document.body,{childList:true,subtree:true})
 function poll(t){if(!started&&!feed){setTimeout(()=>requestAnimationFrame(poll),120);return}measure(t);requestAnimationFrame(poll)}requestAnimationFrame(poll)
+
+Object.assign(translations,{'公转速度':'Orbit speed','缠绕':'Braid','缠绕速度':'Braid speed','缠绕密度':'Turns','起伏幅度':'Amplitude','线束宽度':'Ribbon width','翻转幅度':'Twist','穿行':'Traverse','推进速度':'Travel speed','路径弯曲':'Bend','隧道半径':'Radius','旋转速度':'Rotation speed','纵深':'Depth','截面形态':'Section','圆形':'Circle','椭圆':'Ellipse','圆角多边形':'Rounded polygon','有机':'Organic','行波':'Traveling wave','轻纱':'Gauze','风速':'Wind speed','轻盈度':'Lift','镜头距离':'Camera distance','运动预设':'Motion preset','飘动速度':'Drift speed','柔软度':'Softness','翻卷程度':'Roll','曲面张力':'Tension','风场强度':'Wind','自由度':'Freedom'})

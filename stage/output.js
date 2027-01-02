@@ -35,7 +35,7 @@ $('#outBtn').onclick=()=>{
  projector=window.open('','_blank','popup,width=1152,height=648')
  if(!projector){say(tr('请允许弹出窗口，或使用全屏投屏','Allow popups or mirror fullscreen'));return}
  const d=projector.document
- d.open();d.write('<!doctype html><meta name="viewport" content="width=device-width"><title>RESONA · OUTPUT</title><style>body{margin:0;background:#000;overflow:hidden;cursor:none}video{position:fixed;inset:0;width:100%;height:100%;object-fit:fill}.black>*{visibility:hidden!important}</style><style id="effects"></style><video muted autoplay playsinline></video><div class="filter-overlay" id="fx"></div>');d.close()
+ d.open();d.write('<!doctype html><meta name="viewport" content="width=device-width"><title>Ythm · OUTPUT</title><style>body{margin:0;background:#000;overflow:hidden;cursor:none}video{position:fixed;inset:0;width:100%;height:100%;object-fit:fill}.black>*{visibility:hidden!important}</style><style id="effects"></style><video muted autoplay playsinline></video><div class="filter-overlay" id="fx"></div>');d.close()
  const full=()=>{if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen?.().catch(()=>{})}
  d.ondblclick=full;d.onkeydown=e=>{if(e.key.toLowerCase()==='f')full();if(e.key.toLowerCase()==='b'&&!e.repeat)stageKey('b')}
  const opened=projector

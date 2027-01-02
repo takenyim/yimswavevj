@@ -76,7 +76,7 @@ function renderStudio(){
  $('#cards').replaceChildren()
  presets.forEach(([k,n],i)=>{
  const b=create($('#cards'),'button','',()=>changePreset(k));b.classList.toggle('on',k===selection)
- if(i<[5,10,5,0][engine]){const pic=create(b,'img');pic.alt='';pic.src='thumbs/'+engine+'-'+i+'.jpg'}else create(b,'small',titles[engine])
+ if(engine!==0&&i<[5,10,5,0][engine]){const pic=create(b,'img');pic.alt='';pic.src='thumbs/'+engine+'-'+i+'.jpg'}else create(b,'small',titles[engine])
  create(b,'span',n)
  })
 
